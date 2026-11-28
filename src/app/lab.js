@@ -30,16 +30,20 @@ export class Lab {
     this.axis = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 0.14, 0x39d0ff, 0.035, 0.022);
     this.axis.visible = false;
     stage.scene.add(this.axis);
+    this.hold = null;
+    stage.updaters.add(() => { if (this.hold) this.followHand(); });
   }
   clear() {
     while (this.group.children.length) this.group.remove(this.group.children[0]);
     this.axis.visible = false;
+    this.hold = null;
   }
 
   // 한 번 던지는 장면
   scene({ type = 'four', form = 'three', camera = 'plate' }) {
     const { cast, stage } = this;
     this.clear();
+    this.hold = null;
     cast.resetLineup();
     for (const n of [3, 4, 5, 6, 7, 8, 9]) cast.f[n].show(false);
     cast.batter.show(false);
@@ -125,17 +129,26 @@ export class Lab {
     return sc;
   }
 
-  // 그립만 가까이 보기(정지)
+  // 그립만 가까이 보기: 투수가 손을 앞으로 내밀어 공 쥔 손을 보여 줌(그립 사진처럼 손끝 쪽에서 봄)
   gripView(type) {
     const P = this.cast.f[1];
+    this.clear();
+    this.cast.ball.clearTrail();
     P.setGrip('R', PITCHES[type].grip, 1);
-    P.pose('Pitch', 0.45);                      // 손이 몸 옆으로 나온 순간
-    const h = P.ballInHand('R');
+    P.pose('GripShow', 0);
+    this.hold = P;
+    const h = this.followHand();
+    const wrist = P.worldOf('hand.R'), elbow = P.worldOf('forearm.R');
+    const fwd = wrist.clone().sub(elbow).setY(0).normalize();
+    const side = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const cam = h.pos.clone().add(fwd.multiplyScalar(0.30)).add(side.multiplyScalar(0.10)).add(new THREE.Vector3(0, 0.20, 0));
+    return { target: h.pos, cam };
+  }
+  // 쥐고 있는 동안 공이 손을 따라가게 함(숨쉬기로 손이 조금씩 움직임)
+  followHand() {
+    const h = this.hold.ballInHand('R');
     this.cast.ball.set(h.pos, { trail: false });
     this.cast.ball.setQuat(h.quat);
-    const chest = P.worldOf('chest');
-    const out = h.pos.clone().sub(chest).setY(0).normalize();
-    const cam = h.pos.clone().add(out.multiplyScalar(0.32)).add(new THREE.Vector3(0, 0.06, 0));
-    return { target: h.pos, cam };
+    return h;
   }
 }

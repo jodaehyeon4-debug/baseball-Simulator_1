@@ -272,6 +272,7 @@ $('#openLab').onclick = () => cast && openLab();
       ? { mannequin: './assets/player.glb', human: './assets/player_human.glb' }
       : { human: './assets/player_human.glb', mannequin: './assets/player.glb' });
     cast = new Cast(stage);
+    window.__bb = { stage, cast, play };          // 점검용(개발자 도구·자동 스크린숏에서 자세·카메라를 직접 잡을 때)
     stage.onCamera = (name) => { cast.ump.obj.visible = name !== 'umpire'; };
     $('#loading').hidden = true;
     showMenu();

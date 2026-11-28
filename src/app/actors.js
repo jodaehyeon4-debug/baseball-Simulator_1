@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clone as skeletonClone } from '../../vendor/three/SkeletonUtils.js';
 import { v3 } from './stage.js';
-import { GRIPS, FINGERS } from './grips.js';
+import { GRIPS } from './grips.js';
 
 const TEAMS = {
   home: { Jersey: 0xf1f1ec, Pants: 0xf1f1ec, TeamColor: 0x1d2d5a, Helmet: 0x1d2d5a },
@@ -22,6 +22,13 @@ const ALL_GEAR = new Set(Object.values(GEAR).flat().map(clean));
 const matCache = new Map();
 const DEG = Math.PI / 180;
 const smooth = (x, a, b) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+// 역할별 기본 손 모양(따로 그립을 정하지 않았을 때)
+const HANDS = {
+  batter: { R: 'bat', L: 'bat' }, runner: { R: 'relaxed', L: 'relaxed' }, umpire: { R: 'relaxed', L: 'relaxed' },
+  fielder: { R: 'relaxed', L: 'glove' }, pitcher: { R: 'relaxed', L: 'glove' }, catcher: { R: 'relaxed', L: 'glove' },
+};
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler();
+let playerCount = 0;
 
 function teamMaterial(team, base) {
   const key = team + ':' + base.name;
@@ -70,7 +77,18 @@ export class Player {
         if (o.morphTargetDictionary) this.morphMeshes.push(o);
       }
     });
-    this.obj.traverse((o) => { if (!this.bones[o.name] && /^(f_|hand|forearm|upperarm|thigh|shin|foot|hips|spine|chest|neck|head|root)/.test(o.name)) this.bones[o.name] = o; });
+    this.obj.traverse((o) => { if (!this.bones[o.name] && /^(f_|hand|forearm|upperarm|armtw|clavicle|thigh|shin|foot|hips|spine|chest|neck|head|root)/.test(o.name)) this.bones[o.name] = o; });
+    // 쉬는 자세의 뼈 회전(손가락 그립·근육 각도 계산의 기준)
+    this.rest = {};
+    for (const [k, b] of Object.entries(this.bones)) this.rest[k] = b.quaternion.clone();
+    this.fingers = { R: [], L: [] };                // [뼈, 쉬는 회전, 그립 표의 이름, 지금 손 모양]
+    for (const side of ['R', 'L']) {
+      for (const key of Object.keys(GRIPS.relaxed.q)) {
+        const b = this.bones[`f_${key}${side}`];
+        if (b) this.fingers[side].push({ b, rest: this.rest[`f_${key}${side}`], key, cur: new THREE.Quaternion(), has: false });
+      }
+    }
+    this.life = { phase: (playerCount++ * 2.399) % (Math.PI * 2), base: new Map(), mine: new Map() };
     this.setRole(role);
     this.mixer = new THREE.AnimationMixer(this.obj);
     this.clips = Object.fromEntries(tpl.animations.map((a) => [a.name, a]));
@@ -81,6 +99,7 @@ export class Player {
 
   setRole(role) {
     this.role = role;
+    this.hands = HANDS[role] || HANDS.fielder;
     const on = new Set((GEAR[role] || []).map(clean));
     for (const k of ALL_GEAR) if (this.parts[k]) this.parts[k].visible = on.has(k);
   }
@@ -118,55 +137,82 @@ export class Player {
     a.reset(); a.play(); a.paused = true; a.time = t;
     this.current = a;
     this.mixer.update(0);
-    this.afterPose();
+    this.afterPose(null);
   }
   // 손 그립: name = GRIPS 키, w = 0~1
   setGrip(side, name, w = 1) { this.grip[side] = name ? { name, w } : null; }
 
   update(dt) {
     this.mixer.update(dt);
-    this.afterPose();
+    this.afterPose(dt);
   }
-  afterPose() {
+  // dt = null이면 바로 그 모양으로(정지 자세), 숫자면 부드럽게 옮겨 감
+  afterPose(dt) {
     for (const side of ['R', 'L']) {
       const g = this.grip[side];
-      this.applyGrip(side, g ? GRIPS[g.name] : GRIPS.relaxed, g ? g.w : 1);
+      this.applyGrip(side, GRIPS[g ? g.name : this.hands[side]] || GRIPS.relaxed, g ? g.w : 1, dt);
     }
+    this.breathe();
     this.driveMuscles();
   }
-  applyGrip(side, grip, w) {
+  applyGrip(side, grip, w, dt) {
     if (!grip) return;
-    const sg = side === 'R' ? -1 : 1;               // 손바닥 쪽으로 굽힘(오른손 -Z, 왼손 +Z)
-    const q = new THREE.Quaternion(), e = new THREE.Euler();
-    const set = (name, curl, spread = 0, oppose = 0) => {
-      const b = this.bones[`f_${name}${side}`];
+    const k = dt == null ? 1 : 1 - Math.exp(-dt / 0.045);     // 손가락이 새 모양으로 옮겨 가는 빠르기(약 0.05초)
+    for (const f of this.fingers[side]) {
+      const q = grip.q[f.key];
+      if (side === 'R') _q.set(q[0], q[1], q[2], q[3]); else _q.set(q[0], -q[1], -q[2], q[3]);   // 왼손은 거울상
+      if (w < 1) _q.slerp(_q2.identity(), 1 - w);
+      if (!f.has || k >= 1) { f.cur.copy(_q); f.has = true; } else f.cur.slerp(_q, k);
+      f.b.quaternion.copy(f.rest).multiply(f.cur);
+    }
+  }
+  // 숨쉬기·무게 이동: 멈춰 있는 자세에서도 몸이 살아 있게(동작 위에 아주 작게 얹음)
+  breathe() {
+    const L = this.life, t = performance.now() / 1000;
+    const br = Math.sin(t * (2 * Math.PI / 3.7) + L.phase), sway = Math.sin(t * (2 * Math.PI / 6.9) + L.phase * 1.7);
+    L.breath = br * 0.5 + 0.5;
+    const add = (name, x, y, z) => {
+      const b = this.bones[name];
       if (!b) return;
-      e.set((spread + oppose * (side === 'R' ? 1 : -1)) * DEG, 0, sg * curl * DEG, 'YXZ');
-      q.setFromEuler(e);
-      b.quaternion.slerp(q, w);
+      let base = L.base.get(name), mine = L.mine.get(name);
+      if (!base) { base = new THREE.Quaternion(); mine = new THREE.Quaternion(); L.base.set(name, base); L.mine.set(name, mine); mine.set(9, 9, 9, 9); }
+      if (!b.quaternion.equals(mine)) base.copy(b.quaternion);      // 동작이 새 값을 썼을 때만 기준을 바꿈(쌓이지 않게)
+      b.quaternion.copy(base).multiply(_q.setFromEuler(_e.set(x * DEG, y * DEG, z * DEG)));
+      mine.copy(b.quaternion);
     };
-    for (const f of FINGERS) grip[f].forEach((c, k) => set(`${f}${k + 1}`, c, k === 0 ? grip.spread[f] : 0));
-    grip.thumb.forEach(([c, o], k) => set(`thumb${k + 1}`, c, 0, o));
+    add('spine', -0.5 * br, 0, 0.35 * sway);
+    add('chest', -0.9 * br, 0, 0.25 * sway);
+    add('neck', 1.1 * br, 0, -0.4 * sway);
+    add('clavicleL', 0.9 * br, 0, 0);
+    add('clavicleR', 0.9 * br, 0, 0);
   }
   // 근육 보정 모양: 관절 각도 → 모양 세기
   driveMuscles() {
     if (!this.morphMeshes.length) return;
-    const ang = (n) => { const b = this.bones[n]; return b ? 2 * Math.acos(Math.min(1, Math.abs(b.quaternion.w))) / DEG : 0; };
+    // 쉬는 자세에서 얼마나 돌았는가(도)
+    const ang = (n) => {
+      const b = this.bones[n];
+      if (!b) return 0;
+      return 2 * Math.acos(Math.min(1, Math.abs(_q.copy(this.rest[n]).invert().multiply(b.quaternion).w))) / DEG;
+    };
+    const fold = (a, full) => Math.min(1.15, (1 - Math.cos(a * DEG / 2)) / (1 - Math.cos(full * DEG / 2)));   // 관절 보정은 접힌 만큼(135°에서 1)
     const vals = {};
     for (const s of ['L', 'R']) {
       const elbow = ang(`forearm${s}`), raise = ang(`upperarm${s}`), knee = ang(`shin${s}`), hip = ang(`thigh${s}`);
-      const grip = this.grip[s] ? this.grip[s].w : 0.2;
+      const g = this.grip[s];
+      const squeeze = g ? g.w * (g.name === 'release' ? 0.35 : 1) : (this.hands[s] === 'bat' ? 0.8 : 0.15);
       vals[`Biceps.${s}`] = smooth(elbow, 25, 115);
-      vals[`ElbowFix.${s}`] = smooth(elbow, 40, 140);
+      vals[`ElbowFix.${s}`] = fold(elbow, 135);
       vals[`Triceps.${s}`] = smooth(raise, 50, 140) * (1 - smooth(elbow, 20, 90));
-      vals[`Delt.${s}`] = smooth(raise, 45, 140);
-      vals[`Forearm.${s}`] = grip;
-      vals[`KneeFix.${s}`] = smooth(knee, 35, 130);
+      vals[`Delt.${s}`] = fold(raise, 110);
+      vals[`Forearm.${s}`] = squeeze;
+      vals[`KneeFix.${s}`] = fold(knee, 135);
       vals[`Quads.${s}`] = smooth(knee, 10, 55) * (1 - smooth(knee, 100, 150));
       vals[`Calf.${s}`] = smooth(knee, 5, 45) * 0.8 + smooth(hip, 20, 60) * 0.2;
     }
     vals.Glutes = Math.max(smooth(ang('thighL'), 25, 95), smooth(ang('thighR'), 25, 95));
     vals.Pecs = Math.max(smooth(ang('upperarmL'), 40, 120), smooth(ang('upperarmR'), 40, 120)) * 0.6;
+    vals.Breath = this.life.breath ?? 0.5;
     for (const m of this.morphMeshes) {
       const dict = m.morphTargetDictionary;
       for (const [k, v] of Object.entries(vals)) {
@@ -180,23 +226,18 @@ export class Player {
     this.obj.updateMatrixWorld(true);
     return this.bone(boneName).getWorldPosition(new THREE.Vector3());
   }
-  tipOf(side, finger) {
-    const b3 = this.bone(`f_${finger}3.${side}`), b2 = this.bone(`f_${finger}2.${side}`);
-    const p3 = b3.getWorldPosition(new THREE.Vector3()), p2 = b2.getWorldPosition(new THREE.Vector3());
-    return p3.clone().add(p3.clone().sub(p2).multiplyScalar(0.85));
-  }
-  // 그립으로 쥔 공의 위치·방향
+  // 그립으로 쥔 공의 위치·방향: 그립 표에 적힌 손뼈 기준 값(손가락이 공 표면에 닿도록 Blender에서 풀어 둔 것)
   ballInHand(side = 'R') {
     this.obj.updateMatrixWorld(true);
-    const tips = ['index', 'middle', 'thumb'].map((f) => this.tipOf(side, f));
-    const c = tips.reduce((a, b) => a.add(b), new THREE.Vector3()).multiplyScalar(1 / 3);
-    const palm = this.bone(`hand.${side}`).getWorldPosition(new THREE.Vector3())
-      .lerp(this.bone(`f_middle1.${side}`).getWorldPosition(new THREE.Vector3()), 0.75);
-    const out = c.clone().sub(palm).normalize();
-    const pos = c.add(out.multiplyScalar(0.022));
-    const q = this.bone(`hand.${side}`).getWorldQuaternion(new THREE.Quaternion());
-    const gb = GRIPS[this.grip[side]?.name]?.ball || [0, 0, 0];
-    q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(gb[0] * DEG, gb[1] * DEG, gb[2] * DEG)));
+    const hand = this.bone(`hand.${side}`);
+    const g = GRIPS[this.grip[side]?.name];
+    const ref = g?.ball ? g : GRIPS[this.lastBallGrip] || GRIPS.four;
+    if (g?.ball) this.lastBallGrip = this.grip[side].name;
+    const m = side === 'R' ? 1 : -1;
+    const pos = hand.localToWorld(new THREE.Vector3(ref.ball[0] * m, ref.ball[1], ref.ball[2]));
+    const q = hand.getWorldQuaternion(new THREE.Quaternion());
+    const b = ref.ballQ;
+    q.multiply(_q.set(b[0], b[1] * m, b[2] * m, b[3]));
     return { pos, quat: q };
   }
   setLabel(text, color) {
@@ -211,7 +252,7 @@ export class Player {
 // 야구공: 흰 공 + 빨간 실밥 — 회전이 눈에 보이게
 function seamCurve() {
   const pts = [];
-  const a = 0.75, b = 0.25, c = Math.sqrt(4 * a * b);
+  const a = 0.69, b = 0.31, c = Math.sqrt(4 * a * b);   // 좁은 실밥 간격 약 28mm(실제 공과 비슷, blender/solve_grips.py와 같은 식)
   for (let i = 0; i <= 200; i++) {
     const t = (i / 200) * Math.PI * 2;
     const p = new THREE.Vector3(a * Math.cos(t) + b * Math.cos(3 * t), a * Math.sin(t) - b * Math.sin(3 * t), c * Math.sin(2 * t));

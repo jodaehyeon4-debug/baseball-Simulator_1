@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Blender에서 푼 그립 표(out/grips.json, blender/solve_grips.py가 만듦)를 src/app/grips.js로 옮겨 적는다.
+사용: python3 tools/make_grips.py <grips.json 경로>"""
+import json, sys, os
+
+src = sys.argv[1] if len(sys.argv) > 1 else 'out/grips.json'
+g = json.load(open(src, encoding='utf-8'))
+NOTE = {
+    'four': '포심: 검지·중지 끝마디가 말굽 실밥을 가로질러 걸리고 엄지는 공 아래',
+    'two': '투심: 검지·중지를 붙여 좁은 실밥 두 줄 위에 나란히',
+    'cutter': '커터: 포심에서 손가락을 공 바깥쪽으로 조금 옮기고 실밥을 비틂',
+    'slider': '슬라이더: 공 바깥 1/3을 잡고 중지가 실밥을 따라 걸림',
+    'curve': '커브: 깊게 쥐고 중지를 실밥에 댐, 엄지는 반대편',
+    'change': '서클 체인지업: 검지와 엄지로 동그라미(OK), 세 손가락이 공 위를 덮음',
+    'split': '스플리터: 검지·중지를 V자로 벌려 공을 끼움',
+    'release': '공을 놓은 직후(손가락이 펴짐)', 'relaxed': '힘을 뺀 손', 'fist': '주먹', 'bat': '배트를 쥔 손',
+    'glove': '글러브 속 손', 'point': '검지로 가리킴', 'open': '쫙 편 손',
+}
+out = ['// 손 모양(그립) 표 — 자동 생성: blender/solve_grips.py → tools/make_grips.py. 손으로 고치지 말고 Blender에서 다시 풀 것.',
+       '// q = 오른손 손가락 뼈(f_<손가락><마디>.R)의 회전 사원수 [x, y, z, w] (왼손은 거울상: [x, -y, -z, w])',
+       '// ball = 손뼈(hand.R) 기준 공 중심 위치(m), ballQ = 손뼈 기준 공 방향(실밥이 손가락 자리에 오도록 계산됨)',
+       'export const GRIPS = {']
+for k, v in g.items():
+    out.append(f'  // {NOTE.get(k, k)}')
+    q = ', '.join(f'{n}: [{", ".join(repr(x) for x in val)}]' for n, val in v['q'].items())
+    extra = ''
+    if 'ball' in v:
+        extra = f", ball: [{', '.join(repr(x) for x in v['ball'])}], ballQ: [{', '.join(repr(x) for x in v['ballQ'])}]"
+    out.append(f'  {k}: {{ q: {{ {q} }}{extra} }},')
+out.append('};')
+out.append("export const FINGERS = ['index', 'middle', 'ring', 'pinky', 'thumb'];")
+out.append('')
+dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'app', 'grips.js')
+open(dst, 'w', encoding='utf-8').write('\n'.join(out))
+print('wrote', os.path.normpath(dst), len(g), 'grips')

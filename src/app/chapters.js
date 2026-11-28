@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { v3, fromUV } from './stage.js';
 import { Player, Ball } from './actors.js';
 import { simulate, sampleAt, launch, aimPitch, R as BALL_R } from '../play/physics.js';
+import { MOUND_CENTER, MOUND_R } from '../play/field.js';
 
 const S2 = Math.SQRT1_2;
 const uv = (u, v) => [(u + v) * S2, (u - v) * S2];          // → 엔진 (x, y)
@@ -15,6 +16,12 @@ export const POSITIONS = {   // 수비 위치(엔진 좌표)
   1: uv(18.5, 0), 2: uv(-0.85, 0), 3: [25.5, 3.6], 4: [33.5, 17.5], 5: [3.6, 25.5], 6: [17.5, 33.5],
   7: [28, 80], 8: [68, 68], 9: [80, 28],
 };
+// 마운드 높이(야구장 모델 blender/field_common.py와 같은 식): 투수가 흙에 묻히지 않고 마운드 위에 서게 함
+const MOUND_H = 0.254;
+export function moundHeight(x, y) {
+  const m = MOUND_CENTER * S2, r = Math.hypot(x - m, y - m);
+  return r >= MOUND_R ? 0 : MOUND_H * (1 - (r / MOUND_R) ** 2) ** 1.6;
+}
 const NAMES = { 1: '투수', 2: '포수', 3: '1루수', 4: '2루수', 5: '3루수', 6: '유격수', 7: '좌익수', 8: '중견수', 9: '우익수' };
 
 // ── 출연진(한 번 만들고 다시 씀) ─────────────────────────
@@ -52,7 +59,7 @@ export class Cast {
     for (let n = 1; n <= 9; n++) {
       const p = this.f[n];
       p.show(true).setRole(n === 2 ? 'catcher' : n === 1 ? 'pitcher' : 'fielder');
-      p.place(...POSITIONS[n]).face(0.3, 0.3);
+      p.place(...POSITIONS[n], n === 1 ? moundHeight(...POSITIONS[1]) : 0).face(0.3, 0.3);
       p.setLabel(null);
       p.play(n === 2 ? 'CatcherSquat' : n === 1 ? 'Idle' : 'Ready', { loop: true, fade: 0 });
     }
