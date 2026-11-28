@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>야구 규칙 시뮬레이션 · 판정 엔진 점검</title>
+<style>
+  :root {
+    --bg: #f4f1ea; --card: #fffdf8; --ink: #1d2a22; --muted: #5d6b62;
+    --line: #d9d2c3; --grass: #2f6b45; --clay: #b5652f; --ok: #2f7a4b; --bad: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; line-height: 1.55; }
+  header { background: var(--grass); color: #fff; padding: 28px 20px 22px; }
+  header .wrap, main { max-width: 980px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 1.6rem; letter-spacing: -0.02em; }
+  header p { margin: 0; opacity: .9; }
+  .summary { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  .pill { background: rgba(255,255,255,.15); border-radius: 999px; padding: 6px 14px; font-weight: 600; }
+  main { padding: 20px; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  nav button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px;
+    padding: 8px 12px; font: inherit; cursor: pointer; }
+  nav button[aria-pressed="true"] { background: var(--clay); color: #fff; border-color: var(--clay); }
+  .chapter-title { font-size: 1.15rem; margin: 6px 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .case { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 12px; }
+  .case.fail { border-color: var(--bad); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .id { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .badge { font-size: .78rem; font-weight: 700; border-radius: 6px; padding: 2px 8px; color: #fff; background: var(--ok); }
+  .fail .badge { background: var(--bad); }
+  .case h3 { margin: 6px 0 6px; font-size: 1rem; }
+  .explain { margin: 0 0 8px; }
+  .rule { font-size: .8rem; color: var(--muted); }
+  .problem { margin-top: 8px; font-size: .8rem; color: var(--bad); white-space: pre-wrap; }
+  footer { max-width: 980px; margin: 0 auto; padding: 0 20px 30px; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>야구 규칙 시뮬레이션 · 판정 엔진 점검</h1>
+    <p>기본 과정 판정 테스트 표를 이 브라우저에서 엔진에 직접 돌려 본 결과예요. (기준: 공식야구규칙 + KBO 리그 규정)</p>
+    <div class="summary" id="summary"><span class="pill">불러오는 중…</span></div>
+  </div>
+</header>
+<main>
+  <nav id="tabs" aria-label="장 고르기"></nav>
+  <h2 class="chapter-title" id="chapterTitle"></h2>
+  <div class="grid" id="grid"></div>
+</main>
+<footer><a href="./">← 3D 규칙 시뮬레이션으로</a> · 엔진: <code>src/rules.js</code> · 표: <code>data/tests/basic.json</code></footer>
+
+<script type="module">
+import { runCase } from './src/table.js';
+
+const CHAPTERS = {
+  1: '경기 구조·포지션', 2: '스트라이크 존·볼·스트라이크', 3: '볼카운트·파울', 4: '페어·파울',
+  5: '삼진·뜬공·땅볼 아웃', 6: '안타·진루·득점', 7: '볼넷·몸에 맞는 공·밀어내기',
+  8: '포스 아웃 vs 태그 아웃', 9: '태그업', 10: '병살·3아웃 공수 교대',
+};
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const table = await (await fetch('./data/tests/basic.json')).json();
+const results = table.cases.map((c) => ({ c, r: runCase(c) }));
+const passed = results.filter((x) => x.r.ok).length;
+
+document.getElementById('summary').innerHTML =
+  `<span class="pill">통과 ${passed} / ${results.length}</span>` +
+  `<span class="pill">기본 과정 10장</span><span class="pill">표 버전 ${esc(table.version)}</span>`;
+
+const tabs = document.getElementById('tabs');
+let current = 1;
+function render() {
+  const list = results.filter((x) => x.c.chapter === current);
+  const ok = list.filter((x) => x.r.ok).length;
+  document.getElementById('chapterTitle').textContent = `${current}장 · ${CHAPTERS[current]} (${ok}/${list.length})`;
+  document.getElementById('grid').innerHTML = list.map(({ c, r }) => `
+    <article class="case ${r.ok ? '' : 'fail'}">
+      <div class="top"><span class="id">${esc(c.id)}</span><span class="badge">${r.ok ? '통과' : '다름'}</span></div>
+      <h3>${esc(c.title)}</h3>
+      <p class="explain">${esc(c.explain)}</p>
+      <div class="rule">근거: ${esc(c.rule)}</div>
+      ${r.ok ? '' : `<div class="problem">${esc(r.problems.join('\n'))}</div>`}
+    </article>`).join('');
+  [...tabs.children].forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.ch) === current)));
+}
+for (const ch of Object.keys(CHAPTERS)) {
+  const b = document.createElement('button');
+  b.dataset.ch = ch; b.textContent = `${ch}장`;
+  b.onclick = () => { current = Number(ch); render(); };
+  tabs.append(b);
+}
+render();
+</script>
+</body>
+</html>

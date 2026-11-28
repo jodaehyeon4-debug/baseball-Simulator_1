@@ -1,0 +1,98 @@
+{
+ "chapter": 3,
+ "title": "볼카운트와 파울",
+ "intro": "공 하나가 지나갈 때마다 볼카운트가 어떻게 바뀌는지 맞혀 보세요.",
+ "questions": [
+  {
+   "start": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "kind": "foul",
+   "rule": "정의: 스트라이크 (c)",
+   "explain": "스트라이크가 0~1개일 때 파울은 스트라이크로 세요."
+  },
+  {
+   "start": {
+    "balls": 1,
+    "strikes": 2
+   },
+   "kind": "foul",
+   "rule": "정의: 스트라이크 (c)",
+   "explain": "2스트라이크 뒤의 파울은 카운트가 그대로예요."
+  },
+  {
+   "start": {
+    "balls": 1,
+    "strikes": 2
+   },
+   "kind": "foul_bunt",
+   "rule": "5.09(a)(4)",
+   "explain": "2스트라이크에서 번트가 파울이 되면 삼진이에요."
+  },
+  {
+   "start": {
+    "balls": 0,
+    "strikes": 1
+   },
+   "kind": "foul_bunt",
+   "rule": "정의: 스트라이크 (d)",
+   "explain": "번트 파울도 스트라이크로 세요."
+  },
+  {
+   "start": {
+    "balls": 3,
+    "strikes": 2
+   },
+   "kind": "ball",
+   "rule": "5.05(b)(1)",
+   "explain": "볼이 4개가 되면 볼넷으로 1루에 나가요."
+  },
+  {
+   "start": {
+    "balls": 2,
+    "strikes": 2
+   },
+   "kind": "strike",
+   "rule": "5.09(a)(2)",
+   "explain": "세 번째 스트라이크를 포수가 잡으면 삼진 아웃이에요."
+  },
+  {
+   "start": {
+    "balls": 0,
+    "strikes": 2
+   },
+   "kind": "foul_tip",
+   "rule": "정의: 파울팁",
+   "explain": "배트에 스친 공을 포수가 바로 잡으면(파울팁) 스트라이크라서 삼진이에요."
+  },
+  {
+   "start": {
+    "balls": 3,
+    "strikes": 1
+   },
+   "kind": "strike",
+   "swing": true,
+   "rule": "정의: 스트라이크 (a)",
+   "explain": "3볼 1스트라이크에서 헛스윙하면 풀카운트(3볼 2스트라이크)예요."
+  },
+  {
+   "start": {
+    "balls": 2,
+    "strikes": 1
+   },
+   "kind": "ball",
+   "rule": "정의: 볼",
+   "explain": "볼이 하나 늘어서 3볼 1스트라이크가 돼요."
+  },
+  {
+   "start": {
+    "balls": 0,
+    "strikes": 2
+   },
+   "kind": "foul",
+   "rule": "정의: 스트라이크 (c)",
+   "explain": "0볼 2스트라이크에서도 파울은 카운트를 바꾸지 않아요."
+  }
+ ]
+}

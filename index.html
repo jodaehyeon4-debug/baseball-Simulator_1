@@ -2,100 +2,114 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <link rel="icon" href="data:,">
-<title>야구 규칙 시뮬레이션 · 판정 엔진 점검</title>
+<title>야구 규칙 3D · 심판이 되어 보자</title>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 <style>
-  :root {
-    --bg: #f4f1ea; --card: #fffdf8; --ink: #1d2a22; --muted: #5d6b62;
-    --line: #d9d2c3; --grass: #2f6b45; --clay: #b5652f; --ok: #2f7a4b; --bad: #b3261e;
-  }
+  :root { --ink: #10221a; --panel: rgba(255, 253, 247, 0.94); --line: #d8d0bf; --grass: #2f6b45; --clay: #b5652f;
+          --ok: #2f7a4b; --bad: #b3261e; --muted: #5d6b62; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-    font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; line-height: 1.55; }
-  header { background: var(--grass); color: #fff; padding: 28px 20px 22px; }
-  header .wrap, main { max-width: 980px; margin: 0 auto; }
-  h1 { margin: 0 0 6px; font-size: 1.6rem; letter-spacing: -0.02em; }
-  header p { margin: 0; opacity: .9; }
-  .summary { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
-  .pill { background: rgba(255,255,255,.15); border-radius: 999px; padding: 6px 14px; font-weight: 600; }
-  main { padding: 20px; }
-  nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-  nav button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px;
-    padding: 8px 12px; font: inherit; cursor: pointer; }
-  nav button[aria-pressed="true"] { background: var(--clay); color: #fff; border-color: var(--clay); }
-  .chapter-title { font-size: 1.15rem; margin: 6px 0 12px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
-  .case { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 12px; }
-  .case.fail { border-color: var(--bad); }
-  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .id { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .badge { font-size: .78rem; font-weight: 700; border-radius: 6px; padding: 2px 8px; color: #fff; background: var(--ok); }
-  .fail .badge { background: var(--bad); }
-  .case h3 { margin: 6px 0 6px; font-size: 1rem; }
-  .explain { margin: 0 0 8px; }
-  .rule { font-size: .8rem; color: var(--muted); }
-  .problem { margin-top: 8px; font-size: .8rem; color: var(--bad); white-space: pre-wrap; }
-  footer { max-width: 980px; margin: 0 auto; padding: 0 20px 30px; color: var(--muted); font-size: .85rem; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1a14; color: var(--ink);
+    font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  #view { position: fixed; inset: 0; }
+  #view canvas { display: block; touch-action: none; }
+  button { font: inherit; cursor: pointer; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #fff; font-size: 1.1rem; background: #0d1a14; z-index: 30; }
+
+  /* 메뉴 */
+  #menu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, 94vw); max-height: 92vh; overflow: auto;
+          background: var(--panel); border-radius: 18px; padding: 22px 22px 16px; box-shadow: 0 18px 60px rgba(0,0,0,.35); z-index: 10; }
+  #menu h1 { margin: 0 0 4px; font-size: 1.55rem; color: var(--grass); letter-spacing: -0.02em; }
+  #menu p.sub { margin: 0 0 16px; color: var(--muted); }
+  #menu h2 { font-size: 1rem; margin: 14px 0 8px; }
+  #chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .ch { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; text-align: left;
+        border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); position: relative; }
+  .ch:hover:not(.locked) { border-color: var(--clay); box-shadow: 0 2px 10px rgba(181,101,47,.2); }
+  .ch .num { font-size: .8rem; color: var(--clay); font-weight: 700; }
+  .ch .t { font-weight: 600; }
+  .ch.locked { opacity: .55; cursor: default; }
+  .ch .soon, .ch .badge { position: absolute; right: 10px; top: 10px; font-size: .72rem; border-radius: 6px; padding: 1px 7px; }
+  .ch .soon { background: #eee; color: #777; }
+  .ch .badge { background: var(--grass); color: #fff; }
+  #menu footer { margin-top: 14px; font-size: .82rem; color: var(--muted); }
+  #menu footer a { color: var(--grass); }
+
+  /* 문제 화면 */
+  #quiz { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  #quiz > * { pointer-events: auto; }
+  #top { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; gap: 10px; align-items: center; }
+  #home { border: 0; background: var(--panel); border-radius: 10px; padding: 8px 12px; }
+  #chTitle { background: var(--panel); border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+  #progress { display: flex; gap: 5px; background: var(--panel); border-radius: 10px; padding: 11px 12px; }
+  #progress i { width: 10px; height: 10px; border-radius: 50%; background: #d6d0c3; }
+  #progress i.done { background: var(--grass); }
+  #progress i.now { background: var(--clay); }
+  #card { position: absolute; left: 12px; bottom: 12px; width: min(440px, calc(100vw - 24px)); background: var(--panel);
+          border-radius: 16px; padding: 14px 16px; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+  #intro { margin: 0 0 6px; font-size: .85rem; color: var(--muted); }
+  #ask { margin: 0 0 4px; font-size: 1.12rem; font-weight: 700; line-height: 1.45; }
+  #hint { margin: 0 0 10px; font-size: .85rem; color: var(--muted); min-height: 1em; }
+  #answers { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ans { flex: 1 1 140px; padding: 12px 10px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font-weight: 700; font-size: 1rem; }
+  .ans:not(:disabled):hover { border-color: var(--clay); }
+  .ans:disabled { cursor: default; opacity: .75; color: var(--ink); }
+  .ans.right { border-color: var(--ok); background: #e7f4ec; opacity: 1; }
+  .ans.wrong { border-color: var(--bad); background: #fbe9e7; opacity: 1; }
+  #feedback { margin-top: 10px; padding: 10px 12px; border-radius: 12px; }
+  #feedback.ok { background: #e7f4ec; } #feedback.no { background: #fbe9e7; }
+  #feedback p { margin: 4px 0; } #feedback small { color: var(--muted); }
+  #next { margin-top: 10px; width: 100%; padding: 12px; border: 0; border-radius: 12px; background: var(--grass); color: #fff; font-weight: 700; font-size: 1rem; }
+  #ctrl { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  #ctrl .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; background: var(--panel); padding: 6px; border-radius: 12px; }
+  #ctrl button { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 7px 10px; font-size: .85rem; }
+  #ctrl button.on { background: var(--clay); color: #fff; border-color: var(--clay); }
+  #count { position: absolute; right: 12px; top: 10px; background: #12261c; color: #fff; border-radius: 10px; padding: 8px 12px; font-family: ui-monospace, monospace; }
+  #count div { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+  #count b { width: 14px; }
+  #count i { width: 13px; height: 13px; border-radius: 50%; background: #34483d; display: inline-block; }
+  #count i.g { background: #3ddc84; } #count i.y { background: #ffd23f; } #count i.r { background: #ff5a4f; }
+  @media (max-width: 760px) {
+    #card { bottom: auto; top: 58px; }
+    #ctrl { bottom: 10px; right: 10px; left: 10px; align-items: stretch; }
+    #ctrl .row { justify-content: center; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <div class="wrap">
-    <h1>야구 규칙 시뮬레이션 · 판정 엔진 점검</h1>
-    <p>기본 과정 판정 테스트 표를 이 브라우저에서 엔진에 직접 돌려 본 결과예요. (기준: 공식야구규칙 + KBO 리그 규정)</p>
-    <div class="summary" id="summary"><span class="pill">불러오는 중…</span></div>
+<div id="view"></div>
+<div id="loading">야구장을 짓는 중이에요…</div>
+
+<section id="menu" hidden>
+  <h1>야구 규칙 3D · 심판이 되어 보자</h1>
+  <p class="sub">3D 야구장에서 실제 장면을 보고, 심판처럼 판정하면서 규칙을 익혀요. (기준: 공식야구규칙 + KBO 리그 규정)</p>
+  <h2>기본 과정</h2>
+  <div id="chapters"></div>
+  <footer>심화·디테일 과정은 준비 중이에요. · <a href="./check.html">판정 엔진 점검표</a></footer>
+</section>
+
+<section id="quiz" hidden>
+  <div id="top"><button id="home">← 장 고르기</button><span id="chTitle"></span><span id="progress"></span></div>
+  <div id="count" hidden></div>
+  <div id="card">
+    <p id="intro"></p>
+    <p id="ask"></p>
+    <p id="hint"></p>
+    <div id="answers"></div>
+    <div id="feedback" hidden></div>
+    <button id="next" hidden>다음 문제</button>
   </div>
-</header>
-<main>
-  <nav id="tabs" aria-label="장 고르기"></nav>
-  <h2 class="chapter-title" id="chapterTitle"></h2>
-  <div class="grid" id="grid"></div>
-</main>
-<footer>3D 야구장과 판정 놀이 화면은 다음 단계에서 이 페이지를 대신합니다. 엔진: <code>src/rules.js</code> · 표: <code>data/tests/basic.json</code></footer>
+  <div id="ctrl">
+    <div class="row"><button id="replay">↺ 다시 보기</button><button id="slow">느리게 ×¼</button><button id="zoneToggle" hidden>존 보이기/숨기기</button></div>
+    <div class="row" id="cams">
+      <button data-cam="umpire">주심 시점</button><button data-cam="broadcast">중계 화면</button><button data-cam="catcher">포수 뒤</button>
+      <button data-cam="high">홈 뒤 높이</button><button data-cam="first">1루 쪽</button><button data-cam="top">위에서</button><button data-cam="free">자유 회전</button>
+    </div>
+  </div>
+</section>
 
-<script type="module">
-import { runCase } from './src/table.js';
-
-const CHAPTERS = {
-  1: '경기 구조·포지션', 2: '스트라이크 존·볼·스트라이크', 3: '볼카운트·파울', 4: '페어·파울',
-  5: '삼진·뜬공·땅볼 아웃', 6: '안타·진루·득점', 7: '볼넷·몸에 맞는 공·밀어내기',
-  8: '포스 아웃 vs 태그 아웃', 9: '태그업', 10: '병살·3아웃 공수 교대',
-};
-
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-const table = await (await fetch('./data/tests/basic.json')).json();
-const results = table.cases.map((c) => ({ c, r: runCase(c) }));
-const passed = results.filter((x) => x.r.ok).length;
-
-document.getElementById('summary').innerHTML =
-  `<span class="pill">통과 ${passed} / ${results.length}</span>` +
-  `<span class="pill">기본 과정 10장</span><span class="pill">표 버전 ${esc(table.version)}</span>`;
-
-const tabs = document.getElementById('tabs');
-let current = 1;
-function render() {
-  const list = results.filter((x) => x.c.chapter === current);
-  const ok = list.filter((x) => x.r.ok).length;
-  document.getElementById('chapterTitle').textContent = `${current}장 · ${CHAPTERS[current]} (${ok}/${list.length})`;
-  document.getElementById('grid').innerHTML = list.map(({ c, r }) => `
-    <article class="case ${r.ok ? '' : 'fail'}">
-      <div class="top"><span class="id">${esc(c.id)}</span><span class="badge">${r.ok ? '통과' : '다름'}</span></div>
-      <h3>${esc(c.title)}</h3>
-      <p class="explain">${esc(c.explain)}</p>
-      <div class="rule">근거: ${esc(c.rule)}</div>
-      ${r.ok ? '' : `<div class="problem">${esc(r.problems.join('\n'))}</div>`}
-    </article>`).join('');
-  [...tabs.children].forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.ch) === current)));
-}
-for (const ch of Object.keys(CHAPTERS)) {
-  const b = document.createElement('button');
-  b.dataset.ch = ch; b.textContent = `${ch}장`;
-  b.onclick = () => { current = Number(ch); render(); };
-  tabs.append(b);
-}
-render();
-</script>
+<script type="module" src="./src/app/main.js"></script>
 </body>
 </html>
