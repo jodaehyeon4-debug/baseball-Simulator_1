@@ -189,7 +189,7 @@ GRIP_DEFS = {
     # 슬라이더: 공 바깥 1/3 — 검지·중지를 붙여 한쪽으로 치우쳐 잡고, 중지가 실밥을 따라 걸림
     'slider': dict(center=(26, 0.033, 0.012), spread=dict(index=3, middle=-2, ring=6, pinky=9), seam='along', side=0.10, thumb=(0.05, 0.35)),
     # 커브: 깊게 쥐고 중지를 실밥에 대고 검지는 옆에 붙임, 엄지는 반대편 실밥
-    'curve':  dict(center=(34, 0.027, 0.005), spread=dict(index=3, middle=-2, ring=8, pinky=10), seam='along', side=0.12, thumb=(0.1, 0.1)),
+    'curve':  dict(center=(31, 0.030, 0.005), spread=dict(index=3, middle=-2, ring=8, pinky=10), seam='along', side=0.12, thumb=(0.1, 0.1)),
     # 서클 체인지업: 손바닥 깊숙이, 검지와 엄지로 동그라미(OK), 중지·약지·새끼가 공 위를 덮음
     'change': dict(center=(38, 0.022, -0.004), between=('middle', 'ring'), spread=dict(index=-9, middle=-2, ring=1, pinky=5), seam='four',
                    seam_f=('middle', 'ring'), circle=True, tuck=()),
@@ -202,8 +202,12 @@ def solve(name):
     th1, s_along, bias = g['center']
     c = ball_center(th1, s_along, g.get('between', ('index', 'middle')), bias)
     palm_gap = (c - W).dot(N) - R_BALL - 0.0150         # 손바닥 표면(반두께 약 15mm)과의 틈
-    if palm_gap < 0.0005:
-        c = c + N * (0.0005 - palm_gap)
+    if palm_gap < 0.0015:
+        c = c + N * (0.0015 - palm_gap)
+    for _ in range(40):                                 # 손가락 뿌리(너클·물갈퀴 살)에 공이 묻히지 않게 손바닥에서 조금 띄움
+        if all((c - BN[f'f_{f}1.{S}'].head_local).length >= R_BALL + FR[f] * 1.22 for f in FINGERS):
+            break
+        c = c + N * 0.0005
     eu, ang = {}, {}
     for f in FINGERS:
         if g.get('circle') and f == 'index':

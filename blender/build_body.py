@@ -16,7 +16,7 @@ OUT = os.path.join(os.path.dirname(HERE), 'out')
 COL = bpy.data.collections['Player']
 rig = bpy.data.objects['PlayerRig']
 VOXEL = 0.0022            # 합칠 때 격자 크기(m)
-TARGET_VERTS = 10200      # 웨일북(저사양)용 꼭짓점 수 목표
+TARGET_VERTS = 10000      # 웨일북(저사양)용 꼭짓점 수 목표
 BUILD_ARM, BUILD_LEG = 36.0, 14.0     # 제작 자세: 팔·다리 벌림(도)
 ARM_K, LEG_K, TORSO_KX, TORSO_KY = 1.12, 1.10, 1.04, 1.10   # 체격(야구 선수: 하체·몸통이 두꺼움)
 CORE_VOXEL, FILLET = 0.005, 0.016     # 몸 덩어리는 먼저 굵은 격자로 합치고, 근육 사이 골을 이 반지름으로 둥글게 메움
@@ -359,7 +359,7 @@ def decimate(ob, target, hands):
     bpy.ops.object.modifier_apply(modifier='dec')
     ob.vertex_groups.remove(ob.vertex_groups['decim'])
     return int((handness(np_co(ob.data)) > 0.5).sum())
-HAND_VERTS = 1900                                       # 한 손 꼭짓점 수(그립이 강조점이라 촘촘하게)
+HAND_VERTS = 2200                                       # 한 손 꼭짓점 수(그립이 강조점이라 촘촘하게)
 n_hand = int((handness(np_co(me)) > 0.5).sum())
 print('before: verts', len(me.vertices), 'hand', n_hand)
 n_hand = decimate(src, n_hand + (TARGET_VERTS - 2 * HAND_VERTS), False)     # 먼저 몸만
@@ -414,6 +414,30 @@ for s in 'LR':
     for t in (SOCK, SHOE):
         pt = K_.lerp(A_, t)
         cut(pt, ax, lambda c, pt=pt: (c - pt).length < 0.12)
+# 손톱: 끝마디 손등 쪽에 네모난 선을 넣어 손톱 색 면을 따로 둠(가까이서 손이 사람 손으로 읽히는 데 큰 몫)
+NAILS = []
+for s in 'LR':
+    sg = 1 if s == 'L' else -1
+    for fn, r in FR.items():
+        b = BN[f'f_{fn}3.{s}']
+        M = MB[f'upperarm.{s}'] @ b.matrix_local          # 제작 자세의 끝마디 좌표계(y = 손끝 쪽, x = 손등·지문 축, z = 폭)
+        NAILS.append((M.inverted(), M, b.length, r, sg, 0.66 if fn == 'thumb' else 0.60))
+def nail_coords(c, nl):
+    Mi, M, L, r, sg, kw = nl
+    l = Mi @ c
+    return l.y / L, l.x * sg / r, abs(l.z) / r             # 길이 비율, 손등 쪽 높이, 폭
+def in_nail(c):
+    for nl in NAILS:
+        t, d, w = nail_coords(c, nl)
+        if 0.42 < t < 1.05 and d > 0.32 and w < nl[5]:
+            return True
+    return False
+for nl in NAILS:
+    Mi, M, L, r, sg, kw = nl
+    near = lambda c, nl=nl: (lambda t, d, w: -0.1 < t < 1.25 and d > 0.05 and w < 1.3)(*nail_coords(c, nl))
+    cut(M @ Vector((0, 0.42 * L, 0)), M.to_3x3().col[1], near)
+    for sgn in (1, -1):
+        cut(M @ Vector((0, 0, sgn * kw * r)), M.to_3x3().col[2], near)
 me.update()
 co = np_co(me); n = len(co); ed = np_edges(me)
 hn = handness(co)
@@ -519,6 +543,22 @@ for p in me.polygons:
     p.use_smooth = True
 src.name = 'Body'; me.name = 'Body'
 print('sharp edges in rest pose', sharp_count(me))
+# 자세를 푼 뒤 접히거나 날이 선 곳(겨드랑이·사타구니·어깨 위)만 골라 살짝 문지름(손은 그대로)
+bm = bmesh.new(); bm.from_mesh(me); bm.normal_update()
+hot = np.zeros(n, dtype=bool)
+for e in bm.edges:
+    if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(55):
+        for v in e.verts:
+            hot[v.index] = True
+            for e2 in v.link_edges:
+                hot[e2.other_vert(v).index] = True
+bm.free()
+hot &= hn < 0.3
+k_hot = hot.astype(float)[:, None]
+for it in range(4):
+    rest = rest + 0.5 * k_hot * (neighbor_mean(rest, ed, n) - rest)
+me.vertices.foreach_set('co', rest.reshape(-1)); me.update()
+print('sharp edges after rest tidy', sharp_count(me), 'touched', int(hot.sum()))
 body = src
 
 # 재질 구역(색 차이만 의미 있음: 웹에서 꼭짓점 색으로 합쳐 그림)
@@ -527,7 +567,13 @@ skin_mat.use_nodes = True
 bsdf = skin_mat.node_tree.nodes.get('Principled BSDF')
 bsdf.inputs['Base Color'].default_value = (0.6, 0.41, 0.3, 1)
 bsdf.inputs['Roughness'].default_value = 0.55
-MATS = ['SkinHuman', 'Jersey', 'Pants', 'TeamColor', 'Belt', 'Shoe']
+nail_mat = bpy.data.materials.get('Nail') or bpy.data.materials.new('Nail')
+nail_mat.use_nodes = True
+nail_mat.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value = (0.78, 0.58, 0.52, 1)
+nail_mat.node_tree.nodes.get('Principled BSDF').inputs['Roughness'].default_value = 0.3
+nail_mat.diffuse_color = (0.86, 0.68, 0.62, 1)
+skin_mat.diffuse_color = (0.72, 0.52, 0.4, 1)
+MATS = ['SkinHuman', 'Jersey', 'Pants', 'TeamColor', 'Belt', 'Shoe', 'Nail']
 for mname in MATS:
     me.materials.append(bpy.data.materials[mname])
 MI = {mname: i for i, mname in enumerate(MATS)}
@@ -544,7 +590,9 @@ for fi in range(len(tris)):
     tg = np.bincount(tv).argmax()
     bt, sd = base_tag[tg], side_of[tg]
     zc = cen_r[fi, 2]
-    if bt == 'head' or bt in HAND_TAGS:
+    if bt in HAND_TAGS:
+        mi = 'Nail' if in_nail(Vector(cen_b[fi])) else 'SkinHuman'
+    elif bt == 'head':
         mi = 'SkinHuman'
     elif bt == 'torso':
         mi = 'SkinHuman' if zc > NECKLINE else 'Jersey' if zc > BELT1 else 'Belt' if zc > BELT0 else 'Pants'
