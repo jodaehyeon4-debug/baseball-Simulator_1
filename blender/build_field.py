@@ -244,8 +244,8 @@ def crowd_image(n=512, seed=7):
             cell[head] = np.array([0.55, 0.4, 0.3]) * rng.uniform(0.7, 1.1) if rng.random() < 0.7 else (0.08, 0.08, 0.1)
     return np.clip(img, 0, 1)
 
-crowd = make_image('Crowd_tex', crowd_image())
-M['crowd'] = mat('Crowd', (1, 1, 1), 0.95, image=crowd)
+# crowd = make_image('Crowd_tex', crowd_image())   # 관중 그림은 쓰지 않음
+M['crowd'] = mat('Seats', (0.16, 0.2, 0.27), 0.85)   # 관중석은 비움(빈 좌석 색) — 저사양 최적화
 
 def outward(pts, i):
     a = Vector((*pts[max(i - 1, 0)], 0))

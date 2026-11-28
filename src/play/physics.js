@@ -9,12 +9,12 @@ const KD = (0.5 * RHO * CD * AREA) / MASS;
 const KM = (0.5 * RHO * AREA) / MASS;
 const RPM = (2 * Math.PI) / 60;
 
-// 땅 종류별: 반발(e), 튈 때 잃는 수평 속도 비율, 구를 때 마찰 계수
+// 땅 종류별: 반발(e), 튈 때 마찰(mu, 회전 반영), impact(참고용 옛 값), 구를 때 마찰 계수
 export const SURFACE = {
-  grass: { e: 0.42, impact: 0.30, roll: 0.17 },
-  dirt: { e: 0.48, impact: 0.20, roll: 0.12 },
-  track: { e: 0.45, impact: 0.25, roll: 0.15 },
-  outside: { e: 0.55, impact: 0.20, roll: 0.20 },
+  grass: { e: 0.42, impact: 0.30, mu: 0.50, roll: 0.25 },
+  dirt: { e: 0.48, impact: 0.20, mu: 0.38, roll: 0.12 },
+  track: { e: 0.45, impact: 0.25, mu: 0.44, roll: 0.18 },
+  outside: { e: 0.55, impact: 0.20, mu: 0.36, roll: 0.20 },
 };
 
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -23,168 +23,210 @@ const len = (a) => Math.hypot(a[0], a[1], a[2]);
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const deg = (r) => (r * 180) / Math.PI;
 
-function airAccel(v, spin) {
-  const s = len(v);
-  let a = [0, 0, -G];
+// 공기 가속도(스칼라 계산 — 매 걸음 배열을 만들지 않아 저사양 기기에서도 빠름). out 배열에 써 넣음.
+function airAccelInto(out, vx, vy, vz, wx, wy, wz) {
+  let ax = 0, ay = 0, az = -G;
+  const s = Math.sqrt(vx * vx + vy * vy + vz * vz);
   if (s > 1e-6) {
-    a = add(a, mul(v, -KD * s));
-    const vh = mul(v, 1 / s);
-    const along = spin[0] * vh[0] + spin[1] * vh[1] + spin[2] * vh[2];
-    const perp = add(spin, mul(vh, -along));              // 진행 방향 축(자이로) 성분은 휘게 하지 않음
-    const w = len(perp);
+    const kd = -KD * s;
+    ax += vx * kd; ay += vy * kd; az += vz * kd;
+    const ix = vx / s, iy = vy / s, iz = vz / s;
+    const along = wx * ix + wy * iy + wz * iz;
+    const px = wx - ix * along, py = wy - iy * along, pz = wz - iz * along;   // 진행 방향 축(자이로) 성분은 휘게 하지 않음
+    const w = Math.sqrt(px * px + py * py + pz * pz);
     if (w > 1e-6) {
       const S = (R * w) / s;
       const cl = 1 / (2.32 + 0.4 / S);
-      const dir = cross(perp, v);
-      const dl = len(dir);
-      if (dl > 1e-9) a = add(a, mul(dir, (KM * cl * s * s) / dl));
+      const dx = py * vz - pz * vy, dy = pz * vx - px * vz, dz = px * vy - py * vx;
+      const dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (dl > 1e-9) { const k = (KM * cl * s * s) / dl; ax += dx * k; ay += dy * k; az += dz * k; }
     }
   }
-  return a;
+  out[0] = ax; out[1] = ay; out[2] = az;
 }
+function airAccel(v, spin) { const o = [0, 0, 0]; airAccelInto(o, v[0], v[1], v[2], spin[0], spin[1], spin[2]); return o; }
+export { airAccel };
 
 /**
  * 공 한 번 굴려 보기.
- * opts: spin([wx,wy,wh] rad/s), dt, maxT, stopWhen(state)→bool(수비수가 닿음 등), sampleHz, airOnly(땅 무시)
+ * opts: spin([wx,wy,wh] rad/s), dt, maxT, stopWhen(state)→bool(수비수가 닿음 등), sampleHz, airOnly(땅 무시), untilU
  * 돌려줌: { samples:[{t,x,y,h}], events:{ firstLand, bounces, passedBase, hitBase, hitPole, wall, overFence, outOfPlay, settled, stopped }, end }
+ * 적분: 공중은 반암시적 오일러(속도 먼저), 땅에 닿는 순간은 걸음 안에서 정확한 시각으로 되돌려 계산.
+ * 튐: 반발(e) + 마찰 충격(회전 반영 — 역회전 공은 덜 나가고, 앞회전 공은 미끄러지듯 나감).
  */
 export function simulate(p0, v0, opts = {}) {
   const dt = opts.dt ?? 1 / 240;
   const maxT = opts.maxT ?? 15;
   const sampleEvery = 1 / (opts.sampleHz ?? 120);
-  let p = [...p0], v = [...v0], spin = opts.spin ? [...opts.spin] : [0, 0, 0];
-  let t = 0, nextSample = 0, rolling = false, landed = false;
-  let turn = (spin[2] || 0) * 0.004;               // 옆회전(세로축) → 땅에서 휘는 정도(rad/s)
+  const airOnly = !!opts.airOnly, stopWhen = opts.stopWhen, untilU = opts.untilU;
+  let px = p0[0], py = p0[1], pz = p0[2], vx = v0[0], vy = v0[1], vz = v0[2];
+  const sp0 = opts.spin || [0, 0, 0];
+  let wx = sp0[0], wy = sp0[1], wz = sp0[2];
+  let t = 0, nextSample = 0, landed = false;
+  let rolling = !airOnly && pz <= R + 1e-6 && Math.abs(vz) < 0.5;   // 땅 위에서 굴러가며 시작
+  if (rolling) { pz = R; vz = 0; }
+  let turn = wz * 0.004;                            // 옆회전(세로축) → 땅에서 휘는 정도(rad/s)
+  const spinKeep = 1 - 0.02 * dt;                   // 회전은 천천히 줄어듦
   const samples = [];
   const ev = { bounces: [] };
-  const passed = { '1B': false, '3B': false };
-  const push = () => samples.push({ t, x: p[0], y: p[1], h: p[2] });
+  let passed1 = false, passed3 = false;
+  if (rolling) { landed = true; ev.firstLand = { t: 0, x: px, y: py, surface: surfaceAt(px, py) }; }
+  const a = [0, 0, 0];
+  let rollSurf = null, sx = 1e9, sy = 1e9;
+  const push = () => samples.push({ t, x: px, y: py, h: pz });
+  const state = { t: 0, p: [0, 0, 0], v: [0, 0, 0], rolling: false, landed: false };
   push();
 
   while (t < maxT) {
-    const prev = [...p];
+    const qx = px, qy = py, qz = pz;
+    let step = dt;
     if (!rolling) {
-      const a = airAccel(v, spin);
-      v = add(v, mul(a, dt));
-      p = add(p, mul(v, dt));
-      spin = mul(spin, 1 - 0.02 * dt);            // 회전은 천천히 줄어듦
+      airAccelInto(a, vx, vy, vz, wx, wy, wz);
+      vx += a[0] * dt; vy += a[1] * dt; vz += a[2] * dt;
+      px += vx * dt; py += vy * dt; pz += vz * dt;
+      wx *= spinKeep; wy *= spinKeep; wz *= spinKeep;
     } else {
-      const surf = SURFACE[surfaceAt(p[0], p[1])];
-      const sp = Math.hypot(v[0], v[1]);
+      if ((px - sx) * (px - sx) + (py - sy) * (py - sy) > 0.04) { rollSurf = SURFACE[surfaceAt(px, py)]; sx = px; sy = py; }   // 20cm마다 땅 종류 다시 봄
+      const surf = rollSurf;
+      const sp = Math.sqrt(vx * vx + vy * vy);
       const dec = surf.roll * G * dt + KD * sp * sp * dt;
       if (sp <= dec || sp < 0.05) {
-        v = [0, 0, 0];
-        ev.settled = { t, x: p[0], y: p[1] };
+        vx = vy = vz = 0;
+        ev.settled = { t, x: px, y: py };
         break;
       }
       const k = (sp - dec) / sp;
-      const c = Math.cos(turn * dt), sn = Math.sin(turn * dt);
-      v = [(v[0] * c - v[1] * sn) * k, (v[0] * sn + v[1] * c) * k, 0];
-      turn *= 1 - 1.2 * dt;                        // 휘는 힘은 점점 줄어듦
-      p = add(p, mul(v, dt));
-      p[2] = R;
+      if (turn !== 0) {
+        const c = Math.cos(turn * dt), sn = Math.sin(turn * dt);
+        const nx = (vx * c - vy * sn) * k, ny = (vx * sn + vy * c) * k;
+        vx = nx; vy = ny;
+        turn *= 1 - 1.2 * dt;                      // 휘는 힘은 점점 줄어듦
+        if (Math.abs(turn) < 1e-4) turn = 0;
+      } else { vx *= k; vy *= k; }
+      vz = 0;
+      px += vx * dt; py += vy * dt; pz = R;
     }
-    t += dt;
 
-    if (!opts.airOnly) {
-      // 땅
-      if (!rolling && p[2] <= R && v[2] < 0) {
-        const kind = surfaceAt(p[0], p[1]);
+    if (!airOnly) {
+      // 땅: 걸음 안에서 닿은 순간으로 되돌림
+      if (!rolling && pz <= R && vz < 0) {
+        const f = qz - pz > 1e-9 ? Math.min(1, Math.max(0, (qz - R) / (qz - pz))) : 1;
+        px = qx + (px - qx) * f; py = qy + (py - qy) * f; pz = R;
+        step = dt * f;
+        const kind = surfaceAt(px, py);
         const surf = SURFACE[kind];
-        p[2] = R;
-        if (!landed) { landed = true; ev.firstLand = { t, x: p[0], y: p[1], surface: kind }; }
-        if (-v[2] > 1.0) {
-          ev.bounces.push({ t, x: p[0], y: p[1], surface: kind, speed: -v[2] });
+        if (!landed) { landed = true; ev.firstLand = { t: t + step, x: px, y: py, surface: kind }; }
+        if (-vz > 1.0) {
+          ev.bounces.push({ t: t + step, x: px, y: py, surface: kind, speed: -vz });
           // 튈 때 옆회전만큼 방향이 꺾임
           const kick = turn * 0.08, c = Math.cos(kick), sn = Math.sin(kick);
-          const vx = v[0] * c - v[1] * sn, vy = v[0] * sn + v[1] * c;
-          v = [vx * (1 - surf.impact), vy * (1 - surf.impact), -v[2] * surf.e];
-          spin = mul(spin, 0.5);
+          let tx = vx * c - vy * sn, ty = vx * sn + vy * c;
+          // 마찰 충격: 닿는 점의 미끄러짐 속도 u = v + ω×(0,0,-R)
+          const ux = tx - R * wy, uy = ty + R * wx;
+          const u = Math.sqrt(ux * ux + uy * uy);
+          if (u > 1e-6) {
+            const j = Math.min(surf.mu * (1 + surf.e) * -vz, (2 / 7) * u);   // 굴러가기 시작하면 더 깎지 않음
+            const dvx = -j * ux / u, dvy = -j * uy / u;
+            tx += dvx; ty += dvy;
+            wx += (5 / (2 * R)) * dvy; wy += (5 / (2 * R)) * -dvx;          // 고체 공(I=2/5·mR²)
+          }
+          vx = tx; vy = ty; vz = -vz * surf.e;
         } else {
+          // 미끄러지다 구르기 시작: 닿는 점 미끄러짐의 2/7을 잃음(고체 공)
+          const ux = vx - R * wy, uy = vy + R * wx, u = Math.sqrt(ux * ux + uy * uy);
+          if (u > 1e-6) { vx -= (2 / 7) * ux; vy -= (2 / 7) * uy; }
           rolling = true;
-          v[2] = 0;
-          spin = [0, 0, 0];
+          vz = 0;
+          wx = wy = wz = 0;
         }
       }
       // 1·3루를 지남(땅에 한 번 닿은 뒤) — 지날 때 페어/파울 쪽
       if (landed) {
-        if (!passed['1B'] && prev[0] < BASE && p[0] >= BASE && Math.abs(p[1]) < 6) {
-          passed['1B'] = true;
-          ev.passedBase = ev.passedBase || { base: '1B', side: p[1] >= 0 ? 'fair' : 'foul', t };
+        if (!passed1 && qx < BASE && px >= BASE && Math.abs(py) < 6) {
+          passed1 = true;
+          ev.passedBase = ev.passedBase || { base: '1B', side: py >= 0 ? 'fair' : 'foul', t: t + step };
         }
-        if (!passed['3B'] && prev[1] < BASE && p[1] >= BASE && Math.abs(p[0]) < 6) {
-          passed['3B'] = true;
-          ev.passedBase = ev.passedBase || { base: '3B', side: p[0] >= 0 ? 'fair' : 'foul', t };
+        if (!passed3 && qy < BASE && py >= BASE && Math.abs(px) < 6) {
+          passed3 = true;
+          ev.passedBase = ev.passedBase || { base: '3B', side: px >= 0 ? 'fair' : 'foul', t: t + step };
         }
       }
       // 베이스에 맞음(1·3루, 높이 7.6cm)
-      if (!ev.hitBase && p[2] < 0.076 + R) {
+      if (!ev.hitBase && pz < 0.076 + R) {
         for (const name of ['1B', '3B']) {
           const b = BASES[name];
-          if (Math.abs(p[0] - b.x) < 0.19 + R && Math.abs(p[1] - b.y) < 0.19 + R) {
-            ev.hitBase = { base: name, t, x: p[0], y: p[1] };
-            const sp = Math.hypot(v[0], v[1]);
-            const ang = Math.atan2(v[1], v[0]) + (name === '1B' ? 0.35 : -0.35);   // 바깥쪽으로 꺾임
-            v = [Math.cos(ang) * sp * 0.75, Math.sin(ang) * sp * 0.75, Math.max(v[2], 0) + 1.2];
+          if (Math.abs(px - b.x) < 0.19 + R && Math.abs(py - b.y) < 0.19 + R) {
+            ev.hitBase = { base: name, t: t + step, x: px, y: py };
+            const sp = Math.sqrt(vx * vx + vy * vy);
+            const ang = Math.atan2(vy, vx) + (name === '1B' ? 0.35 : -0.35);   // 바깥쪽으로 꺾임
+            vx = Math.cos(ang) * sp * 0.75; vy = Math.sin(ang) * sp * 0.75; vz = Math.max(vz, 0) + 1.2;
             rolling = false;
-            p[2] = 0.076 + R + 0.001;
+            pz = 0.076 + R + 0.001;
           }
         }
       }
       // 파울 폴
-      for (const pole of POLES) {
-        if (Math.hypot(p[0] - pole.x, p[1] - pole.y) < pole.r + R && p[2] < pole.h) {
-          ev.hitPole = { t, x: p[0], y: p[1], h: p[2] };
-          break;
-        }
+      let pole = false;
+      for (const P of POLES) {
+        if (Math.hypot(px - P.x, py - P.y) < P.r + R && pz < P.h) { ev.hitPole = { t: t + step, x: px, y: py, h: pz }; pole = true; break; }
       }
-      if (ev.hitPole) break;
-      // 담장·관중석·그물
-      const r = Math.hypot(p[0], p[1]);
-      const fair = isFair(p[0], p[1]);
-      const th = deg(Math.atan2(p[1], p[0]));
-      if (fair && r >= wallRadius(th) - R) {
-        if (p[2] < WALL_H) {
-          const n = [p[0] / r, p[1] / r];
-          const vn = v[0] * n[0] + v[1] * n[1];
-          if (vn > 0) {
-            v = [(v[0] - vn * n[0]) * 0.7 - vn * n[0] * 0.35, (v[1] - vn * n[1]) * 0.7 - vn * n[1] * 0.35, v[2] * 0.8];
-            rolling = false;
-            ev.wall = ev.wall || { t, x: p[0], y: p[1], h: p[2] };
+      if (pole) break;
+      // 담장·관중석·그물 (가장 가까운 그물이 14m — 그 안쪽은 건너뜀)
+      const r2 = px * px + py * py;
+      if (r2 > 182) {
+        const r = Math.sqrt(r2);
+        const fair = isFair(px, py);
+        if (fair) {
+          if (r >= wallRadius(deg(Math.atan2(py, px))) - R) {
+            if (pz < WALL_H) {
+              const nx = px / r, ny = py / r;
+              const vn = vx * nx + vy * ny;
+              if (vn > 0) {
+                vx = (vx - vn * nx) * 0.7 - vn * nx * 0.35; vy = (vy - vn * ny) * 0.7 - vn * ny * 0.35; vz *= 0.8;
+                rolling = false;
+                ev.wall = ev.wall || { t: t + step, x: px, y: py, h: pz };
+              }
+            } else {
+              ev.overFence = { t: t + step, x: px, y: py, fair: true, bounced: landed };
+              t += step;
+              break;
+            }
           }
         } else {
-          ev.overFence = { t, x: p[0], y: p[1], fair: true, bounced: landed };
-          break;
-        }
-      } else if (!fair) {
-        const P = perimeterRadius(p[0], p[1]);
-        if (r >= P - R) {
-          const behindHome = p[0] < 7 && p[1] < 7 && r < 20;
-          const netTop = behindHome ? 11 : FOUL_WALL_H;
-          if (p[2] < netTop) {
-            const n = [p[0] / r, p[1] / r];
-            const vn = v[0] * n[0] + v[1] * n[1];
-            if (vn > 0) {
-              const e = behindHome && p[2] > FOUL_WALL_H ? 0.1 : 0.3;     // 그물은 힘을 잘 빨아들임
-              v = [(v[0] - vn * n[0]) * 0.6 - vn * n[0] * e, (v[1] - vn * n[1]) * 0.6 - vn * n[1] * e, v[2] * 0.6];
-              rolling = false;
-              ev.wall = ev.wall || { t, x: p[0], y: p[1], h: p[2], foul: true };
+          const P = perimeterRadius(px, py);
+          if (r >= P - R) {
+            const behindHome = px < 7 && py < 7 && r < 20;
+            const netTop = behindHome ? 11 : FOUL_WALL_H;
+            if (pz < netTop) {
+              const nx = px / r, ny = py / r;
+              const vn = vx * nx + vy * ny;
+              if (vn > 0) {
+                const e = behindHome && pz > FOUL_WALL_H ? 0.1 : 0.3;     // 그물은 힘을 잘 빨아들임
+                vx = (vx - vn * nx) * 0.6 - vn * nx * e; vy = (vy - vn * ny) * 0.6 - vn * ny * e; vz *= 0.6;
+                rolling = false;
+                ev.wall = ev.wall || { t: t + step, x: px, y: py, h: pz, foul: true };
+              }
+            } else {
+              ev.outOfPlay = { t: t + step, x: px, y: py };
+              t += step;
+              break;
             }
-          } else {
-            ev.outOfPlay = { t, x: p[0], y: p[1] };
-            break;
           }
         }
       }
     }
+    t += step;
 
-    const state = { t, p, v, rolling, landed };
-    if (opts.stopWhen && opts.stopWhen(state)) { ev.stopped = { t, x: p[0], y: p[1], h: p[2] }; break; }
-    if (opts.untilU !== undefined && (p[0] + p[1]) / Math.SQRT2 <= opts.untilU) break;
+    if (stopWhen) {
+      state.t = t; state.p[0] = px; state.p[1] = py; state.p[2] = pz; state.v[0] = vx; state.v[1] = vy; state.v[2] = vz;
+      state.rolling = rolling; state.landed = landed;
+      if (stopWhen(state)) { ev.stopped = { t, x: px, y: py, h: pz }; break; }
+    }
+    if (untilU !== undefined && (px + py) / Math.SQRT2 <= untilU) break;
     if (t >= nextSample) { push(); nextSample += sampleEvery; }
   }
   push();
-  return { samples, events: ev, end: { t, x: p[0], y: p[1], h: p[2] } };
+  return { samples, events: ev, end: { t, x: px, y: py, h: pz } };
 }
 
 // 한 순간의 위치(재생용 보간)
