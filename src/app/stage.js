@@ -59,9 +59,12 @@ export class Stage {
     this.scene.add(new THREE.Mesh(geo, mat));
   }
 
-  async load(fieldUrl, playerUrl) {
+  async load(fieldUrl, playerUrls) {
     const loader = new GLTFLoader();
-    const [field, player] = await Promise.all([loader.loadAsync(fieldUrl), loader.loadAsync(playerUrl)]);
+    const kinds = Object.keys(playerUrls);
+    const [field, ...players] = await Promise.all([loader.loadAsync(fieldUrl), ...kinds.map((k) => loader.loadAsync(playerUrls[k]))]);
+    this.models = Object.fromEntries(kinds.map((k, i) => [k, players[i]]));
+    this.modelKind = kinds[0];
     field.scene.traverse((o) => {
       if (o.isMesh) {
         o.receiveShadow = /Ground|Mound|Plate|Base/.test(o.name);
@@ -72,7 +75,6 @@ export class Stage {
     });
     this.scene.add(field.scene);
     this.field = field.scene;
-    this.playerTemplate = player;
     return this;
   }
 
@@ -93,11 +95,14 @@ export class Stage {
     first: { pos: () => v3(30, -26, 6), look: () => v3(12, 6, 1), fov: 45, label: '1루 쪽' },
     third: { pos: () => v3(-26, 30, 6), look: () => v3(6, 12, 1), fov: 45, label: '3루 쪽' },
     tour: { pos: () => fromUV(-38, 0, 30), look: () => fromUV(40, 0, 0), fov: 55, label: '야구장 전체' },
+    side: { pos: () => fromUV(8.5, 15, 1.6), look: () => fromUV(8.5, 0, 1.2), fov: 48, label: '옆에서(공 궤적)' },
+    plate: { pos: () => fromUV(-1.5, 0.5, 1.45), look: () => fromUV(10, 0, 1.0), fov: 42, label: '포수 눈높이' },
   };
 
   setCamera(name, { instant = false } = {}) {
     const p = Stage.PRESETS[name];
     if (!p) return;
+    this.follow = null;
     this.cameraName = name;
     this.onCamera?.(name);
     this.controls.enabled = false;
@@ -115,6 +120,7 @@ export class Stage {
   }
 
   freeCamera() {
+    this.follow = null;
     this.cameraName = 'free';
     this.onCamera?.('free');
     this.camTween = null;
@@ -136,6 +142,10 @@ export class Stage {
       this.camera.lookAt(look);
       this.lastLook = look;
       if (k >= 1) this.camTween = null;
+    }
+    if (this.follow) {
+      const f = this.follow();
+      if (f) { this.camera.position.copy(f.pos); this.camera.lookAt(f.look); this.lastLook = f.look.clone(); if (f.fov) { this.camera.fov = f.fov; this.camera.updateProjectionMatrix(); } }
     }
     if (this.controls.enabled) {
       this.controls.update();

@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { Stage } from './stage.js';
 import { Cast, CHAPTER_SCENES } from './chapters.js';
 import { answerFor } from './judge.js';
+import { Lab } from './lab.js';
+import { PITCHES, PITCH_ORDER, FORMS } from '../play/pitches.js';
 
 const $ = (s) => document.querySelector(s);
 const CHAPTERS = [
@@ -47,6 +49,10 @@ function startScene(sc, onEnd) {
 function showMenu() {
   $('#menu').hidden = false;
   $('#quiz').hidden = true;
+  $('#lab').hidden = true;
+  stage.follow = null;
+  play.speed = 1;
+  lab?.clear();
   const prog = store.get();
   $('#chapters').innerHTML = CHAPTERS.map((c) => {
     const p = prog['ch' + c.n];
@@ -191,10 +197,80 @@ $('#zoneToggle').onclick = () => { cast.zone.visible = !cast.zone.visible; };
 $('#next').onclick = next;
 $('#home').onclick = showMenu;
 
+// ── 구종 연구실 ───────────────────────────────────────
+let lab = null;
+const labState = { type: 'four', form: 'three', speed: 0.1, cam: 'plate', sc: null };
+const SPEEDS = [[1, '×1'], [0.25, '×¼'], [0.1, '×1/10'], [0.025, '×1/40']];
+const LAB_CAMS = [['plate', '포수 눈높이'], ['side', '옆에서'], ['ball', '공 따라가기'], ['hand', '손 가까이'], ['broadcast', '중계 화면'], ['free', '자유 회전']];
+const clock = (h) => { const hh = Math.floor(h) || 12, mm = Math.round((h % 1) * 60); return `${hh}시 ${String(mm).padStart(2, '0')}분`; };
+function chips(el, items, cur, onPick) {
+  el.innerHTML = items.map(([k, label]) => `<button data-k="${k}" class="${String(k) === String(cur) ? 'on' : ''}">${label}</button>`).join('');
+  el.querySelectorAll('button').forEach((b) => (b.onclick = () => { onPick(b.dataset.k); el.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
+}
+function labCamera() {
+  const c = labState.cam;
+  if (c === 'free') { stage.freeCamera(); return; }
+  if (c === 'ball' || c === 'hand') {
+    const fm = labState.sc?.followModes;
+    if (!fm) return;
+    stage.follow = c === 'ball' ? () => fm.ball() || fm.hand() : () => (play.t < FORMS[labState.form].release ? fm.hand() : fm.ball());
+    return;
+  }
+  stage.setCamera(c);
+}
+function labInfo(info) {
+  const K = PITCHES[labState.type];
+  const v = info ? `${info.vBreak >= 0 ? '위로' : '아래로'} ${Math.abs(info.vBreak).toFixed(0)}cm` : '-';
+  const h = info ? `${info.hBreak >= 0 ? '글러브 쪽' : '팔 쪽'} ${Math.abs(info.hBreak).toFixed(0)}cm` : '-';
+  $('#labInfo').innerHTML = `<h2>${K.name} <small style="font-weight:500;color:#5d6b62">· ${FORMS[labState.form].name}</small></h2>
+    <div class="stats"><div>구속<b>${info ? info.speed : K.kmh} km/h</b></div><div>회전수<b>${K.rpm} rpm</b></div><div>회전 방향<b>${clock(info ? info.tilt : K.tilt)}</b></div>
+    <div>휘는 데 쓰는 회전<b>${Math.round(K.eff * 100)}%</b></div><div>무회전 대비 위아래<b>${v}</b></div><div>무회전 대비 좌우<b>${h}</b></div></div>
+    <p><b>어떻게 날아가나요?</b> ${K.how}</p><p><b>그립</b> ${K.gripTip}</p>
+    <p class="legend">노란 선 = 실제 궤적 · 회색 점선 = 같은 힘으로 회전 없이 던졌을 때 · 회전 방향은 투수 쪽에서 본 시계(12시 = 위로 뜨는 힘)</p>`;
+}
+function labThrow() {
+  labState.sc = lab.scene({ type: labState.type, form: labState.form, camera: labState.cam });
+  play.speed = labState.speed;
+  labCamera();
+  labInfo(labState.sc.info);
+  startScene(labState.sc, null);
+}
+function openLab() {
+  $('#menu').hidden = true;
+  $('#lab').hidden = false;
+  lab = lab || new Lab(stage, cast);
+  chips($('#labTypes'), PITCH_ORDER.map((k) => [k, PITCHES[k].name]), labState.type, (k) => { labState.type = k; labInfo(null); });
+  chips($('#labForms'), Object.entries(FORMS).map(([k, f]) => [k, f.name]), labState.form, (k) => { labState.form = k; labInfo(null); });
+  chips($('#labSpeeds'), SPEEDS, labState.speed, (k) => { labState.speed = +k; play.speed = +k; });
+  chips($('#labCams'), LAB_CAMS, labState.cam, (k) => { labState.cam = k; labCamera(); });
+  $('#labThrow').onclick = labThrow;
+  $('#labGrip').onclick = () => {
+    play.running = false;
+    const g = lab.gripView(labState.type);
+    stage.follow = null;
+    stage.camera.position.copy(g.cam);
+    stage.camera.fov = 35; stage.camera.updateProjectionMatrix();
+    stage.lastLook = g.target.clone();
+    stage.freeCamera();
+    stage.controls.target.copy(g.target);
+    stage.controls.minDistance = 0.12;
+    labState.cam = 'free';
+    chips($('#labCams'), LAB_CAMS, 'free', (k) => { labState.cam = k; labCamera(); });
+    labInfo(null);
+  };
+  $('#labAxis').onchange = (e) => { lab.showAxis = e.target.checked; };
+  $('#labHome').onclick = showMenu;
+  labThrow();
+}
+$('#openLab').onclick = () => cast && openLab();
+
 // ── 시작 ─────────────────────────────────────────────
 (async () => {
   try {
-    await stage.load('./assets/field.glb', './assets/player.glb');
+    const wantMannequin = new URLSearchParams(location.search).get('model') === 'mannequin';
+    await stage.load('./assets/field.glb', wantMannequin
+      ? { mannequin: './assets/player.glb', human: './assets/player_human.glb' }
+      : { human: './assets/player_human.glb', mannequin: './assets/player.glb' });
     cast = new Cast(stage);
     stage.onCamera = (name) => { cast.ump.obj.visible = name !== 'umpire'; };
     $('#loading').hidden = true;

@@ -1,0 +1,141 @@
+// 구종 연구실: 투구폼·그립·구종 궤적을 저배속으로 보기
+import * as THREE from 'three';
+import { v3, fromUV } from './stage.js';
+import { simulate, sampleAt, aimWithSpin } from '../play/physics.js';
+import { PITCHES, FORMS, spinVector, SLOT_TILT } from '../play/pitches.js';
+import { toEngine } from './chapters.js';
+
+const S2 = Math.SQRT1_2;
+const uv = (u, v) => [(u + v) * S2, (u - v) * S2];
+const TARGET_Z = { four: 0.85, two: 0.62, cutter: 0.75, slider: 0.6, curve: 0.55, change: 0.55, split: 0.5 };
+const TARGET_X = { four: 0.0, two: -0.12, cutter: 0.12, slider: 0.2, curve: 0.1, change: -0.1, split: 0.0 };
+
+function line(points, color, dashed = false) {
+  const g = new THREE.BufferGeometry().setFromPoints(points);
+  const m = dashed ? new THREE.LineDashedMaterial({ color, dashSize: 0.18, gapSize: 0.12, transparent: true, opacity: 0.85 })
+    : new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95 });
+  const l = new THREE.Line(g, m);
+  if (dashed) l.computeLineDistances();
+  l.frustumCulled = false;
+  return l;
+}
+
+export class Lab {
+  constructor(stage, cast) {
+    this.stage = stage;
+    this.cast = cast;
+    this.group = new THREE.Group();
+    stage.scene.add(this.group);
+    // 회전축 화살표
+    this.axis = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 0.14, 0x39d0ff, 0.035, 0.022);
+    this.axis.visible = false;
+    stage.scene.add(this.axis);
+  }
+  clear() {
+    while (this.group.children.length) this.group.remove(this.group.children[0]);
+    this.axis.visible = false;
+  }
+
+  // 한 번 던지는 장면
+  scene({ type = 'four', form = 'three', camera = 'plate' }) {
+    const { cast, stage } = this;
+    this.clear();
+    cast.resetLineup();
+    for (const n of [3, 4, 5, 6, 7, 8, 9]) cast.f[n].show(false);
+    cast.batter.show(false);
+    cast.ump.show(false);
+    cast.setZone(1.05, 0.5, true);
+    const P = cast.f[1];
+    const F = FORMS[form], K = PITCHES[type];
+    // 공을 놓는 순간의 손 위치(그립을 쥔 채)
+    P.setGrip('R', K.grip, 1);
+    P.pose(F.clip, F.release);
+    const rel = P.ballInHand('R');
+    const from = toEngine(rel.pos);
+    P.play('Idle', { loop: true, fade: 0 });
+    const speed = (K.kmh + F.kmh) / 3.6;
+    const [tx, ty] = uv(0.22, TARGET_X[type]);
+    const tilt = SLOT_TILT[form] || 0;
+    const aim = aimWithSpin(from, [tx, ty, TARGET_Z[type]], speed, (d) => spinVector(type, d, tilt));
+    const tr = simulate(from, aim.v0, { spin: aim.spin, airOnly: true, untilU: -0.85, maxT: 3 });
+    const ghost = simulate(from, aim.v0, { airOnly: true, untilU: -0.85, maxT: 3 });
+    // 무회전 비교선(점선)과 실제 궤적(연한 노랑, 지나간 만큼)
+    const ghostLine = line(ghost.samples.map((s) => v3(s.x, s.y, s.h)), 0xb0b8c0, true);
+    this.group.add(ghostLine);
+    const plateIdx = (traj) => traj.samples.find((s) => (s.x + s.y) * S2 <= 0.22) || traj.samples.at(-1);
+    const pReal = plateIdx(tr), pGhost = plateIdx(ghost);
+    const vBreak = (pReal.h - pGhost.h) * 100;
+    const hBreak = ((pReal.x - pReal.y) - (pGhost.x - pGhost.y)) * S2 * 100;   // +는 1루 쪽(오른손 투수의 글러브 쪽)
+    // 홈플레이트에서의 두 지점 표시
+    const dot = (p, c) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.8 })); m.position.copy(v3(p.x, p.y, p.h)); this.group.add(m); };
+    dot(pGhost, 0xb0b8c0);
+    const realMark = () => dot(pReal, 0xffd23f);
+    const tRel = F.release;
+    const ball = cast.ball;
+    ball.trailMat.color.set(0xffd23f);
+    ball.max = 400;
+    let lastSim = 0;
+    const events = [
+      { t: 0, fn: () => { P.setGrip('R', K.grip, 1); P.play(F.clip, { fade: 0.1 }); } },
+      { t: tRel, fn: () => { P.setGrip('R', 'release', 1); ball.spin = aim.spin; ball.clearTrail(); } },
+      { t: tRel + tr.end.t, fn: realMark },
+    ];
+    const self = this;
+    const sc = {
+      duration: tRel + tr.end.t + 0.9,
+      events,
+      camera,
+      info: { type, form, speed: K.kmh + F.kmh, rpm: K.rpm, tilt: K.tilt + tilt, eff: K.eff, vBreak, hBreak, T: tr.end.t },
+      update(t) {
+        if (t < tRel) {
+          const h = P.ballInHand('R');
+          ball.set(h.pos, { trail: false });
+          ball.setQuat(h.quat);
+          lastSim = 0;
+          self.axis.visible = false;
+          return;
+        }
+        const st = Math.min(t - tRel, tr.end.t);
+        const s = sampleAt(tr, st);
+        ball.set(v3(s.x, s.y, s.h));
+        ball.rotate(st - lastSim);
+        lastSim = st;
+        if (self.showAxis) {
+          const w = new THREE.Vector3(aim.spin[0], aim.spin[2], -aim.spin[1]).normalize();
+          self.axis.position.copy(ball.mesh.position);
+          self.axis.setDirection(w);
+          self.axis.visible = true;
+        }
+      },
+    };
+    // 카메라: 공 따라가기 / 손 가까이
+    sc.followModes = {
+      ball: () => {
+        if (!ball.mesh.visible) return null;
+        const p = ball.mesh.position;
+        const back = v3(...uv(1, 0), 0).normalize();     // 투수 쪽
+        return { pos: p.clone().add(back.multiplyScalar(0.9)).add(new THREE.Vector3(0.12, 0.12, 0)), look: p.clone(), fov: 40 };
+      },
+      hand: () => {
+        const h = P.ballInHand('R').pos;
+        const out = h.clone().sub(P.worldOf('chest')).setY(0).normalize();   // 몸 바깥쪽에서 손을 봄
+        return { pos: h.clone().add(out.multiplyScalar(0.5)).add(new THREE.Vector3(0, 0.1, 0)), look: h, fov: 38 };
+      },
+    };
+    return sc;
+  }
+
+  // 그립만 가까이 보기(정지)
+  gripView(type) {
+    const P = this.cast.f[1];
+    P.setGrip('R', PITCHES[type].grip, 1);
+    P.pose('Pitch', 0.45);                      // 손이 몸 옆으로 나온 순간
+    const h = P.ballInHand('R');
+    this.cast.ball.set(h.pos, { trail: false });
+    this.cast.ball.setQuat(h.quat);
+    const chest = P.worldOf('chest');
+    const out = h.pos.clone().sub(chest).setY(0).normalize();
+    const cam = h.pos.clone().add(out.multiplyScalar(0.32)).add(new THREE.Vector3(0, 0.06, 0));
+    return { target: h.pos, cam };
+  }
+}

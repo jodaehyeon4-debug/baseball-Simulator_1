@@ -152,6 +152,33 @@ for s in ('L', 'R'):
         (f'foot.{s}', J[f'ank.{s}'], (J[f'ank.{s}'][0], -0.15, 0.03), f'shin.{s}', 'fwd'),
     ]
 
+# 손가락(오른손 기준 좌표, 왼손은 x 반전). 손바닥은 몸 쪽(오른손 +X)을 봄, 손가락은 아래로.
+FINGERS = {  # 이름: (MCP y 위치, 마디 길이 3개)
+    'index': (-0.032, (0.042, 0.025, 0.020)), 'middle': (-0.011, (0.047, 0.029, 0.022)),
+    'ring': (0.010, (0.044, 0.027, 0.021)), 'pinky': (0.028, (0.034, 0.020, 0.018)),
+}
+def finger_bones(s):
+    sg = 1 if s == 'L' else -1
+    wx, wy, wz = J[f'wri.{s}']
+    out = []
+    for name, (fy, lens) in FINGERS.items():
+        x, y, z = wx - 0.004 * sg, wy + fy, wz - 0.095 + (0.006 if name == 'middle' else 0)
+        parent = f'hand.{s}'
+        for k, L in enumerate(lens, 1):
+            out.append((f'f_{name}{k}.{s}', (x, y, z), (x, y, z - L), parent, 'down'))
+            parent = f'f_{name}{k}.{s}'
+            z -= L
+    th = [(wx - 0.012 * sg, wy - 0.022, wz - 0.03)]
+    for d in ((-0.012 * sg, -0.025, -0.03), (-0.008 * sg, -0.02, -0.025), (-0.005 * sg, -0.015, -0.02)):
+        th.append(tuple(a + b for a, b in zip(th[-1], d)))
+    parent = f'hand.{s}'
+    for k in range(3):
+        out.append((f'f_thumb{k + 1}.{s}', th[k], th[k + 1], parent, 'down'))
+        parent = f'f_thumb{k + 1}.{s}'
+    return out
+for s_ in ('L', 'R'):
+    BONES += finger_bones(s_)
+
 arm_data = bpy.data.armatures.new('PlayerRig')
 arm = bpy.data.objects.new('PlayerRig', arm_data)
 COL.objects.link(arm)
@@ -195,7 +222,11 @@ for s, sg in (('L', 1), ('R', -1)):
     part(f'SleeveBand.{s}', lathe('sb', sho.lerp(elb, 0.5), sho.lerp(elb, 0.58), [0.065, 0.064], M['team'], caps=False), f'upperarm.{s}')
     part(f'UpperArm.{s}', lathe('ua', sho, elb, [0.058, 0.05, 0.045], M['skin']), f'upperarm.{s}')
     part(f'Forearm.{s}', lathe('fa', elb, wri, [0.046, 0.043, 0.034], M['skin']), f'forearm.{s}')
-    part(f'Hand.{s}', ellipsoid('hd', (wri.x + 0.004 * sg, wri.y - 0.012, 0.858), (0.032, 0.048, 0.068), M['skin']), f'hand.{s}')
+    part(f'Hand.{s}', ellipsoid('hd', (wri.x + 0.002 * sg, wri.y - 0.004, wri.z - 0.052), (0.018, 0.045, 0.05), M['skin']), f'hand.{s}')
+    for fname in list(FINGERS) + ['thumb']:
+        for k in range(1, 4):
+            b = arm_data.bones[f'f_{fname}{k}.{s}']
+            part(f'Finger_{fname}{k}.{s}', lathe('fg', b.head_local, b.tail_local, [0.0085 if fname != 'thumb' else 0.0105] * 2, M['skin'], seg=10), f'f_{fname}{k}.{s}')
     leg, kne, ank = Vector(J[f'leg.{s}']), Vector(J[f'kne.{s}']), Vector(J[f'ank.{s}'])
     part(f'Thigh.{s}', lathe('th', leg + Vector((0, 0, 0.03)), kne, [0.092, 0.085, 0.07, 0.064], M['pants']), f'thigh.{s}')
     part(f'Knee.{s}', lathe('kn', kne, kne.lerp(ank, 0.42), [0.066, 0.062, 0.058], M['pants']), f'shin.{s}')
@@ -322,24 +353,46 @@ clip('CatcherSquat', [(0, SQUAT), (30, merge(SQUAT, upperarm_L=(70, 8, 0))), (60
 clip('UmpReady', [(0, UMP_READY), (40, merge(UMP_READY, hips_loc=(0, -0.25, 0))), (80, UMP_READY)], loop=True)
 clip('BatStance', [(0, STANCE), (20, merge(STANCE, chest=(5, -11, 0))), (40, STANCE)], loop=True)
 
-# 투구(오른손, 셋): 0 셋 → 10 최고 무릎 → 17 손 떨어짐 → 23 앞발 착지 → 27 공 놓음 → 35 팔로스루 → 48 수비 자세
-clip('Pitch', [
-    (0, SET),
-    (10, merge(SET, spine=(-5, 0, 0), thigh_L=(95, 0, 0), shin_L=95, shin_R=8)),
-    (17, merge(dict(root=(0, -90, 0), hips=(0, 10, 0), chest=(0, -10, 0), neck=(0, 70, 0), head=(0, 15, 0),
-                    thigh_L=(40, 40, 0), shin_L=50, thigh_R=(10, 0, 0), shin_R=30,
-                    upperarm_R=(-40, 35, 0), forearm_R=20, upperarm_L=(40, 70, 0), forearm_L=20), hips_loc=(0, -0.1, 0))),
-    (23, merge(dict(root=(0, -90, 0), hips=(5, 30, 0), spine=(0, -15, -5), chest=(0, -15, -5), neck=(0, 60, 0), head=(0, 20, 0),
-                    thigh_L=(37, 65, 0), shin_L=50, thigh_R=(-22, 39, 0), shin_R=15,
-                    upperarm_R=(0, 90, -90), forearm_R=95, upperarm_L=(10, 85, 0), forearm_L=15), hips_loc=(0, -0.44, 0))),
-    (27, merge(dict(root=(0, -90, 0), hips=(15, 80, 0), spine=(15, 10, -8), chest=(15, 10, -10), neck=(-10, -10, 0),
-                    thigh_L=(85, 10, 0), shin_L=30, thigh_R=(-45, 5, 0), shin_R=50,
-                    upperarm_R=(150, 40, 0), forearm_R=15, upperarm_L=(20, 20, 0), forearm_L=110), hips_loc=(0, -0.42, 0))),
-    (35, merge(dict(root=(0, -90, 0), hips=(35, 95, 0), spine=(25, 5, 0), chest=(15, 5, 0), neck=(-35, 0, 0),
-                    thigh_L=(95, 0, 0), shin_L=40, thigh_R=(-35, 10, 0), shin_R=100,
-                    upperarm_R=(60, -30, 0), forearm_R=30, upperarm_L=(0, 30, 0), forearm_L=100), hips_loc=(0, -0.4, 0))),
-    (48, READY),
-])
+# 투구(오른손): 0 셋 → 10 최고 무릎 → 17 손 떨어짐 → 23 앞발 착지 → 27 공 놓음 → 35 팔로스루 → 48 수비 자세
+# 팔 각도(폼)별로 몸통 기울기·팔 높이·골반 높이·뒷다리가 달라짐
+SLOTS = {   # 기울기(+오른쪽=팔 쪽), 공 놓을 때 위팔(앞듦, 벌림), 아래팔 굽힘, 골반 높이, 뒷무릎, 상체 숙임
+    'over':  dict(lean=-24, rel=(168, 22), fore=12, hip=-0.40, bknee=45, flex=18, cock=(5, 95, -90)),
+    'three': dict(lean=-10, rel=(150, 40), fore=15, hip=-0.42, bknee=50, flex=15, cock=(0, 90, -90)),
+    'side':  dict(lean=12, rel=(92, 88), fore=12, hip=-0.48, bknee=62, flex=24, cock=(-10, 88, -60)),
+    'sub':   dict(lean=32, rel=(35, 62), fore=10, hip=-0.62, bknee=105, flex=48, cock=(-35, 55, -20)),
+}
+def pitch_keys(slot):
+    c = SLOTS[slot]
+    contact = merge(dict(root=(0, -90, 0), hips=(5, 30, 0), spine=(0, -15, -5), chest=(0, -15, -5), neck=(0, 60, 0), head=(0, 20, 0),
+                         thigh_L=(37, 65, 0), shin_L=50, thigh_R=(-22, 39, 0), shin_R=15 + max(0, c['bknee'] - 50) * 0.5,
+                         upperarm_R=c['cock'], forearm_R=95 if slot != 'sub' else 50, upperarm_L=(10, 85, 0), forearm_L=15),
+                    hips_loc=(0, c['hip'] - 0.02, 0))
+    release = merge(dict(root=(0, -90, 0), hips=(15 + c['flex'] * 0.3, 80, 0), spine=(c['flex'] * 0.6, 10, c['lean'] * 0.4),
+                         chest=(c['flex'] * 0.6, 10, c['lean'] * 0.6), neck=(-10 - c['flex'] * 0.3, -10, -c['lean'] * 0.4),
+                         thigh_L=(85, 10, 0), shin_L=30 + (20 if slot == 'sub' else 0), thigh_R=(-45, 5, 0), shin_R=c['bknee'],
+                         upperarm_R=(c['rel'][0], c['rel'][1], 0), forearm_R=c['fore'], upperarm_L=(20, 20, 0), forearm_L=110),
+                    hips_loc=(0, c['hip'], 0))
+    follow = merge(dict(root=(0, -90, 0), hips=(35 + c['flex'] * 0.2, 95, 0), spine=(25 + c['flex'] * 0.3, 5, c['lean'] * 0.3),
+                        chest=(15, 5, 0), neck=(-35, 0, 0), thigh_L=(95, 0, 0), shin_L=40, thigh_R=(-35, 10, 0), shin_R=100,
+                        upperarm_R=(60 if slot != 'sub' else 40, -30, 0), forearm_R=30, upperarm_L=(0, 30, 0), forearm_L=100),
+                   hips_loc=(0, c['hip'] + 0.02, 0))
+    return [
+        (0, SET),
+        (10, merge(SET, spine=(-5, 0, 0), thigh_L=(95, 0, 0), shin_L=95, shin_R=8)),
+        (17, merge(dict(root=(0, -90, 0), hips=(0, 10, 0), chest=(0, -10, 0), neck=(0, 70, 0), head=(0, 15, 0),
+                        thigh_L=(40, 40, 0), shin_L=50, thigh_R=(10, 0, 0), shin_R=30,
+                        upperarm_R=(-40, 35, 0), forearm_R=20, upperarm_L=(40, 70, 0), forearm_L=20), hips_loc=(0, -0.1, 0))),
+        (23, contact), (27, release), (35, follow), (48, READY),
+    ]
+clip('Pitch', pitch_keys('three'))
+clip('PitchOver', pitch_keys('over'))
+clip('PitchSide', pitch_keys('side'))
+clip('PitchSub', pitch_keys('sub'))
+# 와인드업: 홈을 보고 손을 모음 → 뒤로 한 발 → 손 머리 위 → 축발 돌리며 다리 들기 (이후 스리쿼터와 같음, 16프레임 늦음)
+WIND0 = merge(dict(upperarm_L=(30, -15, 0), upperarm_R=(30, -15, 0), forearm_L=110, forearm_R=110, neck=(-5, 0, 0)))
+WIND1 = merge(dict(thigh_L=(-18, 0, 0), shin_L=20, upperarm_L=(150, -10, 0), upperarm_R=(150, -10, 0), forearm_L=80, forearm_R=80, spine=(-4, 0, 0)))
+WIND2 = merge(SET, root=(0, -60, 0), thigh_L=(-5, 0, 0), upperarm_L=(120, -10, 0), upperarm_R=(120, -10, 0), forearm_L=90, forearm_R=90)
+clip('PitchWindup', [(0, WIND0), (7, WIND1), (13, WIND2)] + [(f + 16, p) for f, p in pitch_keys('three')[1:]])
 # 스윙(오른손 타자, 홈플레이트를 바라봄, 투수는 +X): 14프레임이 맞는 순간
 clip('Swing', [
     (0, STANCE),

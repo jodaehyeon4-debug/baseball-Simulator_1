@@ -28,11 +28,14 @@ function airAccel(v, spin) {
   let a = [0, 0, -G];
   if (s > 1e-6) {
     a = add(a, mul(v, -KD * s));
-    const w = len(spin);
+    const vh = mul(v, 1 / s);
+    const along = spin[0] * vh[0] + spin[1] * vh[1] + spin[2] * vh[2];
+    const perp = add(spin, mul(vh, -along));              // 진행 방향 축(자이로) 성분은 휘게 하지 않음
+    const w = len(perp);
     if (w > 1e-6) {
       const S = (R * w) / s;
       const cl = 1 / (2.32 + 0.4 / S);
-      const dir = cross(spin, v);
+      const dir = cross(perp, v);
       const dl = len(dir);
       if (dl > 1e-9) a = add(a, mul(dir, (KM * cl * s * s) / dl));
     }
@@ -238,4 +241,21 @@ export function fairFoulInput(events, extra = {}) {
   if (events.settled) b.settled = [events.settled.x, events.settled.y];
   else if (events.wall && !b.settled) b.settled = [events.wall.x, events.wall.y];
   return b;
+}
+
+// 구종 회전으로 조준: spinFn(진행방향) → 회전 벡터. 같은 처음 속도로 회전 없이 던진 궤적(ghost)도 함께 돌려줌.
+export function aimWithSpin(from, to, speed, spinFn) {
+  const dist = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+  let T = dist / speed;
+  let v0 = [(to[0] - from[0]) / T, (to[1] - from[1]) / T, (to[2] - from[2]) / T + 0.5 * G * T];
+  const uTarget = (to[0] + to[1]) / Math.SQRT2;
+  let spin = spinFn(v0), traj;
+  for (let i = 0; i < 7; i++) {
+    spin = spinFn(v0);
+    traj = simulate(from, v0, { spin, airOnly: true, untilU: uTarget, maxT: 3 });
+    const e = traj.end;
+    T = e.t;
+    v0 = add(v0, mul([to[0] - e.x, to[1] - e.y, to[2] - e.h], 1 / T));
+  }
+  return { v0, spin, T };
 }

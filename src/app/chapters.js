@@ -72,8 +72,9 @@ export class Cast {
   // 투수 손이 공을 놓는 위치(엔진 좌표)
   releasePoint() {
     const p = this.f[1];
+    p.setGrip('R', 'four', 1);
     p.pose('Pitch', RELEASE);
-    const w = p.worldOf('hand.R');
+    const w = p.ballInHand('R').pos;
     p.play('Idle', { loop: true, fade: 0 });
     return toEngine(w);
   }
@@ -83,20 +84,22 @@ export class Cast {
 function pitchScene(cast, { x, z, bounced = false, speed = 36, swing = false, afterContact = null, bunt = false }) {
   const from = cast.releasePoint();
   const [tx, ty] = uv(0.22, x);
-  let traj;
+  let traj, aimSpin = null;
   if (bounced) {
     const [gx, gy] = uv(2.2, x * 0.8);
     const aim = aimPitch(from, [gx, gy, BALL_R], speed * 0.85, 1200);
     traj = simulate(from, aim.v0, { spin: aim.spin, stopWhen: (s) => (s.p[0] + s.p[1]) * S2 <= -0.85, maxT: 3 });
   } else {
     const aim = aimPitch(from, [tx, ty, z], speed);
+    aimSpin = aim.spin;
     traj = simulate(from, aim.v0, { spin: aim.spin, airOnly: true, untilU: -0.85, maxT: 3 });
   }
   // 홈플레이트를 지나는 시각
   const cross = traj.samples.find((s) => (s.x + s.y) * S2 <= 0.22) || traj.samples[traj.samples.length - 1];
   const tCross = RELEASE + cross.t;
   const events = [
-    { t: 0, fn: () => { cast.f[1].play('Pitch', { fade: 0.1 }); } },
+    { t: 0, fn: () => { cast.f[1].setGrip('R', 'four', 1); cast.f[1].play('Pitch', { fade: 0.1 }); } },
+    { t: RELEASE, fn: () => { cast.f[1].setGrip('R', 'release', 1); cast.ball.spin = aimSpin; } },
   ];
   if (bunt) events.push({ t: 0.25, fn: () => cast.batter.play('Bunt', { fade: 0.25 }) });
   if (swing) events.push({ t: Math.max(0.05, tCross - CONTACT_T), fn: () => cast.batter.play('Swing', { fade: 0.08 }) });
@@ -110,11 +113,17 @@ function pitchScene(cast, { x, z, bounced = false, speed = 36, swing = false, af
     events,
     tCross,
     cross,
+    last: 0,
     update(t) {
-      if (t < RELEASE) { cast.ball.hide(); return; }
+      if (t < RELEASE) {
+        const h = cast.f[1].ballInHand('R');
+        cast.ball.set(h.pos, { trail: false }); cast.ball.setQuat(h.quat);
+        return;
+      }
       if (after && t >= tCross) { after.update(t); return; }
       const s = sampleAt(traj, t - RELEASE);
       cast.ball.set(v3(s.x, s.y, s.h));
+      cast.ball.rotate(Math.max(0, t - RELEASE - this.last)); this.last = t - RELEASE;
     },
   };
 }
