@@ -74,10 +74,13 @@ export class Stage {
     this.scene.add(new THREE.Mesh(geo, mat));
   }
 
-  async load(fieldUrl, playerUrls) {
+  async load(fieldUrl, playerUrls, onProgress) {
     const loader = new GLTFLoader();
     const kinds = Object.keys(playerUrls);
-    const [field, ...players] = await Promise.all([loader.loadAsync(fieldUrl), ...kinds.map((k) => loader.loadAsync(playerUrls[k]))]);
+    const urls = [fieldUrl, ...kinds.map((k) => playerUrls[k])];
+    const got = urls.map(() => [0, 0]);
+    const tell = () => { const a = got.reduce((s, g) => s + g[0], 0), b = got.reduce((s, g) => s + (g[1] || 0), 0); onProgress?.(b ? Math.min(1, a / b) : 0); };
+    const [field, ...players] = await Promise.all(urls.map((u, i) => loader.loadAsync(u, (e) => { got[i] = [e.loaded, e.total || e.loaded]; tell(); })));
     this.models = Object.fromEntries(kinds.map((k, i) => [k, players[i]]));
     this.modelKind = kinds[0];
     field.scene.traverse((o) => {
@@ -258,7 +261,7 @@ export class Stage {
     third: { pos: () => v3(-11, 27, 4.5), look: () => v3(9, 11, 1), fov: 50, label: '3루 쪽' },
     tour: { pos: () => fromUV(-38, 0, 30), look: () => fromUV(40, 0, 0), fov: 55, label: '야구장 전체' },
     side: { pos: () => fromUV(8.5, 15, 1.6), look: () => fromUV(8.5, 0, 1.2), fov: 48, label: '옆에서(공 궤적)' },
-    plate: { pos: () => fromUV(-1.5, 0.5, 1.45), look: () => fromUV(10, 0, 1.0), fov: 42, label: '포수 눈높이' },
+    plate: { pos: () => fromUV(-1.25, 0, 1.2), look: () => fromUV(10, 0, 1.15), fov: 46, label: '포수 눈높이' },   // 포수 자리(연구실에서는 포수를 숨김)
   };
 
   setCamera(name, { instant = false } = {}) {

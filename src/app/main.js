@@ -5,6 +5,7 @@ import { Cast, CHAPTER_SCENES } from './chapters.js';
 import { answerFor } from './judge.js';
 import { Lab } from './lab.js';
 import { PITCHES, PITCH_ORDER, FORMS } from '../play/pitches.js';
+import { LEVELS, remember } from './quality.js';
 
 const $ = (s) => document.querySelector(s);
 const CHAPTERS = [
@@ -33,8 +34,10 @@ stage.updaters.add((dt) => {
   play.t += d;
   while (play.fired < sc.events.length && sc.events[play.fired].t <= play.t) sc.events[play.fired++].fn();
   sc.update(Math.min(play.t, sc.duration));
+  if (!$('#wait').hidden) $('#wait i').style.width = `${Math.min(100, (play.t / sc.duration) * 100)}%`;
   if (play.t >= sc.duration) {
     play.running = false;
+    $('#wait').hidden = true;
     const cb = play.onEnd; play.onEnd = null;
     cb && cb();
   }
@@ -50,6 +53,8 @@ function showMenu() {
   $('#menu').hidden = false;
   $('#quiz').hidden = true;
   $('#lab').hidden = true;
+  $('#lab').classList.remove('folded');
+  quiz.picking = false;
   stage.follow = null;
   play.speed = 1;
   lab?.clear();
@@ -63,6 +68,7 @@ function showMenu() {
   $('#chapters').querySelectorAll('button.ch:not(.locked)').forEach((b) => (b.onclick = () => openChapter(+b.dataset.n)));
   if (cast) { cast.resetLineup(); cast.setZone(1, 0.5, false); }
   stage.setCamera('tour');
+  chips($('#quality'), ['low', 'mid', 'high'].map((k) => [k, LEVELS[k].label]), stage.qName, (k) => { stage.qFixed = true; stage.setQuality(k); remember(k); });
 }
 
 const quiz = { n: 0, data: null, i: 0, score: 0, answered: false, sc: null, ans: null };
@@ -75,6 +81,7 @@ async function openChapter(n) {
   $('#chTitle').textContent = `기본 ${n}장 · ${data.title}`;
   $('#intro').textContent = data.intro;
   $('#zoneToggle').hidden = n !== 2;
+  $('#endBtns').hidden = true;
   showQuestion();
 }
 
@@ -84,6 +91,7 @@ function setButtons(options, enabled) {
 }
 
 function showQuestion() {
+  quiz.done = false;
   const q = quiz.data.questions[quiz.i];
   quiz.answered = false;
   quiz.ans = answerFor(quiz.n, q, quiz.data);
@@ -107,7 +115,9 @@ function showQuestion() {
     return;
   }
   quiz.picking = false;
-  $('#hint').textContent = sc.duration > 0.5 ? '장면을 잘 보고 판정해 보세요.' : '';
+  $('#hint').textContent = sc.duration > 0.5 ? '장면을 잘 보고 판정해 보세요. 장면이 끝나면 답을 고를 수 있어요.' : '';
+  $('#wait').hidden = sc.duration <= 0.5;
+  $('#wait i').style.width = '0';
   setButtons(quiz.ans.options, sc.duration <= 0.5);
   startScene(sc, () => setButtons(quiz.ans.options, true));
 }
@@ -148,12 +158,19 @@ function next() {
   const key = 'ch' + quiz.n;
   prog[key] = { best: Math.max(prog[key]?.best || 0, quiz.score), last: quiz.score };
   store.set(prog);
+  $('#progress').querySelectorAll('i').forEach((i) => (i.className = 'done'));
   $('#ask').textContent = `${quiz.n}장을 마쳤어요! 10문제 중 ${quiz.score}문제를 맞혔어요.`;
   $('#answers').innerHTML = '';
   $('#feedback').hidden = true;
   $('#hint').textContent = quiz.score >= 8 ? '배지를 얻었어요. 다음 장에 도전해 볼까요?' : '설명을 다시 읽고 한 번 더 도전해 보세요.';
-  $('#next').textContent = '장 고르기로';
-  $('#next').onclick = () => { $('#next').onclick = next; showMenu(); };
+  $('#next').hidden = true;
+  $('#endBtns').hidden = false;
+  const nxt = CHAPTERS.find((c) => c.n === quiz.n + 1 && c.ready);
+  $('#nextCh').hidden = !nxt;
+  $('#nextCh').onclick = () => nxt && openChapter(nxt.n);
+  $('#retry').onclick = () => openChapter(quiz.n);
+  $('#toMenu').onclick = showMenu;
+  quiz.done = true;
 }
 
 // ── 3D에서 선수 누르기(1장) ───────────────────────────
@@ -165,8 +182,18 @@ stage.renderer.domElement.addEventListener('pointerup', (e) => {
   ray.setFromCamera(m, stage.camera);
   const hits = ray.intersectObjects(Object.values(cast.f).map((p) => p.obj), true);
   const hit = hits.find((h) => h.object.userData.player);
-  if (!hit) return;
-  const p = hit.object.userData.player;
+  let p = hit?.object.userData.player;
+  if (!p) {
+    // 선수가 작게 보여도 누르기 쉽게: 화면에서 가장 가까운 선수(허리 높이)를 55px 안이면 고름
+    let best = 55;
+    for (const pl of Object.values(cast.f)) {
+      const w = pl.obj.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1, 0)).project(stage.camera);
+      if (w.z > 1) continue;
+      const d = Math.hypot((w.x + 1) / 2 * r.width - (e.clientX - r.left), (1 - w.y) / 2 * r.height - (e.clientY - r.top));
+      if (d < best) { best = d; p = pl; }
+    }
+  }
+  if (!p) return;
   const q = quiz.data.questions[quiz.i];
   const okName = quiz.ans.label;
   answer(p.id === q.pos ? okName : '__wrong__');
@@ -209,6 +236,7 @@ function chips(el, items, cur, onPick) {
 }
 function labCamera() {
   const c = labState.cam;
+  cast.f[2].show(c !== 'plate');                 // 포수 눈높이 = 내가 포수 → 포수 헬멧이 화면을 가리지 않게
   if (c === 'free') { stage.freeCamera(); return; }
   if (c === 'ball' || c === 'hand') {
     const fm = labState.sc?.followModes;
@@ -239,8 +267,8 @@ function openLab() {
   $('#menu').hidden = true;
   $('#lab').hidden = false;
   lab = lab || new Lab(stage, cast);
-  chips($('#labTypes'), PITCH_ORDER.map((k) => [k, PITCHES[k].name]), labState.type, (k) => { labState.type = k; labInfo(null); });
-  chips($('#labForms'), Object.entries(FORMS).map(([k, f]) => [k, f.name]), labState.form, (k) => { labState.form = k; labInfo(null); });
+  chips($('#labTypes'), PITCH_ORDER.map((k) => [k, PITCHES[k].name]), labState.type, (k) => { labState.type = k; labThrow(); });
+  chips($('#labForms'), Object.entries(FORMS).map(([k, f]) => [k, f.name]), labState.form, (k) => { labState.form = k; labThrow(); });
   chips($('#labSpeeds'), SPEEDS, labState.speed, (k) => { labState.speed = +k; play.speed = +k; });
   chips($('#labCams'), LAB_CAMS, labState.cam, (k) => { labState.cam = k; labCamera(); });
   $('#labThrow').onclick = labThrow;
@@ -260,24 +288,62 @@ function openLab() {
   };
   $('#labAxis').onchange = (e) => { lab.showAxis = e.target.checked; };
   $('#labHome').onclick = showMenu;
+  $('#labFold').onclick = foldLab;
   labThrow();
 }
 $('#openLab').onclick = () => cast && openLab();
+function foldLab() {
+  const f = $('#lab').classList.toggle('folded');
+  $('#labFold').textContent = f ? '조작판 펴기' : '조작판 접기';
+}
+
+// ── 편의: 전체 화면·카드 접기·키보드 ─────────────────
+function fullscreen() {
+  const d = document;
+  if (d.fullscreenElement) d.exitFullscreen?.(); else d.documentElement.requestFullscreen?.().catch(() => {});
+}
+document.querySelectorAll('.fs').forEach((b) => (b.onclick = fullscreen));
+document.addEventListener('fullscreenchange', () => document.querySelectorAll('.fs').forEach((b) => (b.textContent = document.fullscreenElement ? '⛶ 창으로' : '⛶ 전체 화면')));
+$('#fold').onclick = () => { const f = $('#card').classList.toggle('folded'); $('#fold').textContent = f ? '펴기 ▴' : '접기 ▾'; };
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'f') { fullscreen(); return; }
+  if (!$('#quiz').hidden) {
+    if (/^[1-4]$/.test(k)) { $('#answers').querySelectorAll('button')[+k - 1]?.click(); return; }
+    if (k === 'enter' || k === ' ') {
+      e.preventDefault();
+      if (quiz.done) ($('#nextCh').hidden ? $('#toMenu') : $('#nextCh')).click();
+      else if (!$('#next').hidden) $('#next').click();
+      return;
+    }
+    if (k === 'r') $('#replay').click();
+    else if (k === 's') $('#slow').click();
+    else if (k === 'escape') showMenu();
+    return;
+  }
+  if (!$('#lab').hidden) {
+    if (k === ' ') { e.preventDefault(); labThrow(); }
+    else if (k === 'g') $('#labGrip').click();
+    else if (k === 'h') foldLab();
+    else if (k === 'escape') showMenu();
+  }
+});
 
 // ── 시작 ─────────────────────────────────────────────
 (async () => {
   try {
     const wantMannequin = new URLSearchParams(location.search).get('model') === 'mannequin';
-    await stage.load('./assets/field.glb', wantMannequin
-      ? { mannequin: './assets/player.glb', human: './assets/player_human.glb' }
-      : { human: './assets/player_human.glb', mannequin: './assets/player.glb' });
+    // 쓰는 모델 하나만 받음(웨일북에서 처음 여는 시간을 줄이려고)
+    await stage.load('./assets/field.glb', wantMannequin ? { mannequin: './assets/player.glb' } : { human: './assets/player_human.glb' },
+      (f) => { $('#loadBar i').style.width = `${Math.round(f * 100)}%`; $('#loadMsg').textContent = `야구장을 짓는 중이에요… ${Math.round(f * 100)}%`; });
     cast = new Cast(stage);
     window.__bb = { stage, cast, play };          // 점검용(개발자 도구·자동 스크린숏에서 자세·카메라를 직접 잡을 때)
-    stage.onCamera = (name) => { cast.ump.obj.visible = name !== 'umpire'; };
+    stage.onCamera = (name) => { if ($('#lab').hidden) cast.ump.obj.visible = name !== 'umpire'; };   // 연구실에서는 심판을 계속 숨김
     $('#loading').hidden = true;
     showMenu();
   } catch (e) {
-    $('#loading').textContent = '3D 파일을 불러오지 못했어요: ' + e.message;
+    $('#loadMsg').textContent = '3D 파일을 불러오지 못했어요. 새로고침해 보세요. (' + e.message + ')';
     console.error(e);
   }
 })();

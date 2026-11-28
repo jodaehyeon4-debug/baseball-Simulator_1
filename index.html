@@ -16,7 +16,16 @@
   #view { position: fixed; inset: 0; }
   #view canvas { display: block; touch-action: none; }
   button { font: inherit; cursor: pointer; }
-  #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #fff; font-size: 1.1rem; background: #0d1a14; z-index: 30; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #fff; font-size: 1.1rem; background: #0d1a14; z-index: 30; text-align: center; }
+  #loadBar { width: min(320px, 70vw); height: 8px; border-radius: 4px; background: #24382d; overflow: hidden; margin: 10px auto 0; }
+  #loadBar i { display: block; height: 100%; width: 0; background: #3ddc84; transition: width .2s; }
+  /* 터치(웨일북)에서도 누르기 쉬운 크기 */
+  button { min-height: 38px; touch-action: manipulation; }
+  .tool { background: var(--panel); border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+  kbd { font: 11px ui-monospace, monospace; border: 1px solid #c9c1ae; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: #fff; color: #5d6b62; }
+  .keys { font-size: .78rem; color: var(--muted); margin-top: 8px; }
+  #menu .opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: .85rem; color: var(--muted); }
+  #menu .opts .chips button { min-height: 32px; padding: 4px 10px; }
 
   /* 메뉴 */
   #menu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, 94vw); max-height: 92vh; overflow: auto;
@@ -48,14 +57,22 @@
   #progress i.done { background: var(--grass); }
   #progress i.now { background: var(--clay); }
   #card { position: absolute; left: 12px; bottom: 12px; width: min(440px, calc(100vw - 24px)); background: var(--panel);
-          border-radius: 16px; padding: 14px 16px; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
-  #intro { margin: 0 0 6px; font-size: .85rem; color: var(--muted); }
+          border-radius: 16px; padding: 14px 16px; box-shadow: 0 10px 40px rgba(0,0,0,.3); max-height: calc(100vh - 80px); overflow: auto; }
+  #card .min { position: absolute; right: 8px; top: 6px; min-height: 28px; border: 0; background: none; color: var(--muted); font-size: .8rem; }
+  #card.folded > :not(.min):not(#ask):not(#answers) { display: none; }
+  #wait { height: 4px; border-radius: 2px; background: #e4ddcc; overflow: hidden; margin: 0 0 10px; }
+  #wait i { display: block; height: 100%; width: 0; background: var(--clay); }
+  #endBtns { display: flex; gap: 8px; margin-top: 10px; }
+  #endBtns button { flex: 1; padding: 12px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font-weight: 700; }
+  #endBtns button.big { background: var(--grass); border-color: var(--grass); color: #fff; }
+  #intro { margin: 0 0 6px; padding-right: 50px; font-size: .85rem; color: var(--muted); }
   #ask { margin: 0 0 4px; font-size: 1.12rem; font-weight: 700; line-height: 1.45; }
   #hint { margin: 0 0 10px; font-size: .85rem; color: var(--muted); min-height: 1em; }
   #answers { display: flex; flex-wrap: wrap; gap: 8px; }
   .ans { flex: 1 1 140px; padding: 12px 10px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font-weight: 700; font-size: 1rem; }
   .ans:not(:disabled):hover { border-color: var(--clay); }
-  .ans:disabled { cursor: default; opacity: .75; color: var(--ink); }
+  .ans:disabled { cursor: default; opacity: .45; color: var(--ink); }
+  #feedback ~ * .ans, .ans.right:disabled, .ans.wrong:disabled { opacity: 1; }
   .ans.right { border-color: var(--ok); background: #e7f4ec; opacity: 1; }
   .ans.wrong { border-color: var(--bad); background: #fbe9e7; opacity: 1; }
   #feedback { margin-top: 10px; padding: 10px 12px; border-radius: 12px; }
@@ -64,11 +81,12 @@
   #next { margin-top: 10px; width: 100%; padding: 12px; border: 0; border-radius: 12px; background: var(--grass); color: #fff; font-weight: 700; font-size: 1rem; }
   #ctrl { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
   #ctrl .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; background: var(--panel); padding: 6px; border-radius: 12px; }
-  #ctrl button { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 7px 10px; font-size: .85rem; }
+  #ctrl button { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 7px 11px; font-size: .88rem; }
+  @media (max-width: 1150px) { #ctrl .row { max-width: calc(100vw - 480px); } }
   #ctrl button.on { background: var(--clay); color: #fff; border-color: var(--clay); }
-  #count { position: absolute; right: 12px; top: 10px; background: #12261c; color: #fff; border-radius: 10px; padding: 8px 12px; font-family: ui-monospace, monospace; }
+  #count { position: absolute; right: 12px; top: 62px; background: #12261c; color: #fff; border-radius: 10px; padding: 8px 12px; font-family: ui-monospace, monospace; }
   #count div { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
-  #count b { width: 14px; }
+  #count b { width: 14px; font-family: "Pretendard", "Noto Sans KR", sans-serif; }
   #count i { width: 13px; height: 13px; border-radius: 50%; background: #34483d; display: inline-block; }
   #count i.g { background: #3ddc84; } #count i.y { background: #ffd23f; } #count i.r { background: #ff5a4f; }
   .lab-entry { width: 100%; display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 14px 16px; margin-bottom: 4px;
@@ -77,6 +95,7 @@
   #lab { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
   #lab > * { pointer-events: auto; }
   #labTop { position: absolute; left: 12px; top: 10px; display: flex; gap: 10px; }
+  #lab.folded #labPanel, #lab.folded #labInfo { display: none; }
   #labTop button, #labTop .ttl { background: var(--panel); border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 700; }
   #labPanel { position: absolute; left: 12px; top: 58px; width: 300px; max-height: calc(100vh - 70px); overflow: auto; background: var(--panel); border-radius: 16px; padding: 10px 14px 14px; }
   #labPanel h3 { margin: 10px 0 6px; font-size: .85rem; color: var(--muted); }
@@ -105,7 +124,7 @@
 </head>
 <body>
 <div id="view"></div>
-<div id="loading">야구장을 짓는 중이에요…</div>
+<div id="loading"><div><p id="loadMsg">야구장을 짓는 중이에요…</p><div id="loadBar"><i></i></div></div></div>
 
 <section id="menu" hidden>
   <h1>야구 규칙 3D · 심판이 되어 보자</h1>
@@ -113,19 +132,24 @@
   <button id="openLab" class="lab-entry"><b>⚾ 구종 연구실</b><span>포심·커브·슬라이더… 그립과 투구폼을 고르고, 공이 어떻게 휘는지 1/40 배속으로 봐요.</span></button>
   <h2>기본 과정</h2>
   <div id="chapters"></div>
+  <div class="opts"><span>화질</span><div id="quality" class="chips"></div><button class="tool fs" style="background:#fff;border:1px solid var(--line)">⛶ 전체 화면</button></div>
   <footer>심화·디테일 과정은 준비 중이에요. · <a href="./check.html">판정 엔진 점검표</a></footer>
 </section>
 
 <section id="quiz" hidden>
-  <div id="top"><button id="home">← 장 고르기</button><span id="chTitle"></span><span id="progress"></span></div>
+  <div id="top"><button id="home">← 장 고르기</button><span id="chTitle"></span><span id="progress"></span><span style="flex:1"></span><button class="tool fs" title="전체 화면 (F)">⛶ 전체 화면</button></div>
   <div id="count" hidden></div>
   <div id="card">
     <p id="intro"></p>
     <p id="ask"></p>
+    <button class="min" id="fold" title="설명 접기/펴기">접기 ▾</button>
     <p id="hint"></p>
+    <div id="wait" hidden><i></i></div>
     <div id="answers"></div>
     <div id="feedback" hidden></div>
     <button id="next" hidden>다음 문제</button>
+    <div id="endBtns" hidden><button id="retry">↺ 다시 풀기</button><button id="nextCh" class="big">다음 장 ▶</button><button id="toMenu">장 고르기</button></div>
+    <p class="keys"><kbd>1</kbd>~<kbd>4</kbd> 답 고르기 · <kbd>Enter</kbd> 다음 · <kbd>R</kbd> 다시 보기 · <kbd>S</kbd> 느리게 · <kbd>Esc</kbd> 나가기</p>
   </div>
   <div id="ctrl">
     <div class="row"><button id="replay">↺ 다시 보기</button><button id="slow">느리게 ×¼</button><button id="zoneToggle" hidden>존 보이기/숨기기</button></div>
@@ -137,7 +161,7 @@
 </section>
 
 <section id="lab" hidden>
-  <div id="labTop"><button id="labHome">← 메뉴</button><span class="ttl">구종 연구실</span></div>
+  <div id="labTop"><button id="labHome">← 메뉴</button><span class="ttl">구종 연구실</span><button id="labFold" title="조작판 접기/펴기 (H)">조작판 접기</button><button class="fs" title="전체 화면 (F)">⛶ 전체 화면</button></div>
   <div id="labPanel">
     <h3>구종</h3><div id="labTypes" class="chips"></div>
     <h3>투구폼</h3><div id="labForms" class="chips"></div>
@@ -145,6 +169,7 @@
     <h3>속도</h3><div id="labSpeeds" class="chips"></div>
     <h3>카메라</h3><div id="labCams" class="chips"></div>
     <label class="chk"><input type="checkbox" id="labAxis"> 회전축 화살표 보기</label>
+    <p class="keys">구종·투구폼을 누르면 바로 다시 던져요. <kbd>Space</kbd> 던지기 · <kbd>G</kbd> 그립 · <kbd>H</kbd> 조작판 접기</p>
   </div>
   <div id="labInfo"></div>
 </section>
