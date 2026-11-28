@@ -1,0 +1,11 @@
+{
+  "name": "baseball-rules",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "야구 규칙 시뮬레이션 판정 엔진 + 판정 테스트 표 (KBO 기준)",
+  "scripts": {
+    "test": "node --test",
+    "table": "python3 tools/make_basic_table.py"
+  }
+}
