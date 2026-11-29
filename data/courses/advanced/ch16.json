@@ -1,0 +1,146 @@
+{
+ "chapter": 16,
+ "course": "advanced",
+ "title": "볼데드와 안전진루권",
+ "intro": "공이 관중석·덕아웃 같은 경기장 밖으로 나가면 볼데드! 이때 심판은 규칙에 정해진 만큼 베이스를 줘요(안전진루권).",
+ "questions": [
+  {
+   "type": "rule",
+   "fn": "throwOutOfPlay",
+   "state": {
+    "outs": 0
+   },
+   "input": {
+    "state": {
+     "outs": 0
+    },
+    "opts": {
+     "firstPlayByInfielder": true
+    }
+   },
+   "answer": "bases",
+   "ask": "땅볼을 잡은 유격수의 1루 송구가 빗나가 관중석으로 들어갔어요. 타자는 어디까지?",
+   "rule": "5.06(b)(4)(G)",
+   "explain": "송구가 관중석으로 들어가면 2베이스. 내야수의 첫 플레이면 투구 당시(타자는 홈) 기준이라 2루까지예요.",
+   "expect": "2루"
+  },
+  {
+   "type": "rule",
+   "fn": "throwOutOfPlay",
+   "state": {
+    "outs": 0,
+    "bases": [
+     1,
+     0,
+     0
+    ]
+   },
+   "input": {
+    "state": {
+     "outs": 0,
+     "bases": [
+      1,
+      0,
+      0
+     ]
+    },
+    "opts": {
+     "firstPlayByInfielder": true
+    }
+   },
+   "answer": "bases",
+   "ask": "1루 주자가 있을 때 같은 악송구. 주자는?",
+   "rule": "5.06(b)(4)(G)",
+   "explain": "투구 당시 1루 주자는 2베이스 → 3루, 타자는 2루: 2·3루.",
+   "expect": "2·3루"
+  },
+  {
+   "type": "rule",
+   "fn": "throwOutOfPlay",
+   "state": {
+    "outs": 1
+   },
+   "input": {
+    "state": {
+     "outs": 1
+    },
+    "opts": {
+     "firstPlayByInfielder": false,
+     "batterRunnerReached": 2
+    }
+   },
+   "answer": "runs",
+   "ask": "외야 안타 뒤 타자가 2루에 닿은 순간, 외야수의 송구가 덕아웃으로 들어갔어요. 몇 점?",
+   "rule": "5.06(b)(4)(G)",
+   "explain": "내야수의 첫 플레이가 아니면 송구한 순간의 위치에서 2베이스. 2루에 있던 타자는 홈까지: 1점.",
+   "expect": "1점"
+  },
+  {
+   "type": "rule",
+   "fn": "spectatorInterference",
+   "state": {
+    "outs": 0
+   },
+   "input": {
+    "overField": true,
+    "wouldBeCaught": true
+   },
+   "labels": {
+    "batter_out": "타자 아웃",
+    "award_bases": "타자에게 베이스를 줌",
+    "no_interference": "방해 아님"
+   },
+   "ask": "파울 지역 뜬공을 1루수가 잡으려는데, 관중이 경기장 쪽으로 손을 뻗어 공을 가로챘어요.",
+   "rule": "6.01(e)",
+   "explain": "관중이 경기장 안으로 들어와 공을 건드리면 관중 방해. 잡을 수 있었던 공이면 심판은 타자 아웃을 선언해요.",
+   "expect": "타자 아웃"
+  },
+  {
+   "type": "rule",
+   "fn": "spectatorInterference",
+   "state": {
+    "outs": 0
+   },
+   "input": {
+    "overField": false,
+    "wouldBeCaught": true
+   },
+   "labels": {
+    "batter_out": "타자 아웃",
+    "award_bases": "타자에게 베이스를 줌",
+    "no_interference": "방해 아님"
+   },
+   "ask": "이번엔 공이 관중석 위(담장 너머)로 넘어가서 관중이 잡았어요. 수비수가 손을 뻗었지만 놓쳤어요.",
+   "rule": "6.01(e) 원주",
+   "explain": "관중석 쪽으로 넘어간 공은 관중이 잡을 권리가 있어요. 방해가 아니에요(파울이면 파울, 홈런이면 홈런).",
+   "expect": "방해 아님"
+  },
+  {
+   "type": "rule",
+   "fn": "intentionalWalk",
+   "state": {
+    "outs": 1,
+    "bases": [
+     0,
+     1,
+     0
+    ]
+   },
+   "input": {
+    "state": {
+     "outs": 1,
+     "bases": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "answer": "bases",
+   "ask": "1아웃 2루, 수비 팀 감독이 심판에게 고의4구를 알렸어요. 공을 던지지 않고 어떻게 될까요?",
+   "rule": "5.05(b)(1), KBO 자동 고의4구",
+   "explain": "알리기만 하면 공 4개를 던지지 않아도 타자가 1루로 가요. 2루 주자는 밀리지 않으니 그대로: 1·2루.",
+   "expect": "1·2루"
+  }
+ ]
+}

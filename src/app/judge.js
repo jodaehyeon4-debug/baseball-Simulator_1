@@ -62,6 +62,25 @@ const pickOptions = (correct, pool, n = 4, seed = 0) => {
   return out;
 };
 const outsLabel = (start, res) => (res.state.half !== start.half || res.state.inning !== start.inning ? '3아웃(공수 교대)' : `${res.state.outs}아웃`);
+const st0 = (i) => toState(i.state || {});
+// 심화 판정 함수 이름 → 계산(문항의 input을 받음)
+export const RULE_FNS = {
+  infieldFly: (i) => R.infieldFly({ outs: i.outs ?? 0, bases: (i.bases || [0, 0, 0]).map(Boolean), ...i.ball }),
+  balk: (i) => R.balk(st0(i)),
+  steal: (i) => R.steal(i),
+  pitchOutOfPlay: (i) => R.pitchOutOfPlay(st0(i)),
+  catcherInterference: (i) => R.catcherInterference(st0(i)),
+  runnerHitByBall: (i) => R.runnerHitByBall(i),
+  obstruction: (i) => R.obstruction(i),
+  runnerInterference: (i) => R.runnerInterference(i),
+  appealMissedBase: (i) => R.appealMissedBase(i),
+  throwOutOfPlay: (i) => R.throwOutOfPlay(st0(i), i.opts || {}),
+  spectatorInterference: (i) => R.spectatorInterference(i),
+  intentionalWalk: (i) => R.intentionalWalk(st0(i)),
+  groundRuleDouble: (i) => R.groundRuleDouble(st0(i)),
+  overrunFirst: (i) => R.overrunFirst(i),
+  pitch: (i) => { const r = R.applyPitch(st0(i), i.kind, i.opts || {}); return { ...r, call: r.result }; },
+};
 export const HOW = { force: '포스 아웃: 공을 가지고 베이스만 밟으면 돼요', tag: '태그 아웃: 공을 든 손(글러브)으로 주자를 건드려야 해요' };
 
 export function answerAdvanced(q) {
@@ -104,6 +123,22 @@ export function answerAdvanced(q) {
       default: label = '?'; pool = [];
     }
     return { correct: label, options: pickOptions(label, pool, Math.min(4, pool.length), q.seed || 0), plan: p };
+  }
+  if (q.type === 'rule') {                          // 심화: 판정 함수 하나로 정답 계산
+    const fn = RULE_FNS[q.fn];
+    if (!fn) return { correct: null };
+    const raw = fn(q.input || {});
+    let label, pool;
+    if (q.answer === 'bases') { label = basesLabel(raw.state.bases); pool = ALL_BASES; }
+    else if (q.answer === 'runs') { label = `${raw.runs}점`; pool = ['0점', '1점', '2점', '3점']; }
+    else if (q.answer === 'count') { label = countLabel(raw.state.balls, raw.state.strikes); pool = q.pool; }
+    else {
+      const key = typeof raw === 'string' ? raw : raw.call;
+      label = q.labels[key];
+      pool = [...new Set(Object.values(q.labels).concat(q.extra || []))];
+    }
+    const options = q.answer && q.answer !== 'call' ? pickOptions(label, pool, Math.min(4, pool.length), q.seed || 0) : pool;
+    return { correct: label, options, raw, result: raw.state ? { state: raw.state } : undefined };
   }
   if (q.type === 'choice' && q.fn === 'nextBatting') {   // 공수 교대 뒤 공격 팀
     const s = R.endHalfIfNeeded(R.newGame(q.input));

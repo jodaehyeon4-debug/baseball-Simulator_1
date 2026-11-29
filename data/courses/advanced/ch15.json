@@ -1,0 +1,134 @@
+{
+ "chapter": 15,
+ "course": "advanced",
+ "title": "베이스 밟기·어필·오버런",
+ "intro": "주자는 베이스를 순서대로 밟아야 해요. 밟지 않고 지나가면 수비가 \"어필\"해서 아웃을 받을 수 있어요. 1루는 지나쳐 달려도 괜찮아요(오버런).",
+ "questions": [
+  {
+   "type": "rule",
+   "fn": "appealMissedBase",
+   "state": {
+    "outs": 0,
+    "bases": [
+     0,
+     0,
+     0
+    ]
+   },
+   "input": {
+    "missed": true,
+    "appealed": true
+   },
+   "labels": {
+    "out": "아웃",
+    "safe": "세이프"
+   },
+   "ask": "2루타를 친 타자가 1루를 밟지 않고 2루로 갔어요. 수비가 공을 1루로 던져 1루를 밟으며 심판에게 알렸어요(어필).",
+   "rule": "5.09(c)(2)",
+   "explain": "베이스를 빠뜨리면, 수비가 공을 가지고 그 베이스를 밟거나 주자를 태그하며 어필할 때 아웃이 돼요.",
+   "expect": "아웃"
+  },
+  {
+   "type": "rule",
+   "fn": "appealMissedBase",
+   "state": {
+    "outs": 0,
+    "bases": [
+     0,
+     0,
+     0
+    ]
+   },
+   "input": {
+    "missed": true,
+    "appealed": false
+   },
+   "labels": {
+    "out": "아웃",
+    "safe": "세이프"
+   },
+   "ask": "같은 상황, 그런데 수비가 눈치채지 못하고 다음 공을 던졌어요. 타자주자는?",
+   "rule": "5.09(c) 끝 문단",
+   "explain": "어필은 다음 투구 전에 해야 해요. 지나가면 그대로 인정돼요. 심판이 스스로 아웃을 주지는 않아요.",
+   "expect": "세이프"
+  },
+  {
+   "type": "rule",
+   "fn": "appealMissedBase",
+   "state": {
+    "outs": 1,
+    "bases": [
+     0,
+     0,
+     0
+    ]
+   },
+   "input": {
+    "missed": true,
+    "appealed": true,
+    "returnedFirst": true
+   },
+   "labels": {
+    "out": "아웃",
+    "safe": "세이프"
+   },
+   "ask": "1루를 빠뜨린 주자가, 수비가 어필하기 전에 얼른 돌아가 1루를 밟았어요(공은 살아 있음).",
+   "rule": "5.09(c)(2)",
+   "explain": "어필 전에 돌아가 밟으면 고친 거예요. 세이프!",
+   "expect": "세이프"
+  },
+  {
+   "type": "rule",
+   "fn": "overrunFirst",
+   "state": {
+    "outs": 0
+   },
+   "input": {
+    "taggedOffBase": true,
+    "returnedImmediately": true,
+    "attemptedSecond": false
+   },
+   "labels": {
+    "out": "아웃",
+    "safe": "세이프"
+   },
+   "ask": "타자가 1루를 밟고 지나쳐 달렸다가 곧바로 돌아오는데, 1루수가 태그했어요.",
+   "rule": "5.09(b)(11)",
+   "explain": "1루는 지나쳐 달려도 곧바로 돌아오면 태그되어도 아웃이 아니에요(오버런).",
+   "expect": "세이프"
+  },
+  {
+   "type": "rule",
+   "fn": "overrunFirst",
+   "state": {
+    "outs": 0
+   },
+   "input": {
+    "taggedOffBase": true,
+    "returnedImmediately": false,
+    "attemptedSecond": true
+   },
+   "labels": {
+    "out": "아웃",
+    "safe": "세이프"
+   },
+   "ask": "이번엔 1루를 지나친 타자가 2루로 갈 듯 몸을 돌렸다가 돌아오는 중에 태그당했어요.",
+   "rule": "5.09(b)(11)",
+   "explain": "2루로 가려는 동작을 하면 오버런 보호가 사라져요. 베이스에서 떨어져 태그되면 아웃.",
+   "expect": "아웃"
+  },
+  {
+   "type": "static",
+   "ask": "홈런을 친 타자도 베이스를 꼭 밟아야 할까요?",
+   "options": [
+    "아니요, 홈런이면 밟지 않아도 돼요",
+    "네, 1·2·3루와 홈을 차례로 밟아야 해요",
+    "홈만 밟으면 돼요"
+   ],
+   "correct": "네, 1·2·3루와 홈을 차례로 밟아야 해요",
+   "rule": "5.06(b)(4)(A), 5.09(c)(2)",
+   "explain": "홈런이라도 베이스를 빠뜨리면 어필로 아웃될 수 있어요. 그래서 타자는 천천히라도 모두 밟고 돌아와요.",
+   "expect": "네, 1·2·3루와 홈을 차례로 밟아야 해요"
+  }
+ ]
+}

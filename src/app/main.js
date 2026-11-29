@@ -19,7 +19,13 @@ const CHAPTERS = [
   { n: 4, title: '페어와 파울', ready: true },
   { n: 5, title: '삼진·뜬공·땅볼 아웃', ready: true }, { n: 6, title: '안타·진루·득점', ready: true }, { n: 7, title: '볼넷·몸에 맞는 공', ready: true },
   { n: 8, title: '포스 아웃과 태그 아웃', ready: true }, { n: 9, title: '태그업', ready: true }, { n: 10, title: '병살과 공수 교대', ready: true },
+  // 심화 과정(기본을 다 본 학생용)
+  { n: 11, title: '인필드 플라이', ready: true, adv: true }, { n: 12, title: '낫아웃·폭투·포일', ready: true, adv: true },
+  { n: 13, title: '도루·견제·보크', ready: true, adv: true }, { n: 14, title: '방해(타격·수비·주루)', ready: true, adv: true },
+  { n: 15, title: '베이스 밟기·어필·오버런', ready: true, adv: true }, { n: 16, title: '볼데드와 안전진루권', ready: true, adv: true },
 ];
+const courseOf = (n) => (CHAPTERS.find((c) => c.n === n)?.adv ? 'advanced' : 'basic');
+const chLabel = (n) => (courseOf(n) === 'advanced' ? `심화 ${n - 10}장` : `${n}장`);
 const store = {
   get() { try { return JSON.parse(localStorage.getItem('bbrules.progress') || '{}'); } catch { return {}; } },
   set(v) { try { localStorage.setItem('bbrules.progress', JSON.stringify(v)); } catch { /* 저장 못 해도 계속 */ } },
@@ -68,10 +74,11 @@ function showMenu() {
   lab?.clear();
   const prog = store.get();
   $('#chapters').innerHTML = CHAPTERS.map((c) => {
+    const head = c.n === 1 ? '<h3 class="course">기본 과정</h3>' : c.n === 11 ? '<h3 class="course">심화 과정 <small>기본을 다 본 뒤에 도전!</small></h3>' : '';
     const p = prog['ch' + c.n];
     const badge = p ? `<span class="badge">${p.best}/${p.total || 10}</span>` : '';
-    return `<button class="ch ${c.ready ? '' : 'locked'}" data-n="${c.n}" ${c.ready ? '' : 'disabled'}>
-      ${MEDIA.art.has('ch' + c.n) ? `<img class="thumb" src="./assets/art/ch${c.n}.webp" alt="" loading="lazy">` : '<span class="thumb blank"></span>'}<span class="num">${c.n}장</span><span class="t">${c.title}</span>${c.ready ? badge : '<span class="soon">준비 중</span>'}<span class="watch" data-w="${c.n}" title="규칙 영상 보기">📺 영상</span></button>`;
+    return `${head}<button class="ch ${c.ready ? '' : 'locked'} ${c.adv ? 'adv' : ''}" data-n="${c.n}" ${c.ready ? '' : 'disabled'}>
+      ${MEDIA.art.has('ch' + c.n) ? `<img class="thumb" src="./assets/art/ch${c.n}.webp" alt="" loading="lazy">` : '<span class="thumb blank"></span>'}<span class="num">${chLabel(c.n)}</span><span class="t">${c.title}</span>${c.ready ? badge : '<span class="soon">준비 중</span>'}<span class="watch" data-w="${c.n}" title="규칙 영상 보기">📺 영상</span></button>`;
   }).join('');
   $('#chapters').querySelectorAll('.watch').forEach((w) => (w.onclick = (e) => { e.stopPropagation(); if (cast) openLesson(+w.dataset.w); }));
   $('#chapters').querySelectorAll('button.ch:not(.locked)').forEach((b) => (b.onclick = () => openChapter(+b.dataset.n)));
@@ -86,14 +93,14 @@ const quiz = { n: 0, data: null, i: 0, score: 0, answered: false, sc: null, ans:
 
 const qCache = {};
 async function loadChapter(n) {
-  if (!qCache[n]) qCache[n] = await (await fetch(`./data/courses/basic/ch${String(n).padStart(2, '0')}.json`)).json();
+  if (!qCache[n]) qCache[n] = await (await fetch(`./data/courses/${courseOf(n)}/ch${String(n).padStart(2, '0')}.json`)).json();
   return qCache[n];
 }
 // ── 규칙 영상(장마다 문제 전에) ─────────────────────────
 let lesson = null;
 function openLesson(n) {
   $('#menu').hidden = true; $('#quiz').hidden = true; $('#lesson').hidden = false;
-  $('#lsTitle').textContent = `${n}장 규칙 영상 · ${CHAPTERS.find((c) => c.n === n).title}`;
+  $('#lsTitle').textContent = `${chLabel(n)} 규칙 영상 · ${CHAPTERS.find((c) => c.n === n).title}`;
   play.speed = 1;
   lesson = lesson || new LessonPlayer({
     stage, cast, startScene, play,
@@ -125,7 +132,7 @@ async function openChapter(n, { skipLesson = false } = {}) {
   Object.assign(quiz, { n, data, i: 0, score: 0 });
   $('#menu').hidden = true;
   $('#quiz').hidden = false;
-  $('#chTitle').textContent = `기본 ${n}장 · ${data.title}`;
+  $('#chTitle').textContent = `${courseOf(n) === 'advanced' ? '' : '기본 '}${chLabel(n)} · ${data.title}`;
   $('#intro').textContent = data.intro;
   $('#zoneToggle').hidden = n !== 2;
   $('#endBtns').hidden = true;
@@ -219,7 +226,7 @@ function next() {
   prog[key] = { best: Math.max(prog[key]?.best || 0, quiz.score), last: quiz.score, total: quiz.data.questions.length };
   store.set(prog);
   $('#progress').querySelectorAll('i').forEach((i) => (i.className = 'done'));
-  $('#ask').textContent = `${quiz.n}장을 마쳤어요! ${quiz.data.questions.length}문제 중 ${quiz.score}문제를 맞혔어요.`;
+  $('#ask').textContent = `${chLabel(quiz.n)}을 마쳤어요! ${quiz.data.questions.length}문제 중 ${quiz.score}문제를 맞혔어요.`;
   $('#answers').innerHTML = '';
   $('#feedback').hidden = true;
   $('#hint').textContent = quiz.score >= Math.ceil(quiz.data.questions.length * 0.8) ? '배지를 얻었어요. 다음 장에 도전해 볼까요?' : '설명을 다시 읽고 한 번 더 도전해 보세요.';

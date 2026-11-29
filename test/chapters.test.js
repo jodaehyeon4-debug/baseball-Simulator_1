@@ -52,3 +52,16 @@ for (const n of [5, 6, 7, 8, 9, 10]) {
     });
   });
 }
+
+// 심화 11~16장
+for (const n of [11, 12, 13, 14, 15, 16]) {
+  test(`심화 ${n}장: 엔진 정답 = 문항 expect, 보기에 정답 포함`, () => {
+    const d = JSON.parse(readFileSync(new URL(`../data/courses/advanced/ch${n}.json`, import.meta.url), 'utf8'));
+    assert.ok(d.questions.length >= 6);
+    for (const q of d.questions) {
+      const a = answerFor(n, q);
+      assert.equal(a.correct, q.expect, q.ask);
+      assert.ok(a.options.includes(a.correct), q.ask);
+    }
+  });
+}

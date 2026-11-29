@@ -18,6 +18,8 @@ const pitch = (state, kind, show = {}, opts = {}) => adv({ type: 'pitch', state,
 const GB_SS = { speed: 36, angle: -6, spray: 68, rpm: -1000 };          // 유격수 땅볼
 const FLY_CF = { speed: 38, angle: 32, spray: 45, rpm: 2200 };          // 중견수 뜬공
 const DEEP_CF = { speed: 37, angle: 34, spray: 40, rpm: 2200 };
+const POP_SS = { speed: 24, angle: 72, spray: 62, rpm: 3200 };          // 유격수 쪽 높이 뜬 공
+const onBases = (bases, outs = 0) => adv({ type: 'rule', state: { outs, bases } });   // 주자만 놓고 보여 줌
 const NAMES = { 1: '투수', 2: '포수', 3: '1루수', 4: '2루수', 5: '3루수', 6: '유격수', 7: '좌익수', 8: '중견수', 9: '우익수' };
 
 // 주자가 홈 → 1루 → 2루 → 3루 → 홈을 한 바퀴 도는 장면
@@ -116,6 +118,44 @@ export const LESSONS = {
     { say: '1루 주자가 있을 때 땅볼! 2루를 밟아 1루 주자를, 1루로 던져 타자를 잡아요. 한 번에 2아웃!', cam: 'infield', scene: play({ state: { outs: 0, bases: [1, 0, 0] }, hit: GB_SS, field: { by: 6 }, throws: [2, 1], runners: { 1: { to: 2 }, B: 1 } }), hold: 0.5 },
     { say: '아웃이 3개가 되면 공수 교대: 공격하던 팀이 수비로, 수비하던 팀이 공격으로 바뀌어요. 베이스에 있던 주자도 모두 들어가요.', cam: 'tour', scene: still() },
     { say: '세 번째 아웃이 포스 아웃이면, 그 사이 홈을 밟았어도 점수가 안 돼요. 꼭 기억해요!', cam: 'infield', scene: play({ state: { outs: 1, bases: [1, 0, 1] }, hit: GB_SS, field: { by: 6 }, throws: [2, 1], runners: { 3: { to: 4 }, 1: { to: 2 }, B: 1 } }), hold: 0.5 },
+  ],
+  // ── 심화 과정 ──
+  11: [
+    { say: '주자가 1·2루나 만루이고 아웃이 0개나 1개일 때, 내야에 높이 뜬 공은 특별해요.', cam: 'infield', scene: onBases([1, 1, 0]) },
+    { say: '심판은 공이 떠 있는 동안 손을 들어 인필드 플라이를 선언해요. 이 순간 타자는 아웃!', cam: 'infield', scene: play({ state: { outs: 0, bases: [1, 1, 0] }, hit: POP_SS, field: { by: 6, air: true } }), hold: 0.5 },
+    { say: '수비가 공을 놓쳐도 타자는 그대로 아웃이에요. 주자들은 밀려나지 않으니 베이스에 머물러도 돼요.', cam: 'infield', scene: play({ state: { outs: 0, bases: [1, 1, 0] }, hit: POP_SS, field: { by: 6, air: true, drop: true } }), hold: 0.5 },
+    { say: '왜 이런 규칙이 있을까요? 수비가 일부러 공을 떨어뜨리면, 베이스에 머물던 주자들이 갑자기 밀려나 한 번에 두 명이 잡혀요. 이 꾀를 막는 거예요.', cam: 'infield', scene: onBases([1, 1, 0]) },
+    { say: '2아웃일 때, 1·3루일 때, 라이너나 번트일 때는 인필드 플라이가 아니에요.', cam: 'infield', scene: onBases([1, 0, 1]) },
+  ],
+  12: [
+    { say: '세 번째 스트라이크를 포수가 놓치면, 1루가 비었거나 2아웃일 때 타자가 1루로 뛸 수 있어요. 이걸 낫아웃이라고 해요.', cam: 'broadcast', scene: pitch({ balls: 0, strikes: 2, outs: 0 }, 'strike', { x: 0.1, z: 0.6, dropped: true }, { thirdStrikeCaught: false }), hold: 0.5 },
+    { say: '1루에 주자가 있고 아웃이 2개가 아니면 낫아웃이 없어요. 그냥 삼진이에요.', cam: 'catcher', scene: pitch({ balls: 0, strikes: 2, outs: 1, bases: [1, 0, 0] }, 'strike', { x: 0.1, z: 0.6, dropped: true }, { thirdStrikeCaught: false }), hold: 0.5 },
+    { say: '투구가 너무 빗나가 포수가 못 잡으면 폭투, 잡을 수 있었는데 놓치면 포일이에요.', cam: 'catcher', scene: onBases([1, 0, 0]) },
+    { say: '공이 뒤로 빠진 사이 주자는 달릴 수 있지만, 태그되면 아웃이에요. 공이 덕아웃이나 관중석으로 들어가면 모두 한 베이스씩 가요.', cam: 'infield', scene: onBases([0, 1, 0]) },
+  ],
+  13: [
+    { say: '주자는 투수가 공을 던질 때 다음 베이스로 달릴 수 있어요. 이걸 도루라고 해요.', cam: 'infield', scene: onBases([1, 0, 0]) },
+    { say: '도루하는 주자는 밀려나는 게 아니라서, 수비가 공을 든 글러브로 태그해야 아웃이에요.', cam: 'infield', scene: onBases([1, 0, 0]) },
+    { say: '투수가 주자를 속이려고 던지는 척하다 멈추거나, 투구판을 밟고 공을 떨어뜨리면 보크예요.', cam: 'infield', scene: onBases([1, 0, 1]) },
+    { say: '보크가 되면 모든 주자가 한 베이스씩 가요. 3루 주자는 홈으로 들어와 1점! 주자가 없으면 볼 하나가 더해져요.', cam: 'infield', scene: onBases([1, 0, 1]) },
+  ],
+  14: [
+    { say: '타자가 스윙하는데 방망이가 포수 미트에 닿으면 타격방해예요. 타자는 1루로 가고, 밀려나는 주자만 한 베이스씩 가요.', cam: 'catcher', scene: onBases([1, 0, 0]) },
+    { say: '주자가 공을 잡으려는 수비수를 막으면 수비방해, 그 주자는 아웃이에요. 굴러가는 타구에 주자가 맞아도 아웃이에요.', cam: 'infield', scene: onBases([0, 1, 0]) },
+    { say: '반대로 공을 갖지 않은 수비수가 주자의 길을 막으면 주루방해예요. 심판은 주자에게 베이스를 줘요.', cam: 'infield', scene: onBases([0, 1, 0]) },
+    { say: '정리해 볼까요? 막은 쪽이 손해를 봐요. 공격이 막으면 아웃, 수비가 막으면 베이스!', cam: 'tour', scene: still() },
+  ],
+  15: [
+    { say: '주자는 1루, 2루, 3루, 홈을 차례로 밟아야 해요. 홈런을 쳐도 마찬가지예요.', cam: 'high', scene: still() },
+    { say: '베이스를 밟지 않고 지나가면, 수비가 공을 가지고 그 베이스를 밟으며 심판에게 알려요. 이걸 어필이라고 하고, 그 주자는 아웃이에요.', cam: 'infield', scene: onBases([0, 1, 0]) },
+    { say: '어필은 다음 공을 던지기 전에 해야 해요. 심판이 스스로 아웃을 주지는 않아요.', cam: 'infield', scene: still() },
+    { say: '1루는 지나쳐 달려도 괜찮아요. 곧바로 돌아오면 태그돼도 아웃이 아니에요. 하지만 2루로 갈 듯 몸을 돌리면 아웃될 수 있어요.', cam: 'infield', scene: still() },
+  ],
+  16: [
+    { say: '공이 관중석이나 덕아웃처럼 경기장 밖으로 나가면 볼데드! 플레이가 멈춰요.', cam: 'high', scene: still() },
+    { say: '송구가 관중석으로 들어가면 모든 주자에게 2베이스를 줘요. 내야수의 첫 송구면 투구할 때 있던 곳에서 세어요.', cam: 'infield', scene: onBases([1, 0, 0]) },
+    { say: '관중이 경기장 안으로 손을 뻗어 공을 건드리면 관중 방해예요. 잡을 수 있던 뜬공이면 타자는 아웃!', cam: 'high', scene: still() },
+    { say: '수비 팀이 알리기만 하면 공을 던지지 않고 타자를 1루로 보낼 수 있어요. 자동 고의4구예요.', cam: 'infield', scene: onBases([0, 1, 0]) },
   ],
 };
 

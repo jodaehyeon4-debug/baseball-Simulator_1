@@ -326,3 +326,106 @@ export function homeRun(state) {
   s.bases = [false, false, false]; resetCount(s); addRuns(s, n);
   return { state: s, runs: n };
 }
+
+// ════════════════════════════════════════════════════════
+// 심화 과정 판정 (2026-11-29). 조항 번호는 공식야구규칙(OBR 체계).
+// ════════════════════════════════════════════════════════
+
+// 인필드 플라이 (정의: 인필드 플라이, 5.09(a)(5)):
+// 0·1아웃 + 1·2루 또는 만루 + 내야수가 보통의 수비로 잡을 수 있는 페어 뜬공(라이너·번트 시도 제외)
+// → 심판이 선언하면 공을 잡든 놓치든 타자는 아웃. 주자는 위험을 안고 진루할 수 있음(잡히면 리터치 필요).
+export function infieldFly({ outs, bases, fair = true, ordinaryEffort = true, liner = false, bunt = false }) {
+  const runnersOk = bases[0] && bases[1];
+  if (outs >= 2 || !runnersOk || !fair || !ordinaryEffort || liner || bunt) return 'not_infield_fly';
+  return 'batter_out';
+}
+
+// 보크 (6.02(a), 5.06(b)(3)(A)): 주자가 있을 때 투수의 반칙 동작 → 모든 주자가 한 베이스씩, 카운트는 그대로.
+// 주자가 없으면 보크가 아니라 '반칙 투구' → 볼 하나 (6.02(b)).
+export function balk(state) {
+  const s = clone(state);
+  if (!s.bases.some(Boolean)) {
+    s.balls += 1;
+    if (s.balls >= 4) { const r = awardForced(s); return { state: r.state, call: 'illegal_pitch_walk', runs: r.runs }; }
+    return { state: s, call: 'illegal_pitch', runs: 0 };
+  }
+  const runs = s.bases[2] ? 1 : 0;
+  s.bases = [false, s.bases[0], s.bases[1]];
+  addRuns(s, runs);
+  return { state: s, call: 'balk', runs };
+}
+
+// 도루: 주자는 포스가 아니므로 태그로만 아웃 (judgeBase와 같은 원리)
+export function steal({ tagT, runnerT }) {
+  return judgeBase({ forced: false, tagT, runnerT });
+}
+
+// 폭투·포일 뒤 진루는 주자의 위험 부담(안전진루권 아님). 단, 볼넷이 되는 4번째 볼이 빠지면
+// 타자·밀려나는 주자는 안전하게 1베이스 + 그 이상은 위험 부담. 투구가 관중석·덕아웃으로 들어가면 모두 1베이스 (5.06(b)(4)(H)).
+export function pitchOutOfPlay(state) {
+  const s = clone(state);
+  const runs = s.bases[2] ? 1 : 0;
+  s.bases = [false, s.bases[0], s.bases[1]];
+  addRuns(s, runs);
+  return { state: s, runs };
+}
+
+// 타격방해 (6.01(c), 5.05(b)(3)): 포수가 스윙하는 방망이에 닿는 등 → 타자 1루, 밀려나는 주자 한 베이스.
+// (공격 측이 플레이 결과를 더 원하면 선택할 수 있지만 기본 과정에서는 1루 부여만 다룸)
+export function catcherInterference(state) {
+  const r = awardForced(state);
+  return { state: endHalfIfNeeded(r.state), runs: r.runs };
+}
+
+// 주자가 페어 타구에 맞음 (5.09(b)(7), 5.06(c)(6)): 내야수(투수 제외)를 지나간 뒤가 아니면 그 주자 아웃, 볼데드,
+// 타자는 1루(안타), 밀려나는 주자만 진루. 베이스를 밟고 있어도 마찬가지(인필드 플라이 선언 때만 예외).
+export function runnerHitByBall({ passedInfielder = false, onBaseWithInfieldFly = false }) {
+  if (passedInfielder || onBaseWithInfieldFly) return 'play_on';
+  return 'runner_out';
+}
+
+// 주루방해 (6.01(h)): 공을 갖지 않은(받으려는 중도 아닌) 수비수가 주자를 막음.
+// (1) 그 주자에게 플레이가 이뤄지는 중이면 → 즉시 볼데드, 그 주자는 마지막 밟은 루에서 적어도 1베이스 (6.01(h)(1))
+// (2) 플레이가 없으면 → 플레이는 계속, 끝난 뒤 심판이 방해가 없었다면 갔을 루를 줌 (6.01(h)(2))
+export function obstruction({ playOnRunner }) {
+  return playOnRunner ? 'dead_award_one_base' : 'play_on_award_judged';
+}
+
+// 수비방해 (6.01(a)): 주자가 공을 처리하려는 수비수를 일부러 막음 → 그 주자 아웃, 볼데드
+export function runnerInterference({ intentional = true, fielderFieldingBall = true }) {
+  return intentional || fielderFieldingBall ? 'runner_out' : 'no_call';
+}
+
+// 베이스를 밟지 않고 지나감(어필, 5.09(c)(2)): 수비가 공을 가지고 그 베이스를 밟거나 주자를 태그하며 어필하면 아웃.
+// 어필 전에 주자가 돌아와 밟으면(볼인플레이 중) 세이프. 어필은 다음 투구 전에 해야 함 (5.09(c) 끝 문단).
+export function appealMissedBase({ missed, appealed, returnedFirst = false, beforeNextPitch = true }) {
+  if (!missed) return 'safe';
+  if (!appealed || !beforeNextPitch || returnedFirst) return 'safe';
+  return 'out';
+}
+
+// 송구가 관중석·덕아웃으로(볼데드) (5.06(b)(4)(G)): 모든 주자(타자 포함) 2베이스.
+// 기준: 내야수의 첫 플레이에서 나온 악송구면 '투구 당시' 위치, 그 밖에는 '송구한 순간' 위치.
+export function throwOutOfPlay(state, { batterRunnerReached = 0, firstPlayByInfielder = true, runnerPosAtThrow = null }) {
+  const s = clone(state);
+  const pos = firstPlayByInfielder ? s.bases.map((on, i) => (on ? i + 1 : 0)).filter(Boolean) : (runnerPosAtThrow || []);
+  const batterFrom = firstPlayByInfielder ? 0 : batterRunnerReached;
+  const all = [...pos.map((p) => p + 2), batterFrom + 2];
+  const runs = all.filter((b) => b >= 4).length;
+  s.bases = [1, 2, 3].map((b) => all.includes(b));
+  resetCount(s); addRuns(s, runs);
+  return { state: endHalfIfNeeded(s), runs };
+}
+
+// 관중 방해 (6.01(e)): 관중이 경기장 안으로 손을 뻗어 공을 건드림 → 볼데드, 심판이 방해가 없었다면 됐을 결과를 줌.
+// 담장 위 경기장 쪽으로 넘어온 뜬공을 관중이 막아 수비수가 못 잡았다면 → 타자 아웃.
+export function spectatorInterference({ overField, wouldBeCaught }) {
+  if (!overField) return 'no_interference';            // 관중석 쪽(담장 너머)이면 관중이 잡아도 방해 아님
+  return wouldBeCaught ? 'batter_out' : 'award_bases';
+}
+
+// 자동 고의4구 (KBO 2018~, 5.05(b)(1)): 수비 팀이 알리면 공을 던지지 않고 타자 1루
+export function intentionalWalk(state) {
+  const r = awardForced(state);
+  return { state: endHalfIfNeeded(r.state), runs: r.runs };
+}

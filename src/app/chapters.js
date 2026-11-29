@@ -275,12 +275,16 @@ function advScene(cast, q) {
     }
     return sc;
   }
+  // 심화 판정 문제: 장면(타구 계획)이 있으면 그 장면을 보여 주고, 없으면 주자만 놓고 내야를 보여 줌
+  if (q.type === 'rule' && q.scene) return advScene(cast, { type: 'play', spec: q.scene });
+  if (q.type === 'rule' || (q.type === 'static' && q.state)) return { duration: 0.1, events: [], update() {}, camera: 'infield' };
   // 고르기만 하는 문제(공수 교대 등)
   return { duration: 0.1, events: [], update() {}, camera: 'tour' };
 }
 
 export const CHAPTER_SCENES = {
   5: advScene, 6: advScene, 7: advScene, 8: advScene, 9: advScene, 10: advScene,
+  11: advScene, 12: advScene, 13: advScene, 14: advScene, 15: advScene, 16: advScene,
   1: (cast, q) => {
     cast.resetLineup();
     cast.batter.show(false);

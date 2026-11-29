@@ -227,6 +227,13 @@ export class Stage {
           g.setAttribute('color', new THREE.BufferAttribute(col, 3));
           return g;
         });
+        // 조각마다 속성이 다르면(uv가 없는 조각, 근육 모양 키가 없는 옷 조각 등) 모두에게 있는 것만 남기고 합침
+        const common = Object.keys(geos[0].attributes).filter((k) => geos.every((g) => g.attributes[k]));
+        const morphOk = geos.every((g) => g.morphAttributes.position?.length === geos[0].morphAttributes.position?.length);
+        for (const g of geos) {
+          for (const k of Object.keys(g.attributes)) if (!common.includes(k)) g.deleteAttribute(k);
+          if (!morphOk) g.morphAttributes = {};
+        }
         geo = mergeGeometries(geos, false);
         if (!geo) continue;
         this.mergeCache.set(key, geo);
@@ -241,7 +248,7 @@ export class Stage {
       mesh.userData.player = pl;
       mesh.userData.qCull = true;
       mesh.boundingSphere = Stage.paddedSphere(geo);
-      if (m0.morphTargetDictionary) { mesh.morphTargetDictionary = m0.morphTargetDictionary; mesh.morphTargetInfluences = m0.morphTargetInfluences.slice(); }
+      if (m0.morphTargetDictionary && geo.morphAttributes.position) { mesh.morphTargetDictionary = m0.morphTargetDictionary; mesh.morphTargetInfluences = m0.morphTargetInfluences.slice(); }
       m0.parent.add(mesh);
       this.hiddenMat ||= new THREE.MeshBasicMaterial({ visible: false });
       for (const o of list) { o.material = this.hiddenMat; o.castShadow = false; }

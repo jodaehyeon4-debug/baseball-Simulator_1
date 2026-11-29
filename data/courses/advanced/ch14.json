@@ -1,0 +1,152 @@
+{
+ "chapter": 14,
+ "course": "advanced",
+ "title": "방해: 타격방해·수비방해·주루방해",
+ "intro": "경기 중 누군가 상대를 막으면 방해예요. 포수가 타자를 막으면 타격방해, 주자가 수비를 막으면 수비방해, 수비가 주자를 막으면 주루방해!",
+ "questions": [
+  {
+   "type": "rule",
+   "fn": "catcherInterference",
+   "state": {
+    "outs": 0,
+    "bases": [
+     1,
+     0,
+     0
+    ]
+   },
+   "input": {
+    "state": {
+     "outs": 0,
+     "bases": [
+      1,
+      0,
+      0
+     ]
+    }
+   },
+   "answer": "bases",
+   "ask": "1루 주자가 있을 때 타자의 방망이가 스윙하다 포수 미트에 닿았어요(타격방해). 주자는?",
+   "rule": "6.01(c), 5.05(b)(3)",
+   "explain": "타격방해면 타자는 1루로 가요. 1루 주자는 밀려서 2루로: 1·2루.",
+   "expect": "1·2루"
+  },
+  {
+   "type": "rule",
+   "fn": "catcherInterference",
+   "state": {
+    "outs": 1,
+    "bases": [
+     0,
+     0,
+     1
+    ]
+   },
+   "input": {
+    "state": {
+     "outs": 1,
+     "bases": [
+      0,
+      0,
+      1
+     ]
+    }
+   },
+   "answer": "bases",
+   "ask": "3루에만 주자가 있을 때 타격방해. 3루 주자도 홈으로 갈까요?",
+   "rule": "5.05(b)(3)",
+   "explain": "밀려나는 주자만 진루해요. 3루 주자는 밀리지 않으니 그대로: 1·3루.",
+   "expect": "1·3루"
+  },
+  {
+   "type": "rule",
+   "fn": "runnerHitByBall",
+   "state": {
+    "outs": 0,
+    "bases": [
+     0,
+     1,
+     0
+    ]
+   },
+   "input": {},
+   "labels": {
+    "runner_out": "주자 아웃, 타자는 1루",
+    "play_on": "그냥 계속 플레이"
+   },
+   "ask": "2루 주자가 3루로 달리다가, 유격수 앞으로 굴러가던 땅볼에 맞았어요.",
+   "rule": "5.09(b)(7)",
+   "explain": "페어 타구가 내야수를 지나기 전에 주자에게 맞으면 그 주자는 아웃, 볼데드예요. 타자는 안타로 1루에 가요.",
+   "expect": "주자 아웃, 타자는 1루"
+  },
+  {
+   "type": "rule",
+   "fn": "runnerHitByBall",
+   "state": {
+    "outs": 0,
+    "bases": [
+     0,
+     1,
+     0
+    ]
+   },
+   "input": {
+    "passedInfielder": true
+   },
+   "labels": {
+    "runner_out": "주자 아웃, 타자는 1루",
+    "play_on": "그냥 계속 플레이"
+   },
+   "ask": "이번엔 땅볼이 유격수 옆을 빠져나간 뒤 그 뒤에 있던 주자에게 맞았어요.",
+   "rule": "5.09(b)(7) 예외",
+   "explain": "공이 내야수를 지나간 뒤 다른 수비수가 잡을 기회가 없었다면 주자 잘못이 아니에요. 플레이는 계속돼요.",
+   "expect": "그냥 계속 플레이"
+  },
+  {
+   "type": "rule",
+   "fn": "obstruction",
+   "state": {
+    "outs": 1,
+    "bases": [
+     0,
+     1,
+     0
+    ]
+   },
+   "input": {
+    "playOnRunner": true
+   },
+   "labels": {
+    "dead_award_one_base": "볼데드, 주자에게 한 베이스",
+    "play_on_award_judged": "플레이 계속, 끝나고 심판이 판단"
+   },
+   "ask": "2루 주자를 런다운(앞뒤로 몰기) 하던 중, 공을 갖지 않은 3루수가 주자의 길을 몸으로 막았어요(주루방해).",
+   "rule": "6.01(h)(1)",
+   "explain": "주자에게 플레이가 이뤄지던 중 주루방해면 곧바로 볼데드, 그 주자는 적어도 한 베이스(3루)를 받아요.",
+   "expect": "볼데드, 주자에게 한 베이스"
+  },
+  {
+   "type": "rule",
+   "fn": "runnerInterference",
+   "state": {
+    "outs": 0,
+    "bases": [
+     1,
+     0,
+     0
+    ]
+   },
+   "input": {
+    "intentional": true
+   },
+   "labels": {
+    "runner_out": "주자 아웃(수비방해)",
+    "no_call": "아무 일 없음"
+   },
+   "ask": "1루 주자가 2루로 달리다가, 땅볼을 잡으려는 2루수와 일부러 부딪혔어요.",
+   "rule": "6.01(a)(10)",
+   "explain": "공을 처리하려는 수비수를 막으면 수비방해: 그 주자는 아웃이에요.",
+   "expect": "주자 아웃(수비방해)"
+  }
+ ]
+}
