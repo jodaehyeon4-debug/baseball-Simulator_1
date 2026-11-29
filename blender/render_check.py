@@ -9,7 +9,7 @@ for o in sc.objects:
     if o not in keep and o.type in {'MESH', 'CURVE', 'FONT', 'LIGHT'}:
         o.hide_render = True
 bpy.app.driver_namespace['bb_variant']('batter')
-for nm in ('Body', 'Uniform', 'UniformNumber'):
+for nm in ('Body', 'Uniform', 'UniformNumber', 'UniformTrim'):
     o = bpy.data.objects.get(nm)
     if o: o.hide_render = False
 try:

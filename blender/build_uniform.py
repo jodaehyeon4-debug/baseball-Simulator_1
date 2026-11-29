@@ -25,7 +25,7 @@ def rest_pose():
         pb.rotation_euler = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0); pb.location = (0, 0, 0)
     bpy.context.view_layer.update()
 rest_pose()
-for nm in ('Uniform', 'UniformNumber'):
+for nm in ('Uniform', 'UniformNumber', 'UniformTrim'):
     o = bpy.data.objects.get(nm)
     if o:
         bpy.data.objects.remove(o, do_unlink=True)
@@ -99,7 +99,7 @@ for p in umesh.polygons:
 is_arm = np.abs(P0[:, 0]) > 0.215
 d = np.where(vmat == UMI['Belt'], 0.010, 0.0)
 torso = (vmat == UMI['Jersey']) & ~is_arm
-d = np.where(torso, 0.020 + 0.008 * np.clip(1 - np.abs(z - 1.12) / 0.06, 0, 1), d)
+d = np.where(torso, 0.017 + 0.005 * np.clip(1 - np.abs(z - 1.12) / 0.06, 0, 1), d)
 d = np.where((vmat == UMI['Jersey']) & is_arm, 0.016, d)
 pants = vmat == UMI['Pants']
 d = np.where(pants, np.interp(z, [0.30, 0.45, 0.62, 0.80, 0.98], [0.010, 0.016, 0.022, 0.024, 0.018]), d)
@@ -107,13 +107,36 @@ d = d * np.interp(ring, [0, 1, 2, 4], [0.45, 0.65, 0.85, 1.0])   # 끝단은 몸
 U = S + NS * d[:, None]
 gap = np.einsum('ij,ij->i', U - P0, N0)
 U = U + N0 * np.clip(0.006 - gap, 0, None)[:, None]
+# 들쭉날쭉한 끝단·벨트 경계 펴기: 열린 끝(목·소매·바지 끝)은 끝단 고리를 따라 고르게, 벨트 위아래 경계는 같은 높이로
+bmu = bmesh.new(); bmu.from_mesh(umesh); bmu.verts.ensure_lookup_table(); bmu.faces.ensure_lookup_table()
+bnb = {}
+for v in bmu.verts:
+    if v.is_boundary:
+        bnb[v.index] = [e.other_vert(v).index for e in v.link_edges if e.is_boundary]
+fm = [f.material_index for f in bmu.faces]
+belt_top, belt_bot = [], []
+for v in bmu.verts:
+    ms = {fm[f.index] for f in v.link_faces}
+    if UMI['Belt'] in ms and UMI['Jersey'] in ms: belt_top.append(v.index)
+    if UMI['Belt'] in ms and UMI['Pants'] in ms: belt_bot.append(v.index)
+bmu.free()
+for _ in range(25):
+    V = U.copy()
+    for i, nb2 in bnb.items():
+        if len(nb2) == 2:
+            V[i] = 0.5 * U[i] + 0.25 * (U[nb2[0]] + U[nb2[1]])
+    U = V
+for ids, zz in ((belt_top, 1.066), (belt_bot, 1.020)):
+    U[ids, 2] = zz
+gap = np.einsum('ij,ij->i', U - P0, N0)
+U = U + N0 * np.clip(0.004 - gap, 0, None)[:, None]
 umesh.vertices.foreach_set('co', U.reshape(-1)); umesh.update()
 
 # 끝단 색: 소매 끝·목둘레 2줄은 팀 색
 mi = np.empty(len(umesh.polygons), dtype=np.int64); umesh.polygons.foreach_get('material_index', mi)
 for p in umesh.polygons:
     vs = list(p.vertices)
-    if mi[p.index] == UMI['Jersey'] and ring[vs].max() <= 1 and (is_arm[vs].all() or z[vs].min() > 1.40):
+    if mi[p.index] == UMI['Jersey'] and ring[vs].max() <= 1 and is_arm[vs].all():
         mi[p.index] = UMI['TeamColor']
 umesh.polygons.foreach_set('material_index', mi)
 for p in umesh.polygons: p.use_smooth = True
@@ -128,7 +151,7 @@ for v in bm_.vertices:
     for g in v.groups:
         W[v.index, g.group] = g.weight
 Wu = W[idx]
-for _ in range(10):
+for _ in range(4):
     Wu = 0.5 * Wu + 0.5 * nmean(Wu, E, nu)
 Wu[Wu < 0.01] = 0
 Wu = Wu / np.maximum(Wu.sum(1, keepdims=True), 1e-9)
@@ -142,7 +165,15 @@ am = uni.modifiers.new('Armature', 'ARMATURE'); am.object = rig
 
 # ── 4. 옷에 가려지는 몸 면 지우기(가장자리 2줄 남김) ──────────
 keep_v = np.zeros(nb, dtype=bool)
-keep_v[idx[ring <= 2]] = True
+keep_v[idx[(ring <= 2) | is_arm]] = True     # 팔은 소매 안에 그대로 둠(소매 끝으로 안이 비어 보이지 않게)
+# 남겨 둔 몸 가장자리(소매·목 안쪽)는 6mm 안으로 넣어, 팔을 들 때 옷 밖으로 비치지 않게(모든 모양 키에 똑같이)
+inner = idx[(ring >= 1) & ((ring <= 2) | is_arm)]
+if bm_.shape_keys:
+    for kb in bm_.shape_keys.key_blocks:
+        a = np.empty(nb * 3); kb.data.foreach_get('co', a); a = a.reshape(-1, 3)
+        a[inner] -= NB[inner] * 0.006
+        kb.data.foreach_set('co', a.reshape(-1))
+bm_.update()
 bmb = bmesh.new(); bmb.from_mesh(bm_); bmb.faces.ensure_lookup_table()
 dead = [f for f in bmb.faces if fmat[f.index] in U_MATS and not any(keep_v[v.index] for v in f.verts)]
 bmesh.ops.delete(bmb, geom=dead, context='FACES_ONLY')
@@ -189,6 +220,56 @@ for j, nm in enumerate(gnames):
     for i in ids.tolist(): g.add([i], float(ws[i]), 'REPLACE')
 num.parent = rig
 am = num.modifiers.new('Armature', 'ARMATURE'); am.object = rig
+
+# 앞섶 줄·바지 옆줄(팀 색): 옷 표면에 레이캐스트로 붙인 가는 띠
+def strip(rails_fn, zs):
+    vs, fs = [], []
+    for k, zz in enumerate(zs):
+        pair = rails_fn(zz)
+        if pair is None:
+            vs += [None, None]; continue
+        vs += pair
+    good = []
+    for k in range(len(zs) - 1):
+        a, b, c, d2 = 2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2
+        if all(vs[i] is not None for i in (a, b, c, d2)):
+            fs.append([a, b, c, d2])
+    return vs, fs
+def hit(o, dvec):
+    h = tree.ray_cast(Vector(o), Vector(dvec))
+    return None if h[0] is None else h[0] + h[1] * 0.0028
+def placket(zz):
+    a, b = hit((-0.007, -0.5, zz), (0, 1, 0)), hit((0.007, -0.5, zz), (0, 1, 0))
+    return None if a is None or b is None else [a, b]
+def side(sg):
+    def f(zz):
+        cy = 0.005
+        a, b = hit((0.6 * sg, cy - 0.007, zz), (-sg, 0, 0)), hit((0.6 * sg, cy + 0.007, zz), (-sg, 0, 0))
+        return None if a is None or b is None else [a, b]
+    return f
+TV, TF = [], []
+for fn, zs in ((placket, np.linspace(1.075, 1.47, 30)), (side(1), np.linspace(0.47, 1.012, 40)), (side(-1), np.linspace(0.47, 1.012, 40))):
+    vs, fs = strip(fn, zs)
+    base = len(TV)
+    keep_i = {}
+    for i, v in enumerate(vs):
+        if v is not None:
+            keep_i[i] = len(TV); TV.append(tuple(v))
+    TF += [[keep_i[i] for i in f] for f in fs]
+tme = bpy.data.meshes.new('UniformTrim'); tme.from_pydata(TV, [], TF); tme.update()
+bmt = bmesh.new(); bmt.from_mesh(tme); bmesh.ops.recalc_face_normals(bmt, faces=bmt.faces[:]); bmt.to_mesh(tme); bmt.free()
+tme.materials.append(bpy.data.materials['TeamColor'])
+trim = bpy.data.objects.new('UniformTrim', tme); COL.objects.link(trim)
+TVa = np.array(TV)
+near = np.argmin(((TVa[:, None, :] - U[None, :, :]) ** 2).sum(-1), axis=1)
+for j, nm in enumerate(gnames):
+    ws = Wu[near, j]; ids = np.nonzero(ws > 0)[0]
+    if not len(ids): continue
+    g = trim.vertex_groups.new(name=nm)
+    for i in ids.tolist(): g.add([i], float(ws[i]), 'REPLACE')
+trim.parent = rig
+am = trim.modifiers.new('Armature', 'ARMATURE'); am.object = rig
+print('trim verts', len(TV))
 
 # ── 6. 헬멧 다시 만들기 ───────────────────────────────────
 def solid_mesh(name, verts, fcs, thick):
@@ -283,13 +364,18 @@ brim = solid_mesh('HelmetBrim', [tuple(v) for v in vs], fs, 0.005)
 swap_part('HelmetBrim', brim)
 print('helmet rebuilt', round(time.time() - T0, 1))
 
+bl = bpy.data.materials['Belt']
+if bl.use_nodes and bl.node_tree.nodes.get('Principled BSDF'):
+    bl.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.30, 0.31, 0.33, 1)
+bl.diffuse_color = (0.30, 0.31, 0.33, 1)
+
 # ── 7. 내보내기 ───────────────────────────────────────────
 BODY_PARTS = ['Head', 'Neck', 'Chest', 'Belly', 'Collar', 'Pelvis', 'Belt']
 for s in 'LR':
     BODY_PARTS += [f'Sleeve.{s}', f'SleeveBand.{s}', f'UpperArm.{s}', f'Forearm.{s}', f'Hand.{s}', f'Thigh.{s}', f'Knee.{s}', f'Sock.{s}', f'Shoe.{s}']
 def export_human(path=None):
     rest_pose()
-    hidden = {bpy.data.objects.get('P_' + k) for k in BODY_PARTS} - {None}
+    hidden = ({bpy.data.objects.get('P_' + k) for k in BODY_PARTS} - {None}) | {o for o in COL.objects if o.name.startswith('P_Finger_')}   # 마네킹 손가락은 사람 손 밖으로 검게 비침
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
     for o in COL.objects:
@@ -301,7 +387,7 @@ def export_human(path=None):
             o.hide_set(True)
         else:
             o.select_set(True)
-    for o in (rig, body, uni, num):
+    for o in (rig, body, uni, num, trim):
         o.hide_set(False); o.select_set(True)
     bpy.context.view_layer.objects.active = rig
     path = path or os.path.join(OUT, 'player_human.glb')
