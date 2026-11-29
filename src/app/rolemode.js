@@ -11,6 +11,7 @@ import { placeRunners, playAfterContact } from './plays.js';
 import { planPlay } from '../play/plan.js';
 import * as A from '../play/atbat.js';
 import * as R from '../rules.js';
+import { sfx } from './sfx.js';
 
 const S2 = Math.SQRT1_2;
 const uv = (u, v) => [(u + v) * S2, (u - v) * S2];
@@ -41,6 +42,7 @@ export class RoleMode {
   // ── 공통 ────────────────────────────────────────────
   start(role) {
     this.role = role;
+    setTimeout(() => sfx.call('playball'), 400);
     this.game = R.newGame({});
     this.game.bases = [false, false, false];
     this.newBatter();
@@ -145,6 +147,7 @@ export class RoleMode {
     sc.events.push({ t: RELEASE, fn: () => { P.setGrip('R', 'release', 1); cast.ball.spin = aim.spin; cast.ball.clearTrail(); } });
     // 결과 정하기: 공이 홈을 지날 때
     sc.events.push({ t: tCross - 0.001, fn: () => decide(sc) });
+    sc.events.push({ t: tCross, fn: () => (sc.after ? sfx.crack(1) : sfx.pop(1)) });   // 맞으면 '딱', 아니면 미트 '퍽'
     sc.swing = (atT) => {                                   // 스윙 시작(사람 타자는 누른 순간)
       if (sc.swingAt !== null) return;
       sc.swingAt = atT;
@@ -253,6 +256,7 @@ export class RoleMode {
       const runs = res.runs;
       Object.assign(g, { outs: res.state.outs, bases: res.state.bases, score: res.state.score, inning: res.state.inning, half: res.state.half, balls: 0, strikes: 0 });
       msg = `${desc}${runs ? ` · ${runs}점` : ''}`;
+      if (/홈런/.test(desc)) setTimeout(() => sfx.call('homerun'), 300);
       this.cast.ump.play(out.plan.caught || out.plan.events.some((e) => e.type === 'out') ? 'UmpOut' : 'UmpSafe', { fade: 0.15 });
       this.endPA(msg);
       return;
@@ -260,11 +264,12 @@ export class RoleMode {
     const { ap } = this.applyResult(c.kind, c.info);
     const label = { strike: '스트라이크', ball: '볼', foul: '파울', whiff: '헛스윙 스트라이크' }[c.kind];
     if (c.kind === 'strike' || c.kind === 'whiff') this.cast.ump.play('UmpStrike', { fade: 0.15 });
+    if (c.kind === 'ball') sfx.call('ball');
     this.toast(label, c.kind === 'ball' ? 'good' : '');
     this.renderBoard();
     this.drawMiniZone();
-    if (ap.result === 'strikeout') return this.endPA('삼진 아웃');
-    if (ap.result === 'walk') return this.endPA('볼넷 — 1루로');
+    if (ap.result === 'strikeout') { setTimeout(() => sfx.call('strikeout'), 700); return this.endPA('삼진 아웃'); }
+    if (ap.result === 'walk') { setTimeout(() => sfx.call('walk'), 700); return this.endPA('볼넷 — 1루로'); }
     setTimeout(() => this.nextPitch(), 900);
   }
   endPA(msg) {

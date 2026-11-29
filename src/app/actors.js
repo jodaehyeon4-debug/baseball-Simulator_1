@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { clone as skeletonClone } from '../../vendor/three/SkeletonUtils.js';
 import { v3 } from './stage.js';
 import { GRIPS } from './grips.js';
+import { sfx } from './sfx.js';
+
+const UMP_CALL = { UmpStrike: 'strike', UmpOut: 'out', UmpSafe: 'safe', UmpFoul: 'foul' };
 
 const TEAMS = {
   home: { Jersey: 0xf1f1ec, Pants: 0xf1f1ec, TeamColor: 0x1d2d5a, Helmet: 0x1d2d5a },
@@ -141,6 +144,7 @@ export class Player {
   play(name, { loop = false, fade = 0.15, speed = 1, from = 0 } = {}) {
     const clip = this.clips[name];
     if (!clip) { console.warn('동작 없음', name); return; }
+    if (UMP_CALL[name]) sfx.call(UMP_CALL[name]);          // 심판 동작과 함께 콜
     const a = this.mixer.clipAction(clip);
     a.reset();
     a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);

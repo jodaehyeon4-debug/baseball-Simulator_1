@@ -5,6 +5,7 @@ import { v3 } from './stage.js';
 import { sampleAt } from '../play/physics.js';
 import { planPlay, runnerAt, BASE_POS, FIELD_POS, CONTACT, uv } from '../play/plan.js';
 import * as R from '../rules.js';
+import { sfx } from './sfx.js';
 
 const THROW_REL = 14 / 30;                // Throw 동작에서 공을 놓는 순간
 const CATCH_LEAD = 0.28;                  // 잡는 동작을 이만큼 먼저 시작
@@ -53,6 +54,7 @@ export function playAfterContact(cast, plan, tc, marks) {
     const reach = Math.hypot(c.x - FIELD_POS[c.by][0], c.y - FIELD_POS[c.by][1]) / FV[c.by];
     mv(c.by, [c.x, c.y], Math.max(0.3, c.t - reach - 0.05), FV[c.by]);
     if (!c.none) at(c.t - CATCH_LEAD, () => F[c.by].play(c.air && c.h > 1.4 ? 'CatchHigh' : 'Field', { fade: 0.08 }));
+    if (!c.none) at(c.t, () => sfx.pop(c.air ? 0.8 : 0.5));
   }
   // 받는 선수: 베이스로 먼저 가 있음
   for (const th of plan.throws) {
@@ -61,6 +63,7 @@ export function playAfterContact(cast, plan, tc, marks) {
     if (!moves[th.rec]) mv(th.rec, [bp[0] + off[0], bp[1] + off[1]], 0.3, FV[th.rec] * 1.05);
     at(th.tRel - THROW_REL, () => { const p = F[th.from]; p.face(...th.toPos); p.play('Throw', { fade: 0.06 }); });
     at(th.tArr - CATCH_LEAD, () => { const p = F[th.rec]; p.face(...th.fromPos); p.play('CatchHigh', { fade: 0.08 }); });
+    at(th.tArr, () => sfx.pop(0.7));
     if (th.kind === 'tag' && th.who !== null) at(th.tArr + 0.02, () => F[th.rec].play('Field', { fade: 0.06 }));
   }
   // ── 주자 ───────────────────────────────────────────

@@ -8,6 +8,8 @@ import { PITCHES, PITCH_ORDER, FORMS } from '../play/pitches.js';
 import { LEVELS, remember } from './quality.js';
 import { LessonPlayer, LESSONS } from './lessons.js';
 import { RoleMode, ROLES } from './rolemode.js';
+import { sfx } from './sfx.js';
+import { MEDIA, mediaReady } from './media.js';
 
 const $ = (s) => document.querySelector(s);
 const CHAPTERS = [
@@ -69,7 +71,7 @@ function showMenu() {
     const p = prog['ch' + c.n];
     const badge = p ? `<span class="badge">${p.best}/${p.total || 10}</span>` : '';
     return `<button class="ch ${c.ready ? '' : 'locked'}" data-n="${c.n}" ${c.ready ? '' : 'disabled'}>
-      <span class="num">${c.n}장</span><span class="t">${c.title}</span>${c.ready ? badge : '<span class="soon">준비 중</span>'}<span class="watch" data-w="${c.n}" title="규칙 영상 보기">📺 영상</span></button>`;
+      ${MEDIA.art.has('ch' + c.n) ? `<img class="thumb" src="./assets/art/ch${c.n}.webp" alt="" loading="lazy">` : '<span class="thumb blank"></span>'}<span class="num">${c.n}장</span><span class="t">${c.title}</span>${c.ready ? badge : '<span class="soon">준비 중</span>'}<span class="watch" data-w="${c.n}" title="규칙 영상 보기">📺 영상</span></button>`;
   }).join('');
   $('#chapters').querySelectorAll('.watch').forEach((w) => (w.onclick = (e) => { e.stopPropagation(); if (cast) openLesson(+w.dataset.w); }));
   $('#chapters').querySelectorAll('button.ch:not(.locked)').forEach((b) => (b.onclick = () => openChapter(+b.dataset.n)));
@@ -375,8 +377,16 @@ function openLab() {
 $('#openLab').onclick = () => cast && openLab();
 // ── 선수 되어 보기 ─────────────────────────────────────
 let roleMode = null;
-$('#roleBtns').innerHTML = Object.entries(ROLES).map(([k, r]) => `<button data-role="${k}" title="${r.desc}">${r.icon} ${r.name}</button>`).join('');
-$('#roleBtns').querySelectorAll('button').forEach((b) => (b.onclick = () => cast && openRole(b.dataset.role)));
+// 효과음(방망이·미트·심판 콜) 켜고 끄기
+const sfxLabel = () => { $('#sfxBtn').textContent = sfx.on ? '🔊 효과음 켬' : '🔇 효과음 끔'; };
+$('#sfxBtn').onclick = () => { sfx.setOn(!sfx.on); sfxLabel(); if (sfx.on) setTimeout(() => sfx.pop(1), 50); };
+sfxLabel();
+function renderRoles() {
+  $('#roleBtns').innerHTML = Object.entries(ROLES).map(([k, r]) => `<button data-role="${k}" title="${r.desc}">${MEDIA.art.has('role_' + k) ? `<img src="./assets/art/role_${k}.webp" alt="">` : `<i class="ico">${r.icon}</i>`}<span>${r.name}</span></button>`).join('');
+  $('#roleBtns').querySelectorAll('button').forEach((b) => (b.onclick = () => cast && openRole(b.dataset.role)));
+}
+renderRoles();
+mediaReady.then(() => { renderRoles(); if (!$('#menu').hidden) showMenu(); });
 function openRole(role) {
   $('#menu').hidden = true; $('#quiz').hidden = true; $('#lab').hidden = true; $('#role').hidden = false;
   play.speed = 1;

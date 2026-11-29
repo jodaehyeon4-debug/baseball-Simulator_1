@@ -4,6 +4,10 @@ import * as THREE from 'three';
 import { v3 } from './stage.js';
 import { CHAPTER_SCENES } from './chapters.js';
 import { BASE_POS } from '../play/plan.js';
+import { sfx } from './sfx.js';
+import { MEDIA } from './media.js';
+
+const VOICE_DIR = './assets/voice/';   // 힉스필드로 녹음한 내레이션(L장_번호.mp3). 없으면 브라우저 음성으로
 
 const ZONE = { top: 1.05, bottom: 0.5 };
 const q2 = (x, z, o = {}) => (c) => CHAPTER_SCENES[2](c, { pitch: { x, z, swung: false, ...o } }, { zone: ZONE });
@@ -127,12 +131,22 @@ export class LessonPlayer {
     }
     stage.updaters.add((dt) => this.tick(dt));
   }
-  get canSpeak() { return !!(window.speechSynthesis && this.voice); }
-  setSound(on) { this.sound = on; try { localStorage.setItem('bbsim.voice', on ? 'on' : 'off'); } catch { /* 무시 */ } if (!on) window.speechSynthesis?.cancel(); }
-  async start(n) { this.n = n; this.shots = LESSONS[n] || []; this.i = -1; this.paused = false; this.active = true; await this.go(0); }
-  stop() { this.active = false; window.speechSynthesis?.cancel(); this.play.running = false; }
+  get canSpeak() { return true; }                        // 녹음 파일이 있으니 늘 말할 수 있음(없으면 브라우저 음성)
+  setSound(on) { this.sound = on; try { localStorage.setItem('bbsim.voice', on ? 'on' : 'off'); } catch { /* 무시 */ } if (!on) this.hush(); }
+  hush() { window.speechSynthesis?.cancel(); if (this.audio) { this.audio.onended = this.audio.onerror = null; this.audio.pause(); this.audio = null; } }
+  async start(n) { this.n = n; this.shots = LESSONS[n] || []; this.i = -1; this.paused = false; this.active = true; sfx.quietCalls = true; this.preload(n, 0); await this.go(0); }
+  stop() { this.active = false; this.hush(); this.play.running = false; sfx.quietCalls = false; }
+  preload(n, i) { if (i < (LESSONS[n] || []).length && MEDIA.voice.has(`L${n}_${i}`)) { const a = new Audio(); a.preload = 'auto'; a.src = `${VOICE_DIR}L${n}_${i}.mp3`; } }
+  speakTTS(text) {
+    if (!window.speechSynthesis || !this.voice) { this.spoken = true; return; }
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = this.voice; u.lang = 'ko-KR'; u.rate = 1.0;
+    u.onend = () => { this.spoken = true; };
+    u.onerror = () => { this.spoken = true; };
+    speechSynthesis.speak(u);
+  }
   async go(i) {
-    window.speechSynthesis?.cancel();
+    this.hush();
     if (i < 0) i = 0;
     if (i >= this.shots.length) { this.active = false; this.onEnd?.(); return; }
     this.i = i;
@@ -148,12 +162,14 @@ export class LessonPlayer {
     this.startScene(sc, null);
     this.held = 0;
     this.holdFor = sh.hold || 0;
-    if (!this.spoken) {
-      const u = new SpeechSynthesisUtterance(sh.say);
-      u.voice = this.voice; u.lang = 'ko-KR'; u.rate = 1.0;
-      u.onend = () => { this.spoken = true; };
-      u.onerror = () => { this.spoken = true; };
-      speechSynthesis.speak(u);
+    if (!this.spoken && !MEDIA.voice.has(`L${this.n}_${i}`)) this.speakTTS(sh.say);   // 녹음이 없는 줄은 브라우저 음성
+    else if (!this.spoken) {
+      const a = new Audio(`${VOICE_DIR}L${this.n}_${i}.mp3`);
+      this.audio = a;
+      a.onended = () => { this.spoken = true; };
+      a.onerror = () => { if (this.audio === a) { this.audio = null; this.speakTTS(sh.say); } };
+      a.play().catch(() => { if (this.audio === a) { this.audio = null; this.speakTTS(sh.say); } });
+      this.preload(this.n, i + 1);
     }
     this.onShot?.(i, this.shots.length, sh.say);
   }
@@ -170,6 +186,7 @@ export class LessonPlayer {
   pause(p) {
     this.paused = p;
     this.play.running = !p && this.play.scene && this.play.t < (this.play.scene.duration || 0);
-    if (p) window.speechSynthesis?.pause(); else window.speechSynthesis?.resume();
+    if (this.audio) { if (p) this.audio.pause(); else this.audio.play().catch(() => {}); }
+    else if (p) window.speechSynthesis?.pause(); else window.speechSynthesis?.resume();
   }
 }

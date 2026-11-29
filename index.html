@@ -39,6 +39,8 @@
   .ch { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; text-align: left;
         border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); position: relative; }
   .ch:hover:not(.locked) { border-color: var(--clay); box-shadow: 0 2px 10px rgba(181,101,47,.2); }
+  .ch .thumb { width: calc(100% + 28px); margin: -12px -14px 6px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 11px 11px 0 0; display: block; background: #eef3ea; }
+  .ch .thumb.blank { background: linear-gradient(135deg, #e7efe1, #f4ead9); }
   .ch .num { font-size: .8rem; color: var(--clay); font-weight: 700; }
   .ch .t { font-weight: 600; }
   .ch.locked { opacity: .55; cursor: default; }
@@ -104,7 +106,10 @@
   .role-entry { background: linear-gradient(135deg, #18324a, #1f4a6b); color: #fff; border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
   .role-entry b { font-size: 1.05rem; } .role-entry span { display: block; font-size: .85rem; opacity: .85; margin: 2px 0 8px; }
   #roleBtns { display: flex; gap: 6px; flex-wrap: wrap; }
-  #roleBtns button { flex: 1 1 90px; border: 0; border-radius: 10px; padding: 8px 6px; background: rgba(255,255,255,.14); color: #fff; font-weight: 700; }
+  #roleBtns button { flex: 1 1 90px; border: 0; border-radius: 10px; padding: 8px 6px; background: rgba(255,255,255,.14); color: #fff; font-weight: 700;
+                     display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  #roleBtns button .ico { font-style: normal; font-size: 1.6rem; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.12); }
+  #roleBtns button img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: rgba(255,255,255,.2); }
   #roleBtns button:hover { background: rgba(255,255,255,.26); }
   #role { position: fixed; inset: 0; pointer-events: none; z-index: 6; font-family: inherit; }
   #role > * { pointer-events: auto; }
@@ -202,7 +207,7 @@
   <h2>기본 과정</h2>
   <div id="chapters"></div>
   <div class="opts"><span>투수</span><div id="pHand" class="chips"></div><span>타자</span><div id="bHand" class="chips"></div></div>
-  <div class="opts"><span>화질</span><div id="quality" class="chips"></div><button class="tool fs" style="background:#fff;border:1px solid var(--line)">⛶ 전체 화면</button></div>
+  <div class="opts"><span>화질</span><div id="quality" class="chips"></div><button class="tool fs" style="background:#fff;border:1px solid var(--line)">⛶ 전체 화면</button><button class="tool" id="sfxBtn" style="background:#fff;border:1px solid var(--line)">🔊 효과음</button></div>
   <footer>심화·디테일 과정은 준비 중이에요. · <a href="./check.html">판정 엔진 점검표</a></footer>
 </section>
 
