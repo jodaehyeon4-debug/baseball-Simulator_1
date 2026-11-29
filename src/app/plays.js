@@ -122,9 +122,10 @@ export function playAfterContact(cast, plan, tc, marks) {
       for (const th of plan.throws) {
         if (tt < th.tRel) break;
         if (tt < th.tArr) {
-          const u = (tt - th.tRel) / (th.tArr - th.tRel);
-          const a = v3(th.fromPos[0], th.fromPos[1], 1.7), b = hand(th.rec);
-          tmp.lerpVectors(a, b, u); tmp.y += Math.sin(Math.PI * u) * Math.min(3, (th.tArr - th.tRel) * 1.4);
+          // 송구: 던진 손에서 베이스 위 가슴 높이까지 위에서 보면 곧은 선, 옆에서 보면 중력만큼 살짝 포물선
+          if (!th.a) { th.a = F[th.from].worldOf('hand.R'); th.b = v3(th.toPos[0], th.toPos[1], 1.3); cast.ball.clearTrail(); }
+          const T = th.tArr - th.tRel, u = (tt - th.tRel) / T;
+          tmp.lerpVectors(th.a, th.b, u); tmp.y += 0.5 * 9.81 * T * T * u * (1 - u);
           cast.ball.set(tmp);
           return;
         }

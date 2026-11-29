@@ -127,9 +127,10 @@ export function defensePlay(cast, tr, tHit, opt = {}) {
         const P = cast.f[chaser];
         if (throwT && t >= throwT + THROW_REL) {
           const u = Math.min(1, (t - throwT - THROW_REL) / flight);
-          const a = P.userData_rel || (P.userData_rel = P.worldOf('hand.R'));
+          if (!P.userData_rel) { P.userData_rel = P.worldOf('hand.R'); cast.ball.clearTrail(); }
+          const a = P.userData_rel;
           const b = v3(throwTo[0], throwTo[1], 1.3);
-          tmp.lerpVectors(a, b, u); tmp.y += Math.sin(Math.PI * u) * Math.min(2.5, flight * 1.6);
+          tmp.lerpVectors(a, b, u); tmp.y += 0.5 * 9.81 * flight * flight * u * (1 - u);   // 위에서 보면 곧은 선 + 중력 포물선
           if (u >= 1) tmp.copy(cast.f[coverer].worldOf('hand.L'));
           cast.ball.set(tmp, { trail: u < 1 });
           return true;
