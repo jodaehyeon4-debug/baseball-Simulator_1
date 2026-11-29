@@ -84,3 +84,38 @@ test('담장 넘어가면 홈런 사건(페어)', () => {
   const tr = simulate(L.p0, L.v0, { spin: L.spin });
   assert.ok(tr.events.overFence && tr.events.overFence.bounced === false);
 });
+
+// ── 2026-11-29 추가 구종 ──
+import { PITCHES, PITCH_ORDER, PITCH_GROUPS, SHORT, spinVector } from '../src/play/pitches.js';
+import { aimWithSpin } from '../src/play/physics.js';
+import { uv } from '../src/play/plan.js';
+import { GRIPS } from '../src/app/grips.js';
+function breakOf(k, flutterSeed = 3) {
+  const K = PITCHES[k];
+  const from = [...uv(17.0, -0.5), 1.8];
+  const [tx, ty] = uv(0.22, 0);
+  const aim = aimWithSpin(from, [tx, ty, 0.75], K.kmh / 3.6, (d) => spinVector(k, d));
+  const pl = (tr) => tr.samples.find((s) => (s.x + s.y) * Math.SQRT1_2 <= 0.22) || tr.samples.at(-1);
+  const real = pl(simulate(from, aim.v0, { spin: aim.spin, airOnly: true, untilU: -0.85, maxT: 3, flutter: K.flutter ? { amp: K.flutter, seed: flutterSeed } : null }));
+  const ghost = pl(simulate(from, aim.v0, { airOnly: true, untilU: -0.85, maxT: 3 }));
+  return { v: (real.h - ghost.h) * 100, h: ((real.x - real.y) - (ghost.x - ghost.y)) * Math.SQRT1_2 * 100, real };
+}
+test('구종 15개: 표·갈래·줄임말·그립이 모두 있음', () => {
+  assert.equal(PITCH_ORDER.length, 15);
+  assert.deepEqual(new Set(PITCH_GROUPS.flatMap((g) => g[1])), new Set(PITCH_ORDER));
+  for (const k of PITCH_ORDER) { assert.ok(SHORT[k], k); assert.ok(GRIPS[PITCHES[k].grip]?.ball, `그립 ${k}`); }
+});
+test('스위퍼는 슬라이더보다 옆으로 더, 포크볼은 스플리터보다 더 떨어짐(덜 떠오름)', () => {
+  assert.ok(breakOf('sweeper').h > breakOf('slider').h + 8);
+  assert.ok(breakOf('fork').v < breakOf('split').v - 4);
+  assert.ok(breakOf('kcurve').v < breakOf('curve').v);           // 너클 커브: 더 위→아래
+  assert.ok(breakOf('screw').h < -20 && breakOf('screw').v < -15); // 스크루볼: 팔 쪽 + 아래
+});
+test('너클볼은 씨앗마다 다른 곳으로 흔들림(같은 씨앗이면 같은 곳)', () => {
+  const a = breakOf('knuckle', 1), b = breakOf('knuckle', 2), a2 = breakOf('knuckle', 1);
+  assert.equal(a.real.h, a2.real.h);
+  assert.ok(Math.hypot(a.v - b.v, a.h - b.h) > 3, '흔들림 차이');
+});
+test('이퓨스는 아주 느려서 홈까지 0.7초 넘게 걸림', () => {
+  assert.ok(breakOf('eephus').real.t > 0.7);
+});

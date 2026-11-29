@@ -72,6 +72,15 @@ export function simulate(p0, v0, opts = {}) {
   let passed1 = false, passed3 = false;
   if (rolling) { landed = true; ev.firstLand = { t: 0, x: px, y: py, surface: surfaceAt(px, py) }; }
   const a = [0, 0, 0];
+  // 너클볼 흔들림: 회전이 거의 없는 공은 실밥이 공기를 받는 방향이 바뀌며 옆·위아래로 흔들림.
+  // 진짜 난기류는 계산하지 않고, 씨앗(seed)으로 정한 몇 가지 주파수의 합으로 흉내 냄(같은 씨앗 → 같은 길).
+  const fl = opts.flutter;
+  let flw = null;
+  if (fl && fl.amp) {
+    let s = (fl.seed >>> 0) || 7;
+    const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+    flw = [0, 1].map(() => [0, 1, 2].map(() => ({ f: 2 * Math.PI * (2 + rnd() * 5), p: rnd() * 2 * Math.PI, a: 0.4 + rnd() * 0.6 })));
+  }
   let rollSurf = null, sx = 1e9, sy = 1e9;
   const push = () => samples.push({ t, x: px, y: py, h: pz });
   const state = { t: 0, p: [0, 0, 0], v: [0, 0, 0], rolling: false, landed: false };
@@ -82,6 +91,15 @@ export function simulate(p0, v0, opts = {}) {
     let step = dt;
     if (!rolling) {
       airAccelInto(a, vx, vy, vz, wx, wy, wz);
+      if (flw) {
+        const sh = Math.hypot(vx, vy) || 1;
+        const lx = -vy / sh, ly = vx / sh;            // 진행 방향의 옆(수평)
+        let side = 0, upd = 0;
+        for (const w of flw[0]) side += w.a * Math.sin(w.f * t + w.p);
+        for (const w of flw[1]) upd += w.a * Math.sin(w.f * t + w.p);
+        const k = fl.amp / 1.6;
+        a[0] += lx * side * k; a[1] += ly * side * k; a[2] += upd * k;
+      }
       vx += a[0] * dt; vy += a[1] * dt; vz += a[2] * dt;
       px += vx * dt; py += vy * dt; pz += vz * dt;
       wx *= spinKeep; wy *= spinKeep; wz *= spinKeep;

@@ -7,7 +7,7 @@
 //  · 볼배합: 같은 길(터널)로 오다 다르게 휘는 공, 구속 차, 몸쪽 높은 공은 더 빠르게 느껴짐(effective velocity)
 import { simulate, launch } from './physics.js';
 import { planPlay, FIELD_POS, CONTACT } from './plan.js';
-import { PITCHES } from './pitches.js';
+import { PITCHES, BREAKING } from './pitches.js';
 import * as R from '../rules.js';
 
 export const PLATE_HALF = 0.2159, BALL = 0.0366;
@@ -43,7 +43,8 @@ export function rng(seed = 1) {
 const gauss = (r) => { const u = Math.max(1e-9, r()), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
 
 // ── 투수 제구: 노린 곳 + 오차(구종마다 다름) ─────────────────
-const COMMAND = { four: 0.15, two: 0.16, cutter: 0.16, slider: 0.19, curve: 0.21, change: 0.19, split: 0.21 };
+const COMMAND = { four: 0.15, two: 0.16, cutter: 0.16, slider: 0.19, curve: 0.21, change: 0.19, split: 0.21,
+  sweeper: 0.2, slurve: 0.21, kcurve: 0.21, fork: 0.23, palm: 0.2, screw: 0.22, knuckle: 0.3, eephus: 0.24 };
 export function execute(pitch, target, r, skill = 1) {
   const sd = (COMMAND[pitch] || 0.13) / skill;
   return [target[0] + gauss(r) * sd, target[1] + gauss(r) * sd * 0.9];
@@ -79,7 +80,7 @@ export function batterSwings(state, pitch, x, z, profile, prev, r) {
   if (s === 2) p += zn === 'waste' ? 0.04 : 0.14;        // 2스트라이크: 비슷하면 친다(삼진 막기)
   if (b === 3 && s === 0) p *= 0.35;                     // 3-0: 대부분 하나 기다림
   else if ((b === 2 && s === 0) || (b === 3 && s === 1)) p += zn === 'heart' ? 0.12 : -0.05;   // 타자 카운트: 노리는 공만
-  const brk = ['slider', 'curve', 'split', 'change'].includes(pitch);
+  const brk = BREAKING.has(pitch);
   if (brk && zn === 'chase') p += 0.06;                  // 변화구 유인구는 처음엔 스트라이크처럼 보임
   if (prev && Math.abs(PITCHES[prev.pitch].kmh - PITCHES[pitch].kmh) > 15 && brk) p += 0.04;     // 빠른 공 뒤 느린 공에 속음
   return { swing: r() < Math.max(0, Math.min(0.97, p)), zone: zn, pSwing: p };
@@ -87,7 +88,8 @@ export function batterSwings(state, pitch, x, z, profile, prev, r) {
 
 // ── 컨택(맞혔나·파울·인플레이)과 타구 ─────────────────────────
 const CONTACT_P = { heart: 0.88, shadow: 0.79, chase: 0.56, waste: 0.36 };
-const WHIFF_ADD = { four: 0, two: 0.02, cutter: 0.04, slider: 0.1, curve: 0.09, change: 0.08, split: 0.12 };
+const WHIFF_ADD = { four: 0, two: 0.02, cutter: 0.04, slider: 0.1, curve: 0.09, change: 0.08, split: 0.12,
+  sweeper: 0.12, slurve: 0.09, kcurve: 0.1, fork: 0.13, palm: 0.06, screw: 0.08, knuckle: 0.11, eephus: -0.04 };   // 헛스윙을 더 끌어내는 정도(이퓨스는 느려서 오히려 맞히기 쉬움 — 대신 타이밍이 무너짐)
 // 노림수: 타자가 '높은 공'·'낮은 공'·'가운데'를 노리고 들어감. 노린 곳에 오면 잘 맞고, 아니면 덜 맞음
 export const GUESS_KO = { high: '높은 공', low: '낮은 공', mid: '가운데' };
 export function inGuess(guess, x, z) {
@@ -117,7 +119,7 @@ export function contactResult({ state, pitch, x, z, prev, timing = 0, r, profile
   // 인플레이: 구역이 좋을수록 세게, 공 높이로 뜨는 각, 타이밍으로 당겨 치기/밀어 치기
   const evMean = { heart: 38.5, shadow: 36.5, chase: 32, waste: 29 }[zn] + (profile?.power ?? 0) - (state.strikes === 2 ? 1.5 : 0) - tAbs * 25 + (hitG === true ? 2.5 : hitG === false ? -2 : 0);
   const speed = Math.max(18, evMean + gauss(r) * 5.5);                               // m/s(약 150km/h가 42m/s)
-  const laMean = 4 + (z - 0.5) * 34 + (['curve', 'split', 'change', 'two'].includes(pitch) ? -6 : 0);
+  const laMean = 4 + (z - 0.5) * 34 + (['curve', 'kcurve', 'slurve', 'split', 'fork', 'change', 'palm', 'screw', 'two'].includes(pitch) ? -6 : 0);
   const angle = Math.max(-25, Math.min(70, laMean + gauss(r) * 16));
   const pull = timing < 0 ? 1 : timing > 0 ? -1 : 0;                                // 빨리 치면 당겨서(3루 쪽), 늦으면 밀어서
   const spray = Math.max(3, Math.min(87, 45 + pull * 18 + gauss(r) * 20 + (profile?.pullBias ?? 6)));
@@ -235,7 +237,7 @@ export function adviseSequence(state, call, prev, zone) {
     const dv = Math.abs(PITCHES[prev.pitch].kmh - PITCHES[call.pitch].kmh);
     if (dv >= 15) tips.push(`앞 공과 구속 차이 ${dv}km/h: 타자의 타이밍을 흔들어요.`);
     if (prev.pitch === call.pitch && Math.abs(prev.col - call.col) <= 0 && Math.abs(prev.row - call.row) <= 0) tips.push('같은 공을 같은 곳에 연속으로 던지면 타자 눈에 익어요.');
-    if (prev.pitch === 'four' && ['slider', 'cutter', 'split', 'change'].includes(call.pitch) && Math.abs(prev.row - call.row) <= 1) tips.push('패스트볼과 비슷한 길로 오다 꺾이는 공(터널링): 타자가 늦게 알아채요.');
+    if (prev.pitch === 'four' && ['slider', 'sweeper', 'cutter', 'split', 'fork', 'change', 'kcurve'].includes(call.pitch) && Math.abs(prev.row - call.row) <= 1) tips.push('패스트볼과 비슷한 길로 오다 꺾이는 공(터널링): 타자가 늦게 알아채요.');
   }
   return tips;
 }

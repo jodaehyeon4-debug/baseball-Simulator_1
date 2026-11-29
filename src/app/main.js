@@ -4,7 +4,7 @@ import { Stage } from './stage.js';
 import { Cast, CHAPTER_SCENES } from './chapters.js';
 import { answerFor } from './judge.js';
 import { Lab } from './lab.js';
-import { PITCHES, PITCH_ORDER, FORMS } from '../play/pitches.js';
+import { PITCHES, PITCH_GROUPS, FORMS } from '../play/pitches.js';
 import { LEVELS, remember } from './quality.js';
 import { LessonPlayer, LESSONS } from './lessons.js';
 import { RoleMode, ROLES } from './rolemode.js';
@@ -349,7 +349,16 @@ function openLab() {
   $('#menu').hidden = true;
   $('#lab').hidden = false;
   lab = lab || new Lab(stage, cast);
-  chips($('#labTypes'), PITCH_ORDER.map((k) => [k, PITCHES[k].name]), labState.type, (k) => { labState.type = k; labThrow(); });
+  // 구종: 갈래별로 묶어 보여 줌(한 갈래에서 고르면 다른 갈래의 선택은 꺼짐)
+  $('#labTypes').innerHTML = PITCH_GROUPS.map(([g], i) => `<div class="pgroup"><small>${g}</small><div class="chips" data-g="${i}"></div></div>`).join('');
+  $('#labTypes').querySelectorAll('.chips').forEach((el) => {
+    const ks = PITCH_GROUPS[+el.dataset.g][1];
+    chips(el, ks.map((k) => [k, PITCHES[k].name]), labState.type, (k) => {
+      labState.type = k;
+      $('#labTypes').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
+      labThrow();
+    });
+  });
   chips($('#labForms'), Object.entries(FORMS).map(([k, f]) => [k, f.name]), labState.form, (k) => { labState.form = k; labThrow(); });
   chips($('#labHand'), [['R', '오른손(우완)'], ['L', '왼손(좌완)']], hands.pitcher, (k) => { hands.pitcher = k; saveHands(); labThrow(); });
   chips($('#labSpeeds'), SPEEDS, labState.speed, (k) => { labState.speed = +k; play.speed = +k; });

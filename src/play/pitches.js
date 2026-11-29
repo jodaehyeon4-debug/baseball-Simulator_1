@@ -20,11 +20,46 @@ export const PITCHES = {
   change: { name: '체인지업', kmh: 131, rpm: 1750, tilt: 2.2, eff: 0.75, grip: 'change',
             how: '팔 동작은 패스트볼과 같은데 공이 느리고 회전이 적어서, 타자가 일찍 휘두르게 만들어요. 팔 쪽으로 가라앉아요.',
             gripTip: '엄지와 검지로 동그라미(OK 모양)를 만들고, 나머지 세 손가락을 공 위에 얹어요(서클 체인지업).' },
-  split:  { name: '스플리터(포크)', kmh: 136, rpm: 1200, tilt: 1.4, eff: 0.45, grip: 'split',
+  split:  { name: '스플리터', kmh: 136, rpm: 1200, tilt: 1.4, eff: 0.45, grip: 'split',
             how: '회전이 아주 적어서 위로 받쳐 주는 힘이 거의 없어요. 패스트볼처럼 오다가 홈플레이트 앞에서 뚝 떨어져요.',
             gripTip: '검지와 중지를 V자로 크게 벌려 공을 사이에 끼워요. 깊게 끼울수록 포크볼에 가까워져요.' },
+  // ── 더 많은 구종(2026-11-29 추가). 수치는 Statcast 리그 평균 구속·회전수 범위 안에서 정함 ──
+  sweeper: { name: '스위퍼', kmh: 132, rpm: 2600, tilt: 9.0, eff: 0.55, grip: 'sweeper',
+            how: '슬라이더보다 자이로 회전이 적고 옆으로 휘는 회전이 많아서, 글러브 쪽으로 크게 쓸고 지나가요(옆으로 40cm 가까이).',
+            gripTip: '슬라이더처럼 공 바깥쪽을 잡되, 손가락을 실밥 말굽 바깥으로 더 치우치고 엄지를 아래로 받쳐 손목을 옆으로 눕혀 던져요.' },
+  slurve: { name: '슬러브', kmh: 125, rpm: 2450, tilt: 8.1, eff: 0.6, grip: 'slurve',
+            how: '슬라이더와 커브의 중간: 옆으로도, 아래로도 함께 휘어요. 커브보다 빠르고 슬라이더보다 크게 떨어져요.',
+            gripTip: '커브 그립에서 공을 조금 얕게 잡고, 중지를 실밥에 걸어 손을 옆에서 앞으로 덮듯이 놓아요.' },
+  kcurve: { name: '너클 커브', kmh: 129, rpm: 2650, tilt: 6.6, eff: 0.78, grip: 'kcurve',
+            how: '검지 끝을 접어 공을 눌러 주면 회전이 더 세게 걸려요. 보통 커브보다 빠르고 위에서 아래로(12시→6시) 날카롭게 떨어져요.',
+            gripTip: '검지를 구부려 손톱(첫 마디)을 공에 세우고, 중지를 실밥에 대요. 엄지는 반대편 실밥 아래.' },
+  fork:   { name: '포크볼', kmh: 130, rpm: 850, tilt: 1.2, eff: 0.4, grip: 'fork',
+            how: '스플리터보다 손가락을 더 깊게, 더 넓게 끼워 회전이 거의 없어요. 위로 받쳐 주는 힘이 없어 홈 앞에서 크게 뚝 떨어져요.',
+            gripTip: '검지와 중지를 최대한 벌려 공을 깊숙이 끼워요(공이 손가락 사이 뿌리까지). 엄지는 아래에서 받쳐요.' },
+  palm:   { name: '팜볼', kmh: 118, rpm: 1350, tilt: 1.8, eff: 0.5, grip: 'palm',
+            how: '공을 손바닥에 붙여 손가락 힘을 빼고 던지는 느린 공이에요. 팔 동작은 빠른데 공은 느리고 가라앉아요.',
+            gripTip: '공을 손바닥 깊숙이 넣고 다섯 손가락으로 감싸듯 쥐어요. 손가락 끝으로 튕기지 않고 밀어내요.' },
+  knuckle: { name: '너클볼', kmh: 108, rpm: 60, tilt: 0, eff: 0.9, grip: 'knuckle', flutter: 9,
+            how: '회전이 거의 없어서(1바퀴도 안 돎) 실밥에 부딪히는 공기가 매 순간 달라져요. 공이 흔들리듯 예측할 수 없게 움직여요. 던지는 투수도, 받는 포수도 어디로 갈지 몰라요.',
+            gripTip: '손가락 끝(손톱)을 공에 세워 박듯이 대고, 공을 밀어내 회전이 생기지 않게 던져요.' },
+  screw:  { name: '스크루볼', kmh: 122, rpm: 2300, tilt: 4.2, eff: 0.7, grip: 'screw',
+            how: '커브와 반대로 팔 쪽으로 휘며 떨어져요(오른손 투수면 오른손 타자 몸쪽). 손목을 안쪽으로 비틀어 던지기 때문에 요즘은 아주 드물어요.',
+            gripTip: '커브와 비슷하게 잡지만, 공을 놓을 때 손목을 엄지 쪽(바깥)으로 비틀어 손바닥이 3루 쪽을 보게 해요.' },
+  eephus: { name: '이퓨스', kmh: 85, rpm: 1200, tilt: 6.5, eff: 0.6, grip: 'four',
+            how: '아주 느리고 높게 무지개처럼 던지는 공이에요. 빠른 공에 맞춰진 타자의 타이밍을 완전히 무너뜨려요. 규칙상 높이 던져도 존을 지나면 스트라이크!',
+            gripTip: '포심처럼 잡고, 팔을 평소처럼 휘두르다 마지막에 힘을 빼고 공을 위로 띄워 보내요.' },
 };
-export const PITCH_ORDER = ['four', 'two', 'cutter', 'slider', 'curve', 'change', 'split'];
+export const PITCH_ORDER = ['four', 'two', 'cutter', 'slider', 'sweeper', 'curve', 'kcurve', 'slurve', 'change', 'split', 'fork', 'palm', 'screw', 'knuckle', 'eephus'];
+// 연구실에서 묶어 보여 줄 갈래
+export const PITCH_GROUPS = [
+  ['빠른 공', ['four', 'two', 'cutter']],
+  ['옆으로 휘는 공', ['slider', 'sweeper', 'slurve']],
+  ['떨어지는 공', ['curve', 'kcurve', 'split', 'fork']],
+  ['느린 공·특이한 공', ['change', 'palm', 'screw', 'knuckle', 'eephus']],
+];
+export const SHORT = { four: 'FF', two: 'SI', cutter: 'FC', slider: 'SL', sweeper: 'ST', curve: 'CU', kcurve: 'KC', slurve: 'SV', change: 'CH', split: 'FS', fork: 'FO', palm: 'PB', screw: 'SC', knuckle: 'KN', eephus: 'EP' };
+// 공이 휘는 갈래(타자 판단·컨택 계산에서 '변화구'로 보는 것)
+export const BREAKING = new Set(['slider', 'sweeper', 'slurve', 'curve', 'kcurve', 'split', 'fork', 'change', 'palm', 'screw', 'knuckle', 'eephus']);
 
 export const FORMS = {
   three: { name: '스리쿼터', clip: 'Pitch', release: 27 / 30, kmh: 0 },

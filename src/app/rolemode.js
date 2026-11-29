@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { v3, fromUV, Stage } from './stage.js';
 import { sampleAt, simulate, launch, aimWithSpin } from '../play/physics.js';
-import { PITCHES, spinVector } from '../play/pitches.js';
+import { PITCHES, spinVector, SHORT } from '../play/pitches.js';
 import { toEngine } from './chapters.js';
 import { placeRunners, playAfterContact } from './plays.js';
 import { planPlay, FIELD_POS } from '../play/plan.js';
@@ -17,7 +17,6 @@ const S2 = Math.SQRT1_2;
 const uv = (u, v) => [(u + v) * S2, (u - v) * S2];
 const RELEASE = 27 / 30, CONTACT_T = 14 / 30;
 const REP = ['four', 'slider', 'change', 'curve'];
-const SHORT = { four: 'FF', two: 'SI', cutter: 'FC', slider: 'SL', curve: 'CU', change: 'CH', split: 'FS' };
 const KEYS = ['1', '2', '3', '4'];
 const RESULT_COLOR = { strike: '#ff5a4f', ball: '#3ddc84', foul: '#ffd23f', inplay: '#5ab0ff', whiff: '#ff5a4f' };
 const $ = (s) => document.querySelector(s);
@@ -139,7 +138,8 @@ export class RoleMode {
     const spinFn = lefty ? (d) => { const w = spinVector(pitch, [d[1], d[0], d[2]]); return [-w[1], -w[0], -w[2]]; } : (d) => spinVector(pitch, d);
     const speed = PITCHES[pitch].kmh / 3.6;
     const aim = aimWithSpin(from, [tx, ty, z], speed, spinFn);
-    const traj = simulate(from, aim.v0, { spin: aim.spin, airOnly: true, untilU: -0.9, maxT: 3 });
+    const K = PITCHES[pitch];
+    const traj = simulate(from, aim.v0, { spin: aim.spin, airOnly: true, untilU: -0.9, maxT: 3, flutter: K.flutter ? { amp: K.flutter, seed: Math.floor(Math.random() * 1e9) } : null });
     const cross = traj.samples.find((s) => (s.x + s.y) * S2 <= 0.22) || traj.samples.at(-1);
     const tCross = RELEASE + cross.t;
     const self = this;

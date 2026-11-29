@@ -195,6 +195,23 @@ GRIP_DEFS = {
                    seam_f=('middle', 'ring'), circle=True, tuck=()),
     # 스플리터(포크): 검지·중지를 V자로 크게 벌려 공을 사이에 끼움(실밥 바깥 가죽 위)
     'split':  dict(center=(20, 0.040, 0.004), spread=dict(index=-15, middle=13, ring=14, pinky=14), seam='two', thumb=(0.0, 0.0)),
+    # ── 2026-11-29 추가 구종 ──
+    # 스위퍼: 슬라이더보다 공 바깥쪽으로 더 치우쳐 잡고, 엄지를 아래로 받쳐 손목을 옆으로 눕힘
+    'sweeper': dict(center=(26, 0.033, 0.015), spread=dict(index=4, middle=-1, ring=6, pinky=9), seam='along', side=0.16, thumb=(0.0, 0.45)),
+    # 슬러브: 커브보다 조금 얕게, 중지를 실밥에 걸고 공을 옆으로 치우침
+    'slurve':  dict(center=(29, 0.031, 0.009), spread=dict(index=3, middle=-2, ring=7, pinky=10), seam='along', side=0.14, thumb=(0.08, 0.2)),
+    # 너클 커브: 검지를 접어 손톱 쪽을 공에 세우고, 중지는 실밥을 따라 감음
+    'kcurve':  dict(center=(31, 0.030, 0.005), spread=dict(index=1, middle=-2, ring=8, pinky=10), seam='along', side=0.12, thumb=(0.1, 0.1),
+                    fixed=dict(index=(22, 108, 62))),
+    # 포크볼: 스플리터보다 더 깊고 넓게(공이 손가락 사이 뿌리까지)
+    'fork':    dict(center=(27, 0.045, 0.004), spread=dict(index=-21, middle=19, ring=18, pinky=18), seam='two', thumb=(0.0, 0.0)),
+    # 팜볼: 공을 손바닥 깊숙이, 다섯 손가락으로 감쌈
+    'palm':    dict(center=(42, 0.020, 0.0), spread=dict(index=-7, middle=-1, ring=4, pinky=9), seam='four', tuck=(), thumb=(0.1, 0.1)),
+    # 너클볼: 검지·중지 끝(손톱)을 공에 세워 박음
+    'knuckle': dict(center=(24, 0.036, 0.004), spread=dict(index=-3, middle=3, ring=8, pinky=10), seam='four', thumb=(0.0, 0.0),
+                    fixed=dict(index=(28, 102, 72), middle=(28, 102, 72))),
+    # 스크루볼: 커브처럼 잡되 공을 엄지 반대쪽으로 치우침(손목을 바깥으로 비틀어 놓음)
+    'screw':   dict(center=(30, 0.031, -0.006), spread=dict(index=2, middle=-2, ring=8, pinky=10), seam='along', side=-0.12, thumb=(0.1, -0.15)),
 }
 
 def solve(name):
@@ -214,6 +231,8 @@ def solve(name):
             continue
         if f in g.get('tuck', ('ring', 'pinky')):
             eu[f], ang[f] = tuck(f, c, g['spread'][f])
+        elif f in g.get('fixed', {}):
+            eu[f], ang[f] = wrap(f, c, g['spread'][f], fixed=g['fixed'][f])
         else:
             eu[f], ang[f] = wrap(f, c, g['spread'][f])
     if g.get('circle'):                                 # 검지는 공 옆에서 말아 엄지와 만남
@@ -316,7 +335,7 @@ def preview(name):
     ball.matrix_world = pm @ local
 bpy.app.driver_namespace['bb_grip'] = preview
 
-def preview_all(names=('four', 'two', 'cutter', 'slider', 'curve', 'change', 'split')):
+def preview_all(names=tuple(GRIP_DEFS)):
     """그립을 1, 2, 3… 프레임에 차례로 넣어 한 번에 비교해 볼 수 있게 함."""
     act = bpy.data.actions.get('GripPreview')
     if act: bpy.data.actions.remove(act)

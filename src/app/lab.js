@@ -7,8 +7,10 @@ import { toEngine } from './chapters.js';
 
 const S2 = Math.SQRT1_2;
 const uv = (u, v) => [(u + v) * S2, (u - v) * S2];
-const TARGET_Z = { four: 0.85, two: 0.62, cutter: 0.75, slider: 0.6, curve: 0.55, change: 0.55, split: 0.5 };
-const TARGET_X = { four: 0.0, two: -0.12, cutter: 0.12, slider: 0.2, curve: 0.1, change: -0.1, split: 0.0 };
+const TARGET_Z = { four: 0.85, two: 0.62, cutter: 0.75, slider: 0.6, curve: 0.55, change: 0.55, split: 0.5,
+  sweeper: 0.62, slurve: 0.55, kcurve: 0.5, fork: 0.45, palm: 0.55, knuckle: 0.7, screw: 0.55, eephus: 0.8 };
+const TARGET_X = { four: 0.0, two: -0.12, cutter: 0.12, slider: 0.2, curve: 0.1, change: -0.1, split: 0.0,
+  sweeper: 0.25, slurve: 0.18, kcurve: 0.06, fork: 0.0, palm: -0.08, knuckle: 0.0, screw: -0.15, eephus: 0.0 };
 
 function line(points, color, dashed = false) {
   const g = new THREE.BufferGeometry().setFromPoints(points);
@@ -65,7 +67,8 @@ export class Lab {
     // 왼손 투수: 회전도 거울상(엔진 x↔y를 바꾸고 회전 벡터는 부호를 뒤집음 — 회전은 축 벡터라서)
     const spinFn = lefty ? (d) => { const w = spinVector(type, [d[1], d[0], d[2]], tilt); return [-w[1], -w[0], -w[2]]; } : (d) => spinVector(type, d, tilt);
     const aim = aimWithSpin(from, [tx, ty, TARGET_Z[type]], speed, spinFn);
-    const tr = simulate(from, aim.v0, { spin: aim.spin, airOnly: true, untilU: -0.85, maxT: 3 });
+    const flutter = K.flutter ? { amp: K.flutter, seed: (this.throwN = (this.throwN || 0) + 1) * 7919 } : null;   // 너클볼: 던질 때마다 다르게 흔들림
+    const tr = simulate(from, aim.v0, { spin: aim.spin, airOnly: true, untilU: -0.85, maxT: 3, flutter });
     const ghost = simulate(from, aim.v0, { airOnly: true, untilU: -0.85, maxT: 3 });
     // 무회전 비교선(점선)과 실제 궤적(연한 노랑, 지나간 만큼)
     const ghostLine = line(ghost.samples.map((s) => v3(s.x, s.y, s.h)), 0xb0b8c0, true);
