@@ -127,6 +127,19 @@
   #rlBoard i.g { background: #3ddc84; } #rlBoard i.y { background: #ffd23f; } #rlBoard i.r { background: #ff5a4f; }
   #rlZone { position: absolute; left: 12px; bottom: 12px; background: rgba(8,16,24,.78); border-radius: 12px; padding: 6px; }
   #rlZone .cell { cursor: pointer; } #rlZone .cell:hover { stroke: #ffd23f; }
+  .rl-guess { display: flex; align-items: center; gap: 6px; font-size: .82rem; margin: 4px 0; } .rl-guess .chips button { min-height: 30px; padding: 3px 9px; }
+  .rl-guess .chips button.on { background: var(--grass); color: #fff; }
+  .rl-row { display: flex; gap: 6px; } .rl-row .big { flex: 1; }
+  .rl-change { background: #ffd23f; color: #3a2a00; font-weight: 800; border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; text-align: center; }
+  .rl-change small { display: block; font-weight: 600; font-size: .8rem; }
+  #rlSummary { position: fixed; inset: 0; background: rgba(5,12,20,.55); display: grid; place-items: center; z-index: 50; }
+  #rlSummary .box { background: #fff; color: var(--ink); border-radius: 16px; padding: 18px 20px; width: min(420px, 92vw); max-height: 86vh; overflow: auto; }
+  #rlSummary h3 { margin: 0 0 6px; } #rlSummary .big { font-size: 1.8rem; font-weight: 800; margin: 4px 0 10px; } #rlSummary .big small { font-size: .9rem; color: var(--muted); }
+  #rlSummary table { width: 100%; border-collapse: collapse; font-size: .88rem; } #rlSummary td { padding: 4px 2px; border-bottom: 1px solid var(--line); }
+  #rlSummary td:last-child { width: 40%; } #rlSummary td i { display: block; height: 8px; border-radius: 4px; background: var(--grass); }
+  #rlSummary button { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; background: #eef1f4; color: var(--ink); }
+  #rlSummary button.big { background: var(--grass); color: #fff; font-size: 1rem; }
+  #rlSummary .tip { background: #f3f7ef; border-radius: 8px; padding: 8px; font-size: .88rem; } #rlSummary .pa { font-size: .8rem; color: var(--muted); }
   #rlSide { position: absolute; right: 12px; bottom: 12px; width: min(380px, 42vw); display: flex; flex-direction: column; gap: 8px; }
   #rlPanel { background: rgba(8,16,24,.86); color: #fff; border-radius: 12px; padding: 12px; }
   #rlPanel .rl-help { font-size: .92rem; line-height: 1.45; margin-bottom: 8px; word-break: keep-all; }

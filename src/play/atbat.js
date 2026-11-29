@@ -88,9 +88,20 @@ export function batterSwings(state, pitch, x, z, profile, prev, r) {
 // ── 컨택(맞혔나·파울·인플레이)과 타구 ─────────────────────────
 const CONTACT_P = { heart: 0.88, shadow: 0.79, chase: 0.56, waste: 0.36 };
 const WHIFF_ADD = { four: 0, two: 0.02, cutter: 0.04, slider: 0.1, curve: 0.09, change: 0.08, split: 0.12 };
-export function contactResult({ state, pitch, x, z, prev, timing = 0, r, profile }) {
+// 노림수: 타자가 '높은 공'·'낮은 공'·'가운데'를 노리고 들어감. 노린 곳에 오면 잘 맞고, 아니면 덜 맞음
+export const GUESS_KO = { high: '높은 공', low: '낮은 공', mid: '가운데' };
+export function inGuess(guess, x, z) {
+  const mid = (ZONE.top + ZONE.bottom) / 2;
+  if (guess === 'high') return z > mid + 0.1 && z < ZONE.top + 0.12;
+  if (guess === 'low') return z < mid - 0.1 && z > ZONE.bottom - 0.12;
+  if (guess === 'mid') return Math.abs(x) < 0.14 && Math.abs(z - mid) < 0.16;
+  return null;
+}
+export function contactResult({ state, pitch, x, z, prev, timing = 0, r, profile, guess = null }) {
   const zn = attackZone(x, z);
   let pc = CONTACT_P[zn] - (WHIFF_ADD[pitch] || 0) + (profile?.contact ?? 0);
+  const hitG = inGuess(guess, x, z);                                                 // null = 노림수 없음
+  if (hitG === true) pc += 0.08; else if (hitG === false) pc -= 0.07;
   if (pitch === 'four' && z > ZONE.top - 0.05) pc -= 0.05;                         // 높은 패스트볼: 방망이 위로 지나감
   if (prev) {
     const dv = Math.abs(PITCHES[prev.pitch].kmh - PITCHES[pitch].kmh);
@@ -104,7 +115,7 @@ export function contactResult({ state, pitch, x, z, prev, timing = 0, r, profile
   let pf = { heart: 0.36, shadow: 0.48, chase: 0.58, waste: 0.68 }[zn] + (state.strikes === 2 ? 0.08 : 0) + Math.min(0.3, tAbs * 3);
   if (r() < pf) return { kind: 'foul', zone: zn, early: timing < -0.03, late: timing > 0.03 };
   // 인플레이: 구역이 좋을수록 세게, 공 높이로 뜨는 각, 타이밍으로 당겨 치기/밀어 치기
-  const evMean = { heart: 38.5, shadow: 36.5, chase: 32, waste: 29 }[zn] + (profile?.power ?? 0) - (state.strikes === 2 ? 1.5 : 0) - tAbs * 25;
+  const evMean = { heart: 38.5, shadow: 36.5, chase: 32, waste: 29 }[zn] + (profile?.power ?? 0) - (state.strikes === 2 ? 1.5 : 0) - tAbs * 25 + (hitG === true ? 2.5 : hitG === false ? -2 : 0);
   const speed = Math.max(18, evMean + gauss(r) * 5.5);                               // m/s(약 150km/h가 42m/s)
   const laMean = 4 + (z - 0.5) * 34 + (['curve', 'split', 'change', 'two'].includes(pitch) ? -6 : 0);
   const angle = Math.max(-25, Math.min(70, laMean + gauss(r) * 16));

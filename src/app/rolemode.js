@@ -50,9 +50,17 @@ export class RoleMode {
     $('#rlTitle').textContent = `${ROLES[role].icon} ${ROLES[role].name}가 되어 보기`;
     $('#rlLog').innerHTML = '';
     $('#rlZone').hidden = role === 'fielder' || role === 'runner';   // 수비·주자는 존 기록이 필요 없음
-    this.stats = { good: 0, total: 0 };
+    this.stats = { good: 0, total: 0, by: {}, pa: [], halves: [] };
+    this.half0 = { key: this.halfKey(), good0: 0, total0: 0, runs: this.runsNow() };
+    this.guess = this.nextGuess = null;
     if (role === 'fielder' || role === 'runner') this.nextSituation();
     else this.nextPitch();
+  }
+  halfKey() { return `${this.game.inning}${this.game.half}`; }
+  runsNow() { return this.game.score.away + this.game.score.home; }
+  tally(label, good) {
+    const b = (this.stats.by[label] ||= { good: 0, total: 0 });
+    b.total++; if (good) b.good++;
   }
   newBatter() {
     const r = this.r;
@@ -194,14 +202,17 @@ export class RoleMode {
   }
   batterPitch() {
     const g = this.game, r = this.r;
+    this.guess = this.nextGuess ?? null;
     const prev = this.history.at(-1) || null;
     const call = A.aiPitchCall(g, REP, prev, r);
     const [x, z] = A.execute(call.pitch, A.gridTarget(call.col, call.row), r, 1.0);
     this.drawMiniZone();
     $('#rlPanel').innerHTML = `<div class="rl-help">공이 손을 떠나면 잘 보고, 칠 공이면 <b>스윙</b>! 안 누르면 참아요(볼·스트라이크는 심판이).</div>
+      <div class="rl-guess"><span>노림수</span><div class="chips" id="rlGuess"></div></div>
       <button id="rlSwing" class="big">🏏 스윙 <kbd>Space</kbd></button>
       <div class="chips" id="rlSpeed"></div>`;
     this.speedChips();
+    this.guessChips();
     let pressed = null;
     const sc = this.pitchScene({ pitch: call.pitch, x, z, decide: (s) => this.batterDecide(s, call, x, z, pressed, prev) });
     $('#rlSwing').onclick = () => { if (pressed === null && this.play.scene === sc && this.play.t > RELEASE * 0.6) { pressed = this.play.t; sc.swing(pressed); } };
@@ -218,7 +229,7 @@ export class RoleMode {
     if (pressed === null) kind = strike ? 'strike' : 'ball';
     else {
       timing = pressed + CONTACT_T - sc.tCross;              // 맞는 순간과 공이 홈에 오는 순간의 차이(음수 = 빠름)
-      const c = A.contactResult({ state: g, pitch: call.pitch, x, z, prev, timing, r: this.r });
+      const c = A.contactResult({ state: g, pitch: call.pitch, x, z, prev, timing, r: this.r, guess: this.guess ?? null });
       kind = c.kind;
       if (c.kind === 'inplay') {
         const out = A.resolveBattedBall(g, c.hit);
@@ -236,12 +247,15 @@ export class RoleMode {
     if (this.role === 'batter') {
       const swung = c.timing !== null;
       const rv = RV[c.zone][swung ? 0 : 1];
-      const good = rv >= 0;
+      const good = rv > -1;                                   // 득실이 거의 0(경계 공 참기 등)이면 괜찮은 선택으로
       this.stats.total++; if (good) this.stats.good++;
       const what = `${PITCHES[c.call.pitch].name} ${PITCHES[c.call.pitch].kmh}km/h · ${A.ZONE_KO[c.zone]}`;
       const advice = !swung ? (c.zone === 'heart' ? '한가운데 공을 그냥 보내면 손해가 커요. 이런 공은 쳐야 해요!' : c.zone === 'shadow' ? '경계 공은 참아도 괜찮아요(득실이 거의 0).' : '잘 참았어요! 유인구를 참으면 볼넷에 가까워져요.')
         : (c.zone === 'heart' ? '좋은 공을 잘 골라 쳤어요!' : c.zone === 'shadow' ? '경계 공은 쳐도 좋은 타구가 잘 안 나와요. 2스트라이크가 아니면 기다려도 돼요.' : '존 밖 공에 휘둘렀어요. 헛스윙·약한 타구가 나오기 쉬워요.');
-      this.log(`<b>${swung ? '스윙' : '참음'}</b> · ${what}<br><span class="${good ? 'g' : 'b'}">${good ? '좋은 선택' : '아쉬운 선택'}(100구당 ${rv > 0 ? '+' : ''}${rv.toFixed(1)}점)</span> ${advice}`, good ? 'ok' : 'no');
+      const gIn = A.inGuess(this.guess ?? null, c.x, c.z);
+      const gNote = gIn === null ? '' : gIn ? ` <span class="g">노린 ${A.GUESS_KO[this.guess]}이 왔어요!</span>` : ` <span class="b">노린 곳(${A.GUESS_KO[this.guess]})이 아니었어요.</span>`;
+      this.tally(A.ZONE_KO[c.zone].split('(')[0] + (swung ? ' 스윙' : ' 참기'), good);
+      this.log(`<b>${swung ? '스윙' : '참음'}</b> · ${what}${gNote}<br><span class="${good ? 'g' : 'b'}">${good ? (rv >= 0 ? '좋은 선택' : '괜찮은 선택') : '아쉬운 선택'}(100구당 ${rv > 0 ? '+' : ''}${rv.toFixed(1)}점)</span> ${advice}`, good ? 'ok' : 'no');
     }
     this.finishPitch();
   }
@@ -277,10 +291,31 @@ export class RoleMode {
     this.drawMiniZone();
     const g = this.game;
     this.log(`<b>타석 결과: ${msg}</b>`, 'pa');
-    $('#rlPanel').innerHTML = `<div class="rl-result">${msg}</div><button id="rlNext" class="big">다음 타자 ▶</button>`;
+    this.stats.pa.push(msg);
+    let change = '';
+    if (this.halfKey() !== this.half0.key) {                 // 3아웃: 공수 교대
+      const h = { ...this.half0, good: this.stats.good - this.half0.good0, total: this.stats.total - this.half0.total0, runs: this.runsNow() - this.half0.runs };
+      this.stats.halves.push(h);
+      change = `<div class="rl-change">3아웃 — 공수 교대!<small>이번 이닝 좋은 선택 ${h.total ? `${h.good}/${h.total}` : '-'} · 점수 ${h.runs}점</small></div>`;
+      this.toast('3아웃 — 공수 교대!', 'good');
+      setTimeout(() => sfx.call('out'), 300);
+      this.half0 = { key: this.halfKey(), good0: this.stats.good, total0: this.stats.total, runs: this.runsNow() };
+    }
+    $('#rlPanel').innerHTML = `${change}<div class="rl-result">${msg}</div><div class="rl-row"><button id="rlNext" class="big">다음 타자 ▶</button><button id="rlSum">📊 결과 보기</button></div>`;
+    $('#rlSum').onclick = () => this.showSummary();
     $('#rlNext').onclick = () => { this.newBatter(); this.renderBoard(); if (this.role === 'fielder' || this.role === 'runner') this.nextSituation(); else this.nextPitch(); };
     this.keySwing = () => $('#rlNext')?.click();
     if (g.outs === 0 && g.balls === 0 && g.strikes === 0 && !g.bases.some(Boolean) && msg !== '볼넷 — 1루로' && this.history.length) { /* 공수 교대 직후 */ }
+  }
+  // 노림수: 투구 전에 고르면 그 공이 왔을 때 더 잘 맞고, 아니면 덜 맞음(고르지 않으면 보통)
+  guessChips() {
+    const opts = [[null, '없음'], ['high', '높은 공'], ['mid', '가운데'], ['low', '낮은 공']];
+    $('#rlGuess').innerHTML = opts.map(([k, t]) => `<button data-g="${k ?? ''}" class="${(this.nextGuess ?? '') === (k ?? '') ? 'on' : ''}">${t}</button>`).join('');
+    $('#rlGuess').querySelectorAll('button').forEach((b) => (b.onclick = () => {
+      this.nextGuess = b.dataset.g || null;                                       // 계속 유지되는 선택
+      if (!(this.play.running && this.play.t >= RELEASE)) this.guess = this.nextGuess;   // 공이 손을 떠난 뒤 바꾸면 다음 공부터
+      this.guessChips();
+    }));
   }
   speedChips() {
     const el = $('#rlSpeed'); if (!el) return;
@@ -349,6 +384,8 @@ export class RoleMode {
     const miss = c.missed > 0.15 ? ` <span class="b">(노린 곳에서 ${Math.round(c.missed * 100)}cm 빗나감)</span>` : '';
     const label = { strike: '스트라이크', ball: '볼', foul: '파울', whiff: '헛스윙', inplay: '인플레이' }[c.kind];
     const good = ['strike', 'whiff', 'foul'].includes(c.kind) || (c.kind === 'inplay' && this.pending && this.pending.plan.events.some((e) => e.type === 'out'));
+    this.stats.total++; if (good) this.stats.good++;
+    this.tally(PITCHES[c.call.pitch].name, good);
     this.log(`<b>${SHORT[c.call.pitch]} → ${label}</b>${miss}<br>${c.tips.length ? c.tips.map((t) => `· ${t}`).join('<br>') : '· ' + (good ? '좋아요!' : '타자에게 유리한 결과예요.')}`, good ? 'ok' : 'no');
   }
 
@@ -405,6 +442,7 @@ export class RoleMode {
       const g = this.game, res = ch.p.result;
       const good = ch.score >= best.score - 1e-6;
       this.stats.total++; if (good) this.stats.good++;
+      this.tally(g.bases.some(Boolean) ? `주자 ${g.bases.map((b, k) => (b ? k + 1 : '')).join('')}루 상황` : '주자 없음', good);
       Object.assign(g, { outs: res.state.outs, bases: res.state.bases, score: res.state.score, inning: res.state.inning, half: res.state.half });
       const desc = `${ch.label}: 아웃 ${ch.outs}개${ch.runs ? `, ${ch.runs}점 줌` : ''}`;
       const why = good ? '가장 좋은 선택이에요!' : `더 좋은 선택: <b>${best.label}</b>(아웃 ${best.outs}개${best.runs ? `, ${best.runs}점` : ''}).`;
@@ -447,6 +485,7 @@ export class RoleMode {
       const g = this.game, res = ch.p.result;
       const good = ch.score >= best.score - 1e-6;
       this.stats.total++; if (good) this.stats.good++;
+      this.tally(ch.p.caught ? '뜬공 때 주루' : '땅볼·안타 때 주루', good);
       Object.assign(g, { outs: res.state.outs, bases: res.state.bases, score: res.state.score, inning: res.state.inning, half: res.state.half });
       const desc = `${ch.label}: ${ch.meOut ? '아웃!' : ch.rr.to === 4 ? '득점!' : ch.rr.to === me ? '그대로 세이프' : `${ch.rr.to}루 세이프`}`;
       const why = good ? '좋은 판단이에요!' : `더 좋은 판단: <b>${best.label}</b>${best.meOut ? '' : best.rr.to === 4 ? '(득점)' : ''}.`;
@@ -487,5 +526,23 @@ export class RoleMode {
     this.play.t = t0;
     $('#rlPanel').innerHTML = `<div class="rl-help">결과를 보세요…</div>`;
   }
-  stop() { this.keySwing = null; this.keyPitch = null; this.play.running = false; this.play.speed = 1; }
+  // 결과 요약: 지금까지의 선택을 항목별로
+  showSummary() {
+    const st = this.stats, pct = st.total ? Math.round((st.good / st.total) * 100) : 0;
+    const rows = Object.entries(st.by).sort((a, b) => b[1].total - a[1].total)
+      .map(([k, v]) => `<tr><td>${k}</td><td>${v.good}/${v.total}</td><td><i style="width:${Math.round((v.good / v.total) * 100)}%"></i></td></tr>`).join('');
+    const tip = { batter: '한가운데는 치고, 존 밖은 참는 것이 기본이에요.', pitcher: '초구 스트라이크, 2스트라이크 뒤엔 존 밖 변화구가 기본이에요.', catcher: '타자의 약한 칸(파랑)을 노리고, 같은 공을 연속으로 같은 곳에 주지 마세요.', fielder: '앞 주자를 잡을 수 있으면 앞 주자, 확실하지 않으면 1루가 안전해요.', runner: '뜬공은 잡히는 순간 출발(태그업), 땅볼은 밀려나면 꼭 뛰어요.' }[this.role];
+    const el = document.createElement('div'); el.id = 'rlSummary';
+    el.innerHTML = `<div class="box"><h3>${ROLES[this.role].icon} ${ROLES[this.role].name} 결과</h3>
+      <p class="big">${st.good}/${st.total} <small>좋은 선택 ${pct}%</small></p>
+      ${rows ? `<table>${rows}</table>` : '<p>아직 기록이 없어요.</p>'}
+      <p class="tip">💡 ${tip}</p>
+      <p class="pa">타석 결과: ${st.pa.slice(-8).join(' · ') || '-'}</p>
+      <div class="rl-row"><button id="rlSumClose" class="big">계속하기</button><button id="rlSumNew">처음부터</button></div></div>`;
+    document.body.appendChild(el);
+    $('#rlSumClose').onclick = () => el.remove();
+    $('#rlSumNew').onclick = () => { el.remove(); this.start(this.role); };
+  }
+  stop() {
+    document.getElementById('rlSummary')?.remove(); this.keySwing = null; this.keyPitch = null; this.play.running = false; this.play.speed = 1; }
 }

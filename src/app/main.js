@@ -391,6 +391,7 @@ function openRole(role) {
   $('#menu').hidden = true; $('#quiz').hidden = true; $('#lab').hidden = true; $('#role').hidden = false;
   play.speed = 1;
   roleMode = roleMode || new RoleMode({ stage, cast, play, startScene });
+  if (window.__bb) window.__bb.role = roleMode;
   $('#rlHome').onclick = showMenu;
   roleMode.start(role);
 }
