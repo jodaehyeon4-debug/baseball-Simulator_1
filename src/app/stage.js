@@ -253,6 +253,7 @@ export class Stage {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     this.renderer.setSize(w, h);
     this.camera.aspect = w / Math.max(h, 1);
+    if (this.baseFov && !this.camTween && this.cameraName && this.cameraName !== 'free') this.camera.fov = this.fitFov(this.baseFov);
     this.camera.updateProjectionMatrix();
   }
 
@@ -277,6 +278,14 @@ export class Stage {
   };
   static eye = { pos: fromUV(-16, 0, 15), look: fromUV(19, 0, 0) };
 
+  // 세로 화면(휴대폰)에서는 같은 세로 화각이면 옆이 너무 좁아져 타자 등만 보인다 → 가로 화각을 정사각 화면만큼은 지키게 넓힘
+  fitFov(v) {
+    const a = this.camera.aspect || 1;
+    if (a >= 1) return v;
+    const t = Math.tan((v * Math.PI) / 360) / a;
+    return Math.min(78, (Math.atan(t) * 360) / Math.PI);
+  }
+
   setCamera(name, { instant = false } = {}) {
     const p = Stage.PRESETS[name];
     if (!p) return;
@@ -284,7 +293,8 @@ export class Stage {
     this.cameraName = name;
     this.onCamera?.(name);
     this.controls.enabled = false;
-    const to = { pos: p.pos(), look: p.look(), fov: p.fov };
+    this.baseFov = p.fov;
+    const to = { pos: p.pos(), look: p.look(), fov: this.fitFov(p.fov) };
     if (instant || !this.lastLook) {
       this.camera.position.copy(to.pos);
       this.camera.fov = to.fov;
@@ -339,7 +349,7 @@ export class Stage {
     }
     if (this.follow) {
       const f = this.follow();
-      if (f) { this.camera.position.copy(f.pos); this.camera.lookAt(f.look); this.lastLook = f.look.clone(); if (f.fov) { this.camera.fov = f.fov; this.camera.updateProjectionMatrix(); } }
+      if (f) { this.camera.position.copy(f.pos); this.camera.lookAt(f.look); this.lastLook = f.look.clone(); if (f.fov) { this.camera.fov = this.fitFov(f.fov); this.camera.updateProjectionMatrix(); } }
     }
     if (this.controls.enabled) {
       this.controls.update();

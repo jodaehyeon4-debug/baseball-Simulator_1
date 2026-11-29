@@ -3,7 +3,7 @@
 // - 심판 콜("스트라이크!" 등)은 힉스필드로 만든 짧은 음성 파일(assets/voice/call_*.mp3)
 import { MEDIA, mediaReady } from './media.js';
 const KEY = 'bbsim.sfx';
-let ctx = null, master = null, noiseBuf = null;
+let ctx = null, master = null, noiseBuf = null, callBus = null, reverb = null;
 const buffers = {};            // 이름 → AudioBuffer
 const CALLS = ['strike', 'ball', 'foul', 'out', 'safe', 'strikeout', 'walk', 'homerun', 'playball'];
 const VOICE_DIR = './assets/voice/';
@@ -19,8 +19,12 @@ export const sfx = {
     const b = buffers[name];
     if (!b) return;
     const s = ctx.createBufferSource(); s.buffer = b;
-    const g = ctx.createGain(); g.gain.value = 0.9;
-    s.connect(g).connect(master); s.start();
+    // 심판 콜: 압축으로 크고 단단하게 + 야구장 울림(짧은 잔향)을 조금
+    const g = ctx.createGain(); g.gain.value = 1.4;
+    s.connect(g).connect(callBus);
+    const wet = ctx.createGain(); wet.gain.value = 0.22;
+    g.connect(wet).connect(reverb);
+    s.start();
   },
 };
 
@@ -37,6 +41,14 @@ function unlock() {
   if (!AC) return;
   ctx = new AC();
   master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination);
+  callBus = ctx.createDynamicsCompressor();
+  callBus.threshold.value = -24; callBus.knee.value = 6; callBus.ratio.value = 6; callBus.attack.value = 0.003; callBus.release.value = 0.15;
+  const makeup = ctx.createGain(); makeup.gain.value = 1.6;
+  callBus.connect(makeup).connect(ctx.destination);
+  reverb = ctx.createConvolver();
+  const len = Math.floor(ctx.sampleRate * 1.1), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+  reverb.buffer = ir; reverb.connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
