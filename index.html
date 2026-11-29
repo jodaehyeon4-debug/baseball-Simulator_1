@@ -100,6 +100,50 @@
     border: 0; border-radius: 14px; background: linear-gradient(120deg, #1f4f34, #2f6b45); color: #fff; }
   .lab-entry b { font-size: 1.1rem; } .lab-entry span { font-size: .85rem; opacity: .9; }
   #lab { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  /* 선수 되어 보기(더쇼식 화면) */
+  .role-entry { background: linear-gradient(135deg, #18324a, #1f4a6b); color: #fff; border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
+  .role-entry b { font-size: 1.05rem; } .role-entry span { display: block; font-size: .85rem; opacity: .85; margin: 2px 0 8px; }
+  #roleBtns { display: flex; gap: 6px; flex-wrap: wrap; }
+  #roleBtns button { flex: 1 1 90px; border: 0; border-radius: 10px; padding: 8px 6px; background: rgba(255,255,255,.14); color: #fff; font-weight: 700; }
+  #roleBtns button:hover { background: rgba(255,255,255,.26); }
+  #role { position: fixed; inset: 0; pointer-events: none; z-index: 6; font-family: inherit; }
+  #role > * { pointer-events: auto; }
+  #rlTop { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; gap: 8px; pointer-events: none; }
+  #rlTop > * { pointer-events: auto; } #rlTop button, #rlTitle { background: var(--panel); border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+  #rlBoard { position: absolute; top: 58px; left: 12px; display: flex; gap: 12px; align-items: center; background: linear-gradient(180deg,#0e1d2b,#0a1520); color: #fff; border-radius: 10px; padding: 8px 12px;
+             border-bottom: 3px solid #d83b2f; box-shadow: 0 6px 20px rgba(0,0,0,.35); font-variant-numeric: tabular-nums; }
+  #rlBoard .sb-l { display: flex; flex-direction: column; font-size: .85rem; } #rlBoard .sb-l b { font-size: 1.1rem; }
+  #rlBoard .dia { position: relative; width: 46px; height: 34px; }
+  #rlBoard .dia span { position: absolute; width: 12px; height: 12px; transform: rotate(45deg); border: 2px solid #7f95a8; }
+  #rlBoard .dia span.on { background: #ffd23f; border-color: #ffd23f; }
+  #rlBoard .dia .b2 { left: 17px; top: 1px; } #rlBoard .dia .b3 { left: 2px; top: 16px; } #rlBoard .dia .b1 { left: 32px; top: 16px; }
+  #rlBoard .cnt div { display: flex; gap: 4px; align-items: center; font-size: .8rem; } #rlBoard .cnt b { width: 12px; }
+  #rlBoard i { width: 10px; height: 10px; border-radius: 50%; background: #2c3e4f; display: inline-block; }
+  #rlBoard i.g { background: #3ddc84; } #rlBoard i.y { background: #ffd23f; } #rlBoard i.r { background: #ff5a4f; }
+  #rlZone { position: absolute; left: 12px; bottom: 12px; background: rgba(8,16,24,.78); border-radius: 12px; padding: 6px; }
+  #rlZone .cell { cursor: pointer; } #rlZone .cell:hover { stroke: #ffd23f; }
+  #rlSide { position: absolute; right: 12px; bottom: 12px; width: min(380px, 42vw); display: flex; flex-direction: column; gap: 8px; }
+  #rlPanel { background: rgba(8,16,24,.86); color: #fff; border-radius: 12px; padding: 12px; }
+  #rlPanel .rl-help { font-size: .92rem; line-height: 1.45; margin-bottom: 8px; word-break: keep-all; }
+  #rlPanel button.big { width: 100%; padding: 14px; border: 0; border-radius: 12px; background: #d83b2f; color: #fff; font-size: 1.15rem; font-weight: 800; margin-top: 4px; }
+  #rlPanel .chips { margin-top: 8px; } #rlPanel .chips button { background: #22384a; color: #fff; border: 0; border-radius: 8px; padding: 5px 9px; margin: 2px; min-height: 30px; }
+  #rlPanel .chips button.on { background: #ffd23f; color: #111; }
+  #rlPanel .pitchlist { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #rlPanel .pitchlist button { text-align: left; border: 2px solid transparent; border-radius: 10px; background: #1a2d3d; color: #fff; padding: 7px 8px; }
+  #rlPanel .pitchlist button.on { border-color: #ffd23f; background: #22405a; }
+  #rlPanel .pitchlist b { margin: 0 4px; color: #ffd23f; } #rlPanel .pitchlist small { display: block; opacity: .7; font-size: .75rem; }
+  #rlPanel .opts { display: grid; gap: 6px; } #rlPanel .opts button { text-align: left; border: 0; border-radius: 10px; background: #1f3a52; color: #fff; padding: 10px; font-weight: 700; }
+  #rlPanel .opts button:hover { background: #2b5373; }
+  #rlPanel .rl-result { font-size: 1.3rem; font-weight: 800; margin-bottom: 6px; }
+  #rlPanel kbd, #rlPanel .pitchlist kbd { background: #fff2; color: #fff; border-color: #fff4; }
+  #rlLog { display: flex; flex-direction: column; gap: 4px; max-height: 30vh; overflow: auto; }
+  .rl-item { background: rgba(255,255,255,.93); border-radius: 10px; padding: 7px 10px; font-size: .82rem; line-height: 1.4; border-left: 5px solid #8aa; }
+  .rl-item.ok { border-left-color: #2fa35a; } .rl-item.no { border-left-color: #d6453a; } .rl-item.pa { border-left-color: #2b6cb0; background: #eaf2fb; }
+  .rl-item .g { color: #1f8a4c; font-weight: 700; } .rl-item .b { color: #c0392b; font-weight: 700; }
+  #rlToast { position: absolute; left: 50%; top: 22%; transform: translate(-50%, -10px); background: rgba(10,20,30,.85); color: #fff; font-size: 1.6rem; font-weight: 900;
+             padding: 8px 22px; border-radius: 12px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; letter-spacing: .02em; }
+  #rlToast.show { opacity: 1; transform: translate(-50%, 0); } #rlToast.good { color: #7cfc9a; }
+  @media (max-width: 900px) { #rlZone { transform: scale(.8); transform-origin: left bottom; } }
   /* 규칙 영상 */
   #lesson { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
   #lesson > * { pointer-events: auto; }
@@ -152,6 +196,8 @@
 <section id="menu" hidden>
   <h1>야구 규칙 3D · 심판이 되어 보자</h1>
   <p class="sub">3D 야구장에서 실제 장면을 보고, 심판처럼 판정하면서 규칙을 익혀요. (기준: 공식야구규칙 + KBO 리그 규정)</p>
+  <div class="role-entry"><b>🎮 선수 되어 보기</b><span>내가 직접 타자·투수·포수·수비·주자가 되어 결정해요.</span>
+    <div id="roleBtns"></div></div>
   <button id="openLab" class="lab-entry"><b>⚾ 구종 연구실</b><span>포심·커브·슬라이더… 그립과 투구폼을 고르고, 공이 어떻게 휘는지 1/40 배속으로 봐요.</span></button>
   <h2>기본 과정</h2>
   <div id="chapters"></div>
@@ -189,6 +235,13 @@
   <div id="lsCap"><div id="lsBar"><i></i></div><p id="lsText"></p>
     <div id="lsCtrl"><button id="lsPrev" title="이전 장면">⏮ 이전</button><button id="lsPause" title="멈춤/계속 (Space)">⏸ 멈춤</button><button id="lsNext" title="다음 장면 (→)">다음 ⏭</button>
       <button id="lsSound" title="목소리로 읽어 주기">🔊 목소리</button><span style="flex:1"></span><button id="lsQuiz" class="go">문제 풀러 가기 ▶</button></div></div>
+</section>
+<section id="role" hidden>
+  <div id="rlTop"><button id="rlHome">← 메뉴</button><span id="rlTitle"></span><span style="flex:1"></span><button class="tool fs" title="전체 화면 (F)">⛶ 전체 화면</button></div>
+  <div id="rlBoard"></div>
+  <div id="rlToast"></div>
+  <div id="rlZone"></div>
+  <div id="rlSide"><div id="rlPanel"></div><div id="rlLog"></div></div>
 </section>
 <section id="lab" hidden>
   <div id="labTop"><button id="labHome">← 메뉴</button><span class="ttl">구종 연구실</span><button id="labFold" title="조작판 접기/펴기 (H)">조작판 접기</button><button class="fs" title="전체 화면 (F)">⛶ 전체 화면</button></div>

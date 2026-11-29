@@ -265,6 +265,7 @@ export class Stage {
     top: { pos: () => fromUV(38, 0.01, 120), look: () => fromUV(38, 0, 0), fov: 50, label: '위에서' },
     first: { pos: () => v3(27, -11, 4.5), look: () => v3(11, 9, 1), fov: 50, label: '1루 쪽' },   // 1루 더그아웃 앞(관중석 안쪽)
     third: { pos: () => v3(-11, 27, 4.5), look: () => v3(9, 11, 1), fov: 50, label: '3루 쪽' },
+    bat: { pos: () => fromUV(-4.6, 0, 2.15), look: () => fromUV(3.5, 0, 1.0), fov: 34, label: '타석(존)' },   // 더쇼 '스트라이크 존' 카메라처럼: 포수·심판 머리 위에서 존이 가운데
     lsInfield: { pos: () => fromUV(-19, 0, 20), look: () => fromUV(15, 0, -4), fov: 50, label: '내야(영상)' },   // 규칙 영상: 자막 상자 위로 홈이 보이게
     lsHigh: { pos: () => fromUV(-40, 0, 42), look: () => fromUV(38, 0, -14), fov: 52, label: '전체(영상)' },
     infield: { pos: () => fromUV(-16, 0, 15), look: () => fromUV(19, 0, 0), fov: 52, label: '내야 전체' },

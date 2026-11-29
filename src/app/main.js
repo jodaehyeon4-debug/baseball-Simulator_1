@@ -7,6 +7,7 @@ import { Lab } from './lab.js';
 import { PITCHES, PITCH_ORDER, FORMS } from '../play/pitches.js';
 import { LEVELS, remember } from './quality.js';
 import { LessonPlayer, LESSONS } from './lessons.js';
+import { RoleMode, ROLES } from './rolemode.js';
 
 const $ = (s) => document.querySelector(s);
 const CHAPTERS = [
@@ -52,6 +53,8 @@ function startScene(sc, onEnd) {
 // ── 화면 전환 ─────────────────────────────────────────
 function showMenu() {
   lesson?.stop();
+  roleMode?.stop();
+  $('#role').hidden = true;
   $('#lesson').hidden = true;
   $('#menu').hidden = false;
   $('#quiz').hidden = true;
@@ -370,6 +373,17 @@ function openLab() {
   labThrow();
 }
 $('#openLab').onclick = () => cast && openLab();
+// ── 선수 되어 보기 ─────────────────────────────────────
+let roleMode = null;
+$('#roleBtns').innerHTML = Object.entries(ROLES).map(([k, r]) => `<button data-role="${k}" title="${r.desc}">${r.icon} ${r.name}</button>`).join('');
+$('#roleBtns').querySelectorAll('button').forEach((b) => (b.onclick = () => cast && openRole(b.dataset.role)));
+function openRole(role) {
+  $('#menu').hidden = true; $('#quiz').hidden = true; $('#lab').hidden = true; $('#role').hidden = false;
+  play.speed = 1;
+  roleMode = roleMode || new RoleMode({ stage, cast, play, startScene });
+  $('#rlHome').onclick = showMenu;
+  roleMode.start(role);
+}
 function foldLab() {
   const f = $('#lab').classList.toggle('folded');
   $('#labFold').textContent = f ? '조작판 펴기' : '조작판 접기';
@@ -400,6 +414,12 @@ document.addEventListener('keydown', (e) => {
     else if (k === 'escape') showMenu();
     return;
   }
+  if (!$('#role').hidden && roleMode) {
+    if (k === ' ') { e.preventDefault(); roleMode.keySwing?.(); }
+    else if (/^[1-9]$/.test(k)) roleMode.keyPitch?.(k);
+    else if (k === 'escape') showMenu();
+    return;
+  }
   if (!$('#lesson').hidden && lesson) {
     if (k === ' ') { e.preventDefault(); $('#lsPause').click(); }
     else if (k === 'arrowright') $('#lsNext').click();
@@ -427,7 +447,7 @@ document.addEventListener('keydown', (e) => {
     Object.assign(cast.hands, hands);
     window.__bb = { stage, cast, play };          // 점검용(개발자 도구·자동 스크린숏에서 자세·카메라를 직접 잡을 때)
     stage.onCamera = (name) => {
-      if ($('#lab').hidden) cast.ump.obj.visible = name !== 'umpire';   // 연구실에서는 심판을 계속 숨김
+      if ($('#lab').hidden) cast.ump.obj.visible = name !== 'umpire' && name !== 'bat';   // 타석 카메라에서는 심판이 존을 가리지 않게   // 연구실에서는 심판을 계속 숨김
       if (name === 'free') {                        // 화면을 끌거나 확대하면 '자유 회전' 버튼이 켜짐
         markCamButton('free');
         document.querySelectorAll('#labCams button').forEach((b) => b.classList.toggle('on', b.dataset.k === 'free'));
