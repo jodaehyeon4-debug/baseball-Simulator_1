@@ -6,6 +6,8 @@ import { simulate, sampleAt, launch, aimPitch, R as BALL_R } from '../play/physi
 import { MOUND_CENTER, MOUND_R } from '../play/field.js';
 import { defensePlay } from './defense.js';
 import * as RULES from '../rules.js';
+import { planPlay } from '../play/plan.js';
+import { playAfterContact, placeRunners, walkAfter } from './plays.js';
 
 const S2 = Math.SQRT1_2;
 const uv = (u, v) => [(u + v) * S2, (u - v) * S2];          // → 엔진 (x, y)
@@ -35,9 +37,11 @@ export class Cast {
       this.f[n] = new Player(stage, { team: 'home', role: n === 2 ? 'catcher' : n === 1 ? 'pitcher' : 'fielder', id: n });
     }
     this.batter = new Player(stage, { team: 'away', role: 'batter', id: 'B' });
+    this.runners = [1, 2, 3].map((k) => new Player(stage, { team: 'away', role: 'runner', id: 'R' + k }).show(false));   // 1·2·3루 주자
+    this.callMarks = [];                            // 판정 표지(답을 고른 뒤 띄움)
     this.ump = new Player(stage, { team: 'ump', role: 'umpire', id: 'U' });
     this.ball = new Ball(stage);
-    this.all = [...Object.values(this.f), this.batter, this.ump];
+    this.all = [...Object.values(this.f), this.batter, this.ump, ...this.runners];
     this.hands = { pitcher: 'R', batter: 'R' };     // 투수 우완/좌완, 타자 우타/좌타
     // 스트라이크 존 상자
     const zg = new THREE.BoxGeometry(0.4318, 1, 0.4318);
@@ -77,6 +81,9 @@ export class Cast {
     this.ball.hide();
     this.mark.visible = false;
     if (this.marks) for (const m of Object.values(this.marks)) m.visible = false;
+    for (const r of this.runners) r.show(false);
+    for (const m of this.callMarks) this.stage.scene.remove(m);
+    this.callMarks.length = 0;
   }
   // 1장 고르기 표식: 선수 발밑의 큰 고리 + 머리 위 '?' (멀리 있는 외야수도 누르기 쉽게 고리를 크게)
   showPickMarks(on) {
@@ -200,7 +207,74 @@ function decideTime(ev) {
 }
 
 // ── 장 정의 ────────────────────────────────────────────
+// ── 5~10장 공통 장면 ─────────────────────────────────────
+function advScene(cast, q) {
+  cast.resetLineup();
+  cast.setZone(1.05, 0.5, false);
+  const st = RULES.newGame({ ...(q.state || q.spec?.state || {}), bases: ((q.state || q.spec?.state || {}).bases || [0, 0, 0]).map(Boolean) });
+  placeRunners(cast, st.bases);
+  const lefty = cast.hands.batter === 'L' ? -1 : 1;
+  if (q.type === 'play') {
+    const plan = planPlay(q.spec);
+    let ctl = null;
+    const sc = pitchScene(cast, { x: 0, z: 0.85, swing: true, afterContact: (tc) => (ctl = playAfterContact(cast, plan, tc, cast.callMarks)) });
+    const far = Math.hypot(plan.catch.x, plan.catch.y) > 45 || plan.overFence;
+    sc.camera = far ? 'high' : 'infield';
+    sc.reveal = () => ctl?.reveal();
+    return sc;
+  }
+  if (q.type === 'pitch') {
+    const sh = q.show || {};
+    const sc = pitchScene(cast, { x: (sh.x ?? 0) * lefty, z: sh.z ?? 0.8, bounced: !!sh.dropped });
+    sc.camera = 'catcher';
+    const r = RULES.applyPitch(st, q.pitch, q.opts || {});
+    if (r.result === 'walk') {
+      const w = walkAfter(cast, st, sc.tCross + 0.4);
+      sc.events.push(...w.events);
+      const up = sc.update.bind(sc);
+      sc.update = (t) => { up(t); w.update(t); };
+      sc.duration = Math.max(sc.duration, w.end);
+      sc.camera = 'high';
+    } else if (r.result === 'dropped_third_strike') {
+      const t0 = sc.tCross + 0.5, from = cast.batter.obj.position.clone(), to = v3(27.43, 0, 0);
+      sc.events.push({ t: t0, fn: () => { cast.batter.setHand('R', true); cast.batter.obj.scale.set(1, 1, 1); cast.batter.setRole('runner'); cast.batter.play('Run', { loop: true }); } });
+      sc.events.push({ t: sc.tCross + 0.3, fn: () => cast.f[2].play('Field', { fade: 0.1 }) });
+      const up = sc.update.bind(sc);
+      sc.update = (t) => { up(t); if (t > t0) { const k = Math.min(1, (t - t0) * 7.3 / from.distanceTo(to)); cast.batter.obj.position.lerpVectors(from, to, k); cast.batter.obj.lookAt(to.x, 0, to.z); } };
+      sc.duration = Math.max(sc.duration, t0 + 2.2);
+      sc.camera = 'broadcast';
+    }
+    sc.reveal = (ans) => { if (r.result === 'strikeout') cast.ump.play('UmpStrike', { fade: 0.15 }); };
+    return sc;
+  }
+  if (q.type === 'hbp') {
+    const sh = q.show || {};
+    const sc = pitchScene(cast, { x: -0.72 * lefty, z: 1.0, swing: !!sh.swing });
+    sc.camera = 'catcher';
+    const B = cast.batter;
+    if (sh.avoid) sc.events.push({ t: sc.tCross - 0.22, fn: () => { B.play('Ready', { fade: 0.12 }); } });
+    const base = B.obj.rotation.y;
+    const up = sc.update.bind(sc);
+    sc.update = (t) => {
+      up(t);
+      if (sh.avoid) { const k = Math.min(1, Math.max(0, (t - (sc.tCross - 0.22)) / 0.2)); B.obj.rotation.y = base - k * 2.1; }
+      if (sh.lean) { const k = Math.min(1, Math.max(0, (t - (sc.tCross - 0.3)) / 0.25)); B.obj.position.copy(v3(...uv(0.25, -0.95 + 0.18 * k))); }
+    };
+    if (RULES.judgeHitByPitch(q.hbp) === 'hbp') {
+      const w = walkAfter(cast, st, sc.tCross + 0.6);
+      sc.events.push(...w.events);
+      const up2 = sc.update;
+      sc.update = (t) => { up2(t); w.update(t); };
+      sc.duration = Math.max(sc.duration, w.end);
+    }
+    return sc;
+  }
+  // 고르기만 하는 문제(공수 교대 등)
+  return { duration: 0.1, events: [], update() {}, camera: 'tour' };
+}
+
 export const CHAPTER_SCENES = {
+  5: advScene, 6: advScene, 7: advScene, 8: advScene, 9: advScene, 10: advScene,
   1: (cast, q) => {
     cast.resetLineup();
     cast.batter.show(false);

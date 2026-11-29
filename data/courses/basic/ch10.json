@@ -1,0 +1,261 @@
+{
+ "chapter": 10,
+ "title": "병살과 공수 교대",
+ "intro": "한 번의 플레이로 아웃 2개를 잡으면 병살! 아웃이 3개가 되면 공격과 수비가 바뀌어요.",
+ "questions": [
+  {
+   "type": "play",
+   "spec": {
+    "state": {
+     "outs": 0,
+     "bases": [
+      1,
+      0,
+      0
+     ]
+    },
+    "hit": {
+     "speed": 36,
+     "angle": -6,
+     "spray": 68,
+     "rpm": -1000
+    },
+    "field": {
+     "by": 6
+    },
+    "throws": [
+     2,
+     1
+    ],
+    "runners": {
+     "1": {
+      "to": 2
+     },
+     "B": 1
+    }
+   },
+   "answer": "outs",
+   "ask": "0아웃 1루, 유격수 땅볼 → 2루 → 1루! 지금 아웃은?",
+   "rule": "정의: 더블 플레이",
+   "explain": "2루에서 1루 주자, 1루에서 타자를 잡아 한 번에 아웃 2개(병살): 2아웃.",
+   "expect": "2아웃"
+  },
+  {
+   "type": "play",
+   "spec": {
+    "state": {
+     "outs": 1,
+     "bases": [
+      1,
+      0,
+      0
+     ]
+    },
+    "hit": {
+     "speed": 36,
+     "angle": -6,
+     "spray": 68,
+     "rpm": -1000
+    },
+    "field": {
+     "by": 6
+    },
+    "throws": [
+     2,
+     1
+    ],
+    "runners": {
+     "1": {
+      "to": 2
+     },
+     "B": 1
+    }
+   },
+   "answer": "outs",
+   "ask": "1아웃 1루에서 똑같이 병살! 이제 어떻게 될까요?",
+   "rule": "5.08",
+   "explain": "1아웃 + 2개 = 3아웃. 공격과 수비가 바뀌어요(공수 교대).",
+   "expect": "3아웃(공수 교대)"
+  },
+  {
+   "type": "play",
+   "spec": {
+    "state": {
+     "outs": 1,
+     "bases": [
+      1,
+      0,
+      1
+     ]
+    },
+    "hit": {
+     "speed": 36,
+     "angle": -6,
+     "spray": 68,
+     "rpm": -1000
+    },
+    "field": {
+     "by": 6
+    },
+    "throws": [
+     2,
+     1
+    ],
+    "runners": {
+     "1": {
+      "to": 2
+     },
+     "3": {
+      "to": 4
+     },
+     "B": 1
+    }
+   },
+   "answer": "runs",
+   "ask": "1아웃 1·3루, 병살! 그 사이 3루 주자는 홈을 밟았어요. 몇 점?",
+   "rule": "5.08(a)",
+   "explain": "세 번째 아웃이 포스 아웃(타자 1루 아웃)이라 점수가 인정되지 않아요.",
+   "expect": "0점"
+  },
+  {
+   "type": "play",
+   "spec": {
+    "state": {
+     "outs": 0,
+     "bases": [
+      1,
+      0,
+      1
+     ]
+    },
+    "hit": {
+     "speed": 36,
+     "angle": -6,
+     "spray": 68,
+     "rpm": -1000
+    },
+    "field": {
+     "by": 6
+    },
+    "throws": [
+     2,
+     1
+    ],
+    "runners": {
+     "1": {
+      "to": 2
+     },
+     "3": {
+      "to": 4
+     },
+     "B": 1
+    }
+   },
+   "answer": "runs",
+   "ask": "0아웃 1·3루, 병살! 3루 주자는 홈을 밟았어요. 몇 점?",
+   "rule": "5.08(a)",
+   "explain": "병살로 2아웃이 됐을 뿐 3아웃이 아니니까 홈을 밟은 1점은 인정돼요.",
+   "expect": "1점"
+  },
+  {
+   "type": "play",
+   "spec": {
+    "state": {
+     "outs": 0,
+     "bases": [
+      1,
+      1,
+      0
+     ]
+    },
+    "hit": {
+     "speed": 36,
+     "angle": -6,
+     "spray": 68,
+     "rpm": -1000
+    },
+    "field": {
+     "by": 6
+    },
+    "throws": [
+     2,
+     1
+    ],
+    "runners": {
+     "1": {
+      "to": 2
+     },
+     "2": {
+      "to": 3
+     },
+     "B": 1
+    }
+   },
+   "answer": "bases",
+   "ask": "0아웃 1·2루, 병살(2루 → 1루). 2루 주자는 3루까지 갔어요. 주자는 어디에?",
+   "rule": "정의: 더블 플레이",
+   "explain": "1루 주자와 타자가 아웃, 2루 주자만 3루에 남았어요.",
+   "expect": "3루"
+  },
+  {
+   "type": "play",
+   "spec": {
+    "state": {
+     "outs": 2,
+     "bases": [
+      0,
+      1,
+      0
+     ]
+    },
+    "hit": {
+     "speed": 38,
+     "angle": 32,
+     "spray": 45,
+     "rpm": 2200
+    },
+    "field": {
+     "by": 8,
+     "air": true
+    }
+   },
+   "answer": "outs",
+   "ask": "2아웃 2루, 뜬공이 잡혔어요. 이제?",
+   "rule": "5.08",
+   "explain": "세 번째 아웃! 공수 교대예요. 2루 주자는 다음 공격 때 다시 처음부터.",
+   "expect": "3아웃(공수 교대)"
+  },
+  {
+   "type": "choice",
+   "fn": "nextBatting",
+   "input": {
+    "half": "top",
+    "outs": 3
+   },
+   "labels": {
+    "away": "원정 팀",
+    "home": "홈 팀"
+   },
+   "ask": "1회 초에 아웃이 3개가 됐어요. 이제 어느 팀이 공격할까요?",
+   "rule": "5.08",
+   "explain": "초가 끝나면 말: 홈 팀이 공격해요.",
+   "expect": "홈 팀"
+  },
+  {
+   "type": "choice",
+   "fn": "nextBatting",
+   "input": {
+    "half": "bottom",
+    "outs": 3
+   },
+   "labels": {
+    "away": "원정 팀",
+    "home": "홈 팀"
+   },
+   "ask": "1회 말에 아웃이 3개가 됐어요. 다음은?",
+   "rule": "5.08",
+   "explain": "말이 끝나면 다음 회 초: 원정 팀이 공격해요.",
+   "expect": "원정 팀"
+  }
+ ]
+}

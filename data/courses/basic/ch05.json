@@ -1,0 +1,195 @@
+{
+ "chapter": 5,
+ "title": "삼진·뜬공·땅볼 아웃",
+ "intro": "타자가 아웃되는 세 가지 길을 살펴봐요: 삼진, 뜬공이 잡힘, 땅볼을 1루로 던져 잡음.",
+ "questions": [
+  {
+   "type": "pitch",
+   "state": {
+    "balls": 1,
+    "strikes": 2
+   },
+   "pitch": "strike",
+   "ask": "2스트라이크에서 타자가 치지 않았는데, 공이 스트라이크 존을 지나 포수 글러브에 들어갔어요.",
+   "show": {
+    "x": 0.05,
+    "z": 0.8
+   },
+   "rule": "5.09(a)(2)",
+   "explain": "스트라이크가 3개가 되면 삼진 아웃이에요. 치지 않아도(루킹 삼진) 존을 지나면 스트라이크예요.",
+   "expect": "삼진 아웃"
+  },
+  {
+   "type": "play",
+   "spec": {
+    "state": {
+     "outs": 0
+    },
+    "hit": {
+     "speed": 38,
+     "angle": 32,
+     "spray": 45,
+     "rpm": 2200
+    },
+    "field": {
+     "by": 8,
+     "air": true
+    }
+   },
+   "answer": "call",
+   "focus": "B",
+   "ask": "높이 뜬 공을 중견수가 땅에 떨어지기 전에 잡았어요. 타자는?",
+   "rule": "5.09(a)(1)",
+   "explain": "친 공을 땅에 닿기 전에 잡으면 타자는 아웃이에요(뜬공 아웃).",
+   "expect": "아웃"
+  },
+  {
+   "type": "play",
+   "spec": {
+    "state": {
+     "outs": 0
+    },
+    "hit": {
+     "speed": 22,
+     "angle": 70,
+     "spray": -10,
+     "rpm": 3000
+    },
+    "field": {
+     "by": 3,
+     "air": true
+    }
+   },
+   "answer": "call",
+   "focus": "B",
+   "ask": "파울 지역으로 뜬 공을 1루수가 땅에 닿기 전에 잡았어요. 파울인데도…?",
+   "rule": "5.09(a)(1)",
+   "explain": "파울 지역이라도 땅에 닿기 전에 잡으면 아웃이에요.",
+   "expect": "아웃"
+  },
+  {
+   "type": "play",
+   "spec": {
+    "state": {
+     "outs": 0
+    },
+    "hit": {
+     "speed": 36,
+     "angle": -6,
+     "spray": 68,
+     "rpm": -1000
+    },
+    "field": {
+     "by": 6
+    },
+    "throws": [
+     1
+    ]
+   },
+   "answer": "call",
+   "focus": "B",
+   "ask": "땅볼을 유격수가 잡아 1루로 던졌어요. 타자는?",
+   "rule": "5.09(a)(10)",
+   "explain": "타자가 1루에 닿기 전에 공을 든 1루수가 베이스를 밟으면 아웃이에요.",
+   "expect": "아웃"
+  },
+  {
+   "type": "play",
+   "spec": {
+    "state": {
+     "outs": 0
+    },
+    "hit": {
+     "speed": 4,
+     "angle": -20,
+     "spray": 80,
+     "rpm": 0
+    },
+    "field": {
+     "by": 5
+    },
+    "throws": [
+     1
+    ]
+   },
+   "answer": "call",
+   "focus": "B",
+   "ask": "아주 느린 땅볼! 3루수가 달려와 잡아 1루로 던졌어요. 타자는?",
+   "rule": "5.09(a)(10)",
+   "explain": "타자가 공보다 먼저 1루를 밟았어요. 세이프(내야안타)예요.",
+   "expect": "세이프"
+  },
+  {
+   "type": "play",
+   "spec": {
+    "state": {
+     "outs": 0
+    },
+    "hit": {
+     "speed": 34,
+     "angle": 28,
+     "spray": 75,
+     "rpm": 2000
+    },
+    "field": {
+     "by": 7,
+     "air": true,
+     "drop": true
+    }
+   },
+   "answer": "call",
+   "focus": "B",
+   "ask": "좌익수가 뜬공을 잡으려다 놓쳐서 공이 땅에 떨어졌어요. 타자는?",
+   "rule": "5.09(a)(1)",
+   "explain": "땅에 닿기 전에 잡지 못하면 뜬공 아웃이 아니에요. 타자는 1루까지 갔어요.",
+   "expect": "세이프"
+  },
+  {
+   "type": "pitch",
+   "state": {
+    "balls": 0,
+    "strikes": 2,
+    "outs": 0
+   },
+   "pitch": "strike",
+   "opts": {
+    "thirdStrikeCaught": false
+   },
+   "ask": "세 번째 스트라이크를 포수가 놓쳤어요(1루는 비어 있음). 어떻게 될까요?",
+   "show": {
+    "x": 0.1,
+    "z": 0.6,
+    "dropped": true
+   },
+   "rule": "5.09(a)(2)",
+   "explain": "3번째 스트라이크를 포수가 못 잡으면, 1루가 비었거나 2아웃일 때 타자가 1루로 뛸 수 있어요(낫아웃). 1루로 공이 먼저 가면 아웃이에요.",
+   "expect": "타자가 1루로 뛸 수 있어요"
+  },
+  {
+   "type": "pitch",
+   "state": {
+    "balls": 0,
+    "strikes": 2,
+    "outs": 0,
+    "bases": [
+     1,
+     0,
+     0
+    ]
+   },
+   "pitch": "strike",
+   "opts": {
+    "thirdStrikeCaught": false
+   },
+   "ask": "이번엔 1루에 주자가 있고 0아웃이에요. 세 번째 스트라이크를 포수가 또 놓쳤어요.",
+   "show": {
+    "x": 0.1,
+    "z": 0.6,
+    "dropped": true
+   },
+   "rule": "5.09(a)(2)",
+   "explain": "1루에 주자가 있고 2아웃이 아니면 낫아웃이 없어요. 그냥 삼진 아웃이에요.",
+   "expect": "삼진 아웃"
+  }
+ ]
+}

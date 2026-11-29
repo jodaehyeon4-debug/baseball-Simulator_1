@@ -38,3 +38,17 @@ test('4장 타구는 물리엔진 결과와 일치', () => {
     assert.deepEqual(fairFoulInput(tr.events, { touched: !!q.sim.touchX }), q.ball);
   }
 });
+
+// 5~10장: 플레이 시간표·판정 엔진으로 계산한 정답이 만들 때 적어 둔 정답(expect)과 같은지
+for (const n of [5, 6, 7, 8, 9, 10]) {
+  test(`기본 ${n}장: 정답이 바뀌지 않음`, () => {
+    const d = JSON.parse(readFileSync(new URL(`../data/courses/basic/ch${String(n).padStart(2, '0')}.json`, import.meta.url), 'utf8'));
+    assert.ok(d.questions.length >= 6);
+    d.questions.forEach((q, i) => {
+      const a = answerFor(n, q, d);
+      assert.equal(a.correct, q.expect, `${n}-${i + 1}`);
+      assert.ok(a.options.includes(a.correct), `${n}-${i + 1} 보기에 정답`);
+      assert.equal(new Set(a.options).size, a.options.length, `${n}-${i + 1} 보기 중복`);
+    });
+  });
+}

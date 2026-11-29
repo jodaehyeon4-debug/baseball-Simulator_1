@@ -1,5 +1,6 @@
 // 문항 → 정답(엔진으로 계산). 화면 코드와 Node 테스트가 함께 씀.
 import * as R from '../rules.js';
+import { planPlay } from '../play/plan.js';
 
 const toBases = (b) => b.map(Boolean);
 const toState = (st = {}) => R.newGame({ ...st, ...(st.bases ? { bases: toBases(st.bases) } : {}) });
@@ -39,6 +40,75 @@ export function answerFor(chapter, q, data = {}) {
       const ff = R.fairFoul(q.ball);
       return { correct: ff === 'fair' ? '페어' : '파울', options: ['페어', '파울'], raw: ff };
     }
+    default:
+      return answerAdvanced(q);
+  }
+  return { correct: null };
+}
+
+// ── 5~10장: 플레이 시간표(plan.js) 또는 투구 한 개로 정답 계산 ──────────
+export const basesLabel = (b) => {
+  const on = [1, 2, 3].filter((k) => b[k - 1]);
+  if (!on.length) return '주자 없음';
+  if (on.length === 3) return '만루';
+  return on.map((k) => `${k}루`).join('·').replace(/루·/g, '·');
+};
+const ALL_BASES = ['주자 없음', '1루', '2루', '3루', '1·2루', '1·3루', '2·3루', '만루'];
+const pickOptions = (correct, pool, n = 4, seed = 0) => {
+  const rest = pool.filter((x) => x !== correct);
+  const k = rest.length ? seed % rest.length : 0;
+  const out = [...rest.slice(k), ...rest.slice(0, k)].slice(0, n - 1);   // 정답이 아닌 보기를 차례로(문제마다 seed로 돌림)
+  out.splice((seed + correct.length) % (out.length + 1), 0, correct);
+  return out;
+};
+const outsLabel = (start, res) => (res.state.half !== start.half || res.state.inning !== start.inning ? '3아웃(공수 교대)' : `${res.state.outs}아웃`);
+export const HOW = { force: '포스 아웃: 공을 가지고 베이스만 밟으면 돼요', tag: '태그 아웃: 공을 든 손(글러브)으로 주자를 건드려야 해요' };
+
+export function answerAdvanced(q) {
+  if (q.type === 'static') return { correct: q.correct, options: q.options };
+  if (q.type === 'pitch') {                         // 투구 하나(삼진·낫아웃·볼넷)
+    const s0 = R.newGame({ ...q.state, bases: (q.state.bases || [0, 0, 0]).map(Boolean) });
+    const r = R.applyPitch(s0, q.pitch, q.opts || {});
+    let label;
+    if (q.answer === 'bases') label = basesLabel(r.state.bases);
+    else if (q.answer === 'runs') label = `${r.state.score.away + r.state.score.home - (s0.score.away + s0.score.home)}점`;
+    else label = r.result === 'strikeout' ? '삼진 아웃' : r.result === 'dropped_third_strike' ? '타자가 1루로 뛸 수 있어요' : r.result === 'walk' ? '볼넷: 타자 1루로' : r.result;
+    const pools = { bases: ALL_BASES, runs: ['0점', '1점', '2점'], default: ['삼진 아웃', '타자가 1루로 뛸 수 있어요', '볼넷: 타자 1루로', '아직 2스트라이크'] };
+    return { correct: label, options: pickOptions(label, pools[q.answer] || pools.default, 3, q.seed || 0), result: r };
+  }
+  if (q.type === 'hbp') {
+    const c = R.judgeHitByPitch(q.hbp);
+    const label = { hbp: '몸에 맞는 공: 타자 1루로', ball: '볼(1루로 못 감)', strike: '스트라이크' }[c];
+    return { correct: label, options: ['몸에 맞는 공: 타자 1루로', '볼(1루로 못 감)', '스트라이크'], raw: c };
+  }
+  if (q.type === 'play') {
+    const p = planPlay(q.spec);
+    const res = p.result;
+    let label, pool;
+    switch (q.answer) {
+      case 'call': {
+        const th = p.throws.find((t) => String(t.who) === String(q.focus ?? 'B'));
+        const flyOut = p.caught && (q.focus ?? 'B') === 'B';
+        label = flyOut || th?.call === 'out' ? '아웃' : '세이프';
+        pool = ['아웃', '세이프'];
+        return { correct: label, options: pool, plan: p };
+      }
+      case 'runs': label = `${res.runs}점`; pool = ['0점', '1점', '2점', '3점', '4점']; break;
+      case 'outs': label = outsLabel(p.startState, res); pool = ['0아웃', '1아웃', '2아웃', '3아웃(공수 교대)']; break;
+      case 'bases': label = basesLabel(res.state.bases); pool = ALL_BASES; break;
+      case 'how': {
+        const k = q.focus;
+        label = R.isForced(p.startState.bases, k === 'B' ? 'B' : +k) ? HOW.force : HOW.tag;
+        return { correct: label, options: [HOW.force, HOW.tag], plan: p };
+      }
+      default: label = '?'; pool = [];
+    }
+    return { correct: label, options: pickOptions(label, pool, Math.min(4, pool.length), q.seed || 0), plan: p };
+  }
+  if (q.type === 'choice' && q.fn === 'nextBatting') {   // 공수 교대 뒤 공격 팀
+    const s = R.endHalfIfNeeded(R.newGame(q.input));
+    const t = R.battingTeam(s);
+    return { correct: q.labels[t], options: Object.values(q.labels) };
   }
   return { correct: null };
 }

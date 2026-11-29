@@ -19,7 +19,7 @@ VOXEL = 0.0022            # 합칠 때 격자 크기(m)
 TARGET_VERTS = 10000      # 웨일북(저사양)용 꼭짓점 수 목표
 BUILD_ARM, BUILD_LEG = 36.0, 14.0     # 제작 자세: 팔·다리 벌림(도)
 ARM_K, LEG_K, TORSO_KX, TORSO_KY = 1.12, 1.10, 1.04, 1.10   # 체격(야구 선수: 하체·몸통이 두꺼움)
-CORE_VOXEL, FILLET = 0.005, 0.016     # 몸 덩어리는 먼저 굵은 격자로 합치고, 근육 사이 골을 이 반지름으로 둥글게 메움
+CORE_VOXEL, FILLET = 0.005, 0.026     # 몸 덩어리는 먼저 굵은 격자로 합치고, 근육 사이 골을 이 반지름으로 둥글게 메움(크게 = 근육이 덩어리지지 않고 이어짐)
 
 def rest_pose():
     rig.animation_data.action = None
@@ -124,8 +124,8 @@ def limb_ell(tag, bone, p0, p1, t, off, r, bulk=1.0):
 TORSO = [  # z, 옆 반지름, 앞뒤 반지름, 뒤로 밀기
     (0.868, 0.060, 0.060, 0.016), (0.900, 0.124, 0.092, 0.013), (0.940, 0.158, 0.104, 0.012), (0.990, 0.163, 0.106, 0.012),
     (1.040, 0.156, 0.101, 0.010), (1.100, 0.150, 0.096, 0.008), (1.160, 0.151, 0.097, 0.008), (1.220, 0.158, 0.100, 0.009),
-    (1.290, 0.168, 0.105, 0.011), (1.360, 0.176, 0.108, 0.013), (1.420, 0.178, 0.105, 0.015), (1.465, 0.168, 0.096, 0.017),
-    (1.500, 0.120, 0.082, 0.018), (1.525, 0.074, 0.068, 0.016)]
+    (1.290, 0.168, 0.105, 0.011), (1.360, 0.176, 0.108, 0.013), (1.420, 0.180, 0.105, 0.015), (1.462, 0.174, 0.098, 0.017),
+    (1.492, 0.152, 0.088, 0.018), (1.515, 0.112, 0.076, 0.017), (1.532, 0.076, 0.068, 0.016)]   # 어깨는 계단 없이 둥글게 목으로
 tube('torso', None, [(Vector((0, oy, z)), X * (rx * TORSO_KX), Y * (ry * TORSO_KY)) for z, rx, ry, oy in TORSO], seg=28, sq=0.84)
 tube('torso', None, [(Vector((0, 0.018, 1.47)), X * 0.072, Y * 0.072), (Vector((0, 0.012, 1.55)), X * 0.066, Y * 0.068),
                      (Vector((0, 0.004, 1.64)), X * 0.060, Y * 0.062)], seg=18)                       # 목(굵게)
@@ -141,7 +141,7 @@ for sg in (1, -1):
         a = math.radians(deg) * sg
         return (Vector((math.cos(a), 0, math.sin(a))), Y, Vector((-math.sin(a), 0, math.cos(a))))
     ell('head', None, P(0.078, 0.012, 1.695), (0.010, 0.018, 0.028), seg=10, rings=6)                 # 귀
-    ell('torso', None, P(0.085, 0.034, 1.505), (0.110, 0.060, 0.058), tilt(-24))                      # 승모근(목 → 어깨)
+    ell('torso', None, P(0.088, 0.032, 1.496), (0.124, 0.062, 0.054), tilt(-22))                      # 승모근(목 → 어깨, 완만한 비탈)
     ell('torso', None, P(0.090, -0.070, 1.392), (0.098, 0.030, 0.074), tilt(5))                       # 가슴근(넓고 납작한 판)
     ell('torso', None, P(0.154, 0.040, 1.320), (0.046, 0.076, 0.130), tilt(-8))                       # 광배근(V자)
     ell('torso', None, P(0.092, 0.100, 1.400), (0.084, 0.034, 0.094))                                 # 날개뼈·등 위
@@ -154,7 +154,7 @@ for sg in (1, -1):
     limb_tube(f'arm.{s}', ab, S, E, [(-0.06, 0.044, 0.047), (0.10, 0.049, 0.055), (0.30, 0.046, 0.057, -0.002), (0.50, 0.043, 0.055, -0.003),
                                      (0.72, 0.039, 0.046), (0.90, 0.038, 0.039, 0.002), (1.00, 0.040, 0.036, 0.002), (1.06, 0.039, 0.036, 0.002)], bulk=ARM_K)
     a_, u_, v_ = limb_frame(S, E)
-    ell(f'arm.{s}', ab, S + u_ * (0.020 * sg) + v_ * 0.002 - Z * 0.045, (0.064, 0.074, 0.100), tilt(10))   # 삼각근
+    ell(f'arm.{s}', ab, S + u_ * (0.010 * sg) + v_ * 0.002 - Z * 0.040, (0.054, 0.064, 0.104), tilt(14))   # 삼각근(몸통·위팔과 겹쳐 이어지게, 공처럼 튀지 않게)
     limb_ell(f'arm.{s}', ab, S, E, 0.52, (0.0, -0.022), (0.033, 0.034, 0.088), bulk=ARM_K)  # 이두근
     limb_ell(f'arm.{s}', ab, S, E, 0.42, (0.004 * sg, 0.024), (0.037, 0.034, 0.105), bulk=ARM_K)  # 삼두근
     limb_tube(f'arm.{s}', ab, E, W, [(-0.06, 0.038, 0.036), (0.05, 0.041, 0.040), (0.22, 0.042, 0.049, -0.003), (0.40, 0.038, 0.045, -0.002),
@@ -170,9 +170,9 @@ for sg in (1, -1):
                                       (0.74, 0.063, 0.069, -0.002), (0.90, 0.054, 0.059), (1.00, 0.052, 0.055), (1.06, 0.051, 0.054)], seg=22, bulk=LEG_K)
     limb_ell(f'leg.{s}', lb, Hp, K, 0.42, (0.0, -0.042), (0.046, 0.040, 0.155), bulk=LEG_K)  # 넙다리곧은근
     limb_ell(f'leg.{s}', lb, Hp, K, 0.50, (0.040 * sg, -0.020), (0.038, 0.046, 0.145), bulk=LEG_K)  # 가쪽넓은근
-    limb_ell(f'leg.{s}', lb, Hp, K, 0.80, (-0.028 * sg, -0.026), (0.030, 0.032, 0.066), bulk=LEG_K)  # 안쪽넓은근(무릎 위 물방울)
+    limb_ell(f'leg.{s}', lb, Hp, K, 0.76, (-0.024 * sg, -0.022), (0.030, 0.030, 0.080), bulk=LEG_K)  # 안쪽넓은근(무릎 위 물방울, 길게 이어짐)
     limb_ell(f'leg.{s}', lb, Hp, K, 0.45, (0.0, 0.040), (0.056, 0.045, 0.155), bulk=LEG_K)  # 햄스트링
-    ell(f'leg.{s}', lb, K + Vector((0, -0.042, 0.004)), (0.026, 0.016, 0.030))                        # 무릎뼈
+    ell(f'leg.{s}', lb, K + Vector((0, -0.038, 0.004)), (0.024, 0.013, 0.028))                        # 무릎뼈
     limb_tube(f'leg.{s}', lb, K, A, [(-0.05, 0.051, 0.055), (0.08, 0.049, 0.054, 0.002), (0.28, 0.050, 0.061, 0.010), (0.50, 0.042, 0.049, 0.008),
                                      (0.72, 0.033, 0.038, 0.004), (0.90, 0.029, 0.034, 0.002), (1.00, 0.030, 0.036), (1.05, 0.030, 0.036)], bulk=LEG_K)
     limb_ell(f'leg.{s}', lb, K, A, 0.27, (-0.007 * sg, 0.034), (0.044, 0.036, 0.105), bulk=LEG_K)  # 장딴지근 안쪽
@@ -311,7 +311,7 @@ remesh(src, CORE_VOXEL)
 inflate(src, FILLET)
 remesh(src, CORE_VOXEL)
 inflate(src, -FILLET)
-taubin(src.data, 12)
+taubin(src.data, 30)
 print('core verts', len(src.data.vertices), round(time.time() - T0, 1))
 # 손을 붙여 가는 격자로 다시 합침
 hands = prim_mesh('BodyHands', True)
@@ -370,7 +370,7 @@ def sharp_count(me):
     bm = bmesh.new(); bm.from_mesh(me); bm.normal_update()
     c = sum(1 for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(75))
     bm.free(); return c
-def tidy(me, smooth_iters=2):
+def tidy(me, smooth_iters=4):
     """줄인 뒤 생긴 가늘고 접힌 삼각형 정리: 아주 짧은 변 합치기 → 변 뒤집어 고른 삼각형으로 → 몸만 살짝 문지르기."""
     bm = bmesh.new(); bm.from_mesh(me)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0006)
@@ -522,6 +522,13 @@ W /= np.maximum(W.sum(axis=1, keepdims=True), 1e-9)
 for it in range(6):                                    # 표면을 따라 번지게 함(어깨·골반·손바닥 이음매). 손은 2번만
     k = 0.6 if it < 2 else 0.6 * (1 - hn)
     W = W + (neighbor_mean(W, ed, n) - W) * (k if np.isscalar(k) else k[:, None])
+# 어깨(겨드랑이·삼각근) 둘레는 더 넓게 번지게: 팔을 들 때 옆구리에 접힌 선(이음새)이 생기지 않도록
+shm = np.zeros(n)
+for s_ in 'LR':
+    shm = np.maximum(shm, 1 - sstep(np.linalg.norm(co - np.array(PH[f'upperarm.{s_}']), axis=1), 0.07, 0.17))
+shm *= (1 - hn)
+for it in range(12):
+    W = W + (neighbor_mean(W, ed, n) - W) * (0.5 * shm)[:, None]
 order = np.argsort(-W, axis=1)
 Wk = np.zeros_like(W)
 rows = np.arange(n)[:, None]
@@ -625,9 +632,14 @@ print('weights', round(time.time() - T0, 1))
 # ── 6. 근육 수축·관절 보정 모양(웹에서 관절 각도로 움직임) ───────
 nrm = np.empty(n * 3); me.vertex_normals.foreach_get('vector', nrm); nrm = nrm.reshape(-1, 3)
 body.shape_key_add(name='Basis', from_mix=False)
-def shape(name, delta):
+SH_ED = np_edges(me)
+def shape(name, delta, smooth=8):
+    """모양 키: 부위 경계에서 끊기지 않도록 변위를 이웃끼리 고르게 퍼뜨림(부위 표시가 0/1로 딱 갈려도 이음새가 안 생김)."""
+    d = np.asarray(delta, dtype=np.float64)
+    for _ in range(smooth):
+        d = 0.5 * d + 0.5 * neighbor_mean(d, SH_ED, n)
     k = body.shape_key_add(name=name, from_mix=False)
-    k.data.foreach_set('co', (rest + delta).reshape(-1))
+    k.data.foreach_set('co', (rest + d).reshape(-1))
 
 def qmul(a, b):
     w1, x1, y1, z1 = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
@@ -665,13 +677,13 @@ for s in 'LR':
     am_ = (tag == TI[f'arm.{s}']).astype(float)
     pa, pl = PAR[f'arm.{s}'], PAR[f'leg.{s}']
     lm = (tag == TI[f'leg.{s}']).astype(float)
-    shape(f'Biceps.{s}', nrm * (0.013 * am_ * bump(pa['a'], 0.22, 1.0) * (1 - pa['w_f']) * front())[:, None])
+    shape(f'Biceps.{s}', nrm * (0.011 * am_ * bump(pa['a'], 0.22, 1.0) * (1 - pa['w_f']) * front())[:, None])
     shape(f'Triceps.{s}', nrm * (0.008 * am_ * bump(pa['a'], 0.10, 0.92) * (1 - pa['w_f']) * back())[:, None])
     shape(f'ElbowFix.{s}', pose_fix(lambda: setattr(rig.pose.bones[f'forearm.{s}'], 'rotation_euler', (-math.radians(135), 0, 0))))
     shape(f'Forearm.{s}', nrm * (0.006 * am_ * bump(pa['b'], -0.05, 0.62) * pa['w_f'])[:, None])
     dl = pose_fix(lambda: setattr(rig.pose.bones[f'upperarm.{s}'], 'rotation_euler', lr(f'upperarm.{s}', 0, 110, 0)), 0.02)
     outw = np.clip(nrm[:, 0] * sg * 0.8 + nrm[:, 2] * 0.6 + 0.2, 0, 1)
-    shape(f'Delt.{s}', dl + nrm * (0.007 * am_ * bump(pa['a'], -0.2, 0.45) * outw)[:, None])
+    shape(f'Delt.{s}', dl + nrm * (0.004 * am_ * bump(pa['a'], -0.2, 0.45) * outw)[:, None])
     shape(f'Quads.{s}', nrm * (0.010 * lm * bump(pl['t'], 0.12, 1.0) * (1 - pl['w_s']) * front())[:, None])
     shape(f'KneeFix.{s}', pose_fix(lambda: setattr(rig.pose.bones[f'shin.{s}'], 'rotation_euler', (math.radians(135), 0, 0))))
     shape(f'Calf.{s}', nrm * (0.010 * lm * bump(pl['ts'], 0.0, 0.62) * pl['w_s'] * back(0.1))[:, None])

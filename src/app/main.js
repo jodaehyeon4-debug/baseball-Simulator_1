@@ -6,6 +6,7 @@ import { answerFor } from './judge.js';
 import { Lab } from './lab.js';
 import { PITCHES, PITCH_ORDER, FORMS } from '../play/pitches.js';
 import { LEVELS, remember } from './quality.js';
+import { LessonPlayer, LESSONS } from './lessons.js';
 
 const $ = (s) => document.querySelector(s);
 const CHAPTERS = [
@@ -13,8 +14,8 @@ const CHAPTERS = [
   { n: 2, title: '스트라이크 존·볼·스트라이크', ready: true },
   { n: 3, title: '볼카운트와 파울', ready: true },
   { n: 4, title: '페어와 파울', ready: true },
-  { n: 5, title: '삼진·뜬공·땅볼 아웃' }, { n: 6, title: '안타·진루·득점' }, { n: 7, title: '볼넷·몸에 맞는 공' },
-  { n: 8, title: '포스 아웃과 태그 아웃' }, { n: 9, title: '태그업' }, { n: 10, title: '병살과 공수 교대' },
+  { n: 5, title: '삼진·뜬공·땅볼 아웃', ready: true }, { n: 6, title: '안타·진루·득점', ready: true }, { n: 7, title: '볼넷·몸에 맞는 공', ready: true },
+  { n: 8, title: '포스 아웃과 태그 아웃', ready: true }, { n: 9, title: '태그업', ready: true }, { n: 10, title: '병살과 공수 교대', ready: true },
 ];
 const store = {
   get() { try { return JSON.parse(localStorage.getItem('bbrules.progress') || '{}'); } catch { return {}; } },
@@ -50,6 +51,8 @@ function startScene(sc, onEnd) {
 
 // ── 화면 전환 ─────────────────────────────────────────
 function showMenu() {
+  lesson?.stop();
+  $('#lesson').hidden = true;
   $('#menu').hidden = false;
   $('#quiz').hidden = true;
   $('#lab').hidden = true;
@@ -61,10 +64,11 @@ function showMenu() {
   const prog = store.get();
   $('#chapters').innerHTML = CHAPTERS.map((c) => {
     const p = prog['ch' + c.n];
-    const badge = p ? `<span class="badge">${p.best}/10</span>` : '';
+    const badge = p ? `<span class="badge">${p.best}/${p.total || 10}</span>` : '';
     return `<button class="ch ${c.ready ? '' : 'locked'}" data-n="${c.n}" ${c.ready ? '' : 'disabled'}>
-      <span class="num">${c.n}장</span><span class="t">${c.title}</span>${c.ready ? badge : '<span class="soon">준비 중</span>'}</button>`;
+      <span class="num">${c.n}장</span><span class="t">${c.title}</span>${c.ready ? badge : '<span class="soon">준비 중</span>'}<span class="watch" data-w="${c.n}" title="규칙 영상 보기">📺 영상</span></button>`;
   }).join('');
+  $('#chapters').querySelectorAll('.watch').forEach((w) => (w.onclick = (e) => { e.stopPropagation(); if (cast) openLesson(+w.dataset.w); }));
   $('#chapters').querySelectorAll('button.ch:not(.locked)').forEach((b) => (b.onclick = () => openChapter(+b.dataset.n)));
   if (cast) { cast.resetLineup(); cast.setZone(1, 0.5, false); }
   stage.setCamera('tour');
@@ -75,8 +79,44 @@ function showMenu() {
 
 const quiz = { n: 0, data: null, i: 0, score: 0, answered: false, sc: null, ans: null };
 
-async function openChapter(n) {
-  const data = await (await fetch(`./data/courses/basic/ch${String(n).padStart(2, '0')}.json`)).json();
+const qCache = {};
+async function loadChapter(n) {
+  if (!qCache[n]) qCache[n] = await (await fetch(`./data/courses/basic/ch${String(n).padStart(2, '0')}.json`)).json();
+  return qCache[n];
+}
+// ── 규칙 영상(장마다 문제 전에) ─────────────────────────
+let lesson = null;
+function openLesson(n) {
+  $('#menu').hidden = true; $('#quiz').hidden = true; $('#lesson').hidden = false;
+  $('#lsTitle').textContent = `${n}장 규칙 영상 · ${CHAPTERS.find((c) => c.n === n).title}`;
+  play.speed = 1;
+  lesson = lesson || new LessonPlayer({
+    stage, cast, startScene, play,
+    loadQuestion: async (ch, i) => (await loadChapter(ch)).questions[i],
+    onShot: (i, total, text) => {
+      $('#lsText').textContent = text;
+      $('#lsBar i').style.width = `${((i + 1) / total) * 100}%`;
+      $('#lsPrev').disabled = i === 0;
+      $('#lsPause').textContent = '⏸ 멈춤';
+      $('#lsQuiz').className = i === total - 1 ? 'end' : 'go';
+    },
+    onEnd: () => { $('#lsText').textContent = '규칙을 다 봤어요! 이제 문제를 풀며 심판이 되어 볼까요?'; $('#lsQuiz').className = 'end'; },
+  });
+  const voiceLabel = () => { $('#lsSound').textContent = lesson.canSpeak ? (lesson.sound ? '🔊 목소리 켬' : '🔇 목소리 끔') : '🔇 목소리 없음'; $('#lsSound').disabled = !lesson.canSpeak; };
+  voiceLabel(); setTimeout(voiceLabel, 800);
+  $('#lsSound').onclick = () => { lesson.setSound(!lesson.sound); voiceLabel(); };
+  $('#lsPrev').onclick = () => lesson.go(lesson.i - 1);
+  $('#lsNext').onclick = () => lesson.go(lesson.i + 1);
+  $('#lsPause').onclick = () => { lesson.pause(!lesson.paused); $('#lsPause').textContent = lesson.paused ? '▶ 계속' : '⏸ 멈춤'; };
+  $('#lsHome').onclick = () => { lesson.stop(); $('#lesson').hidden = true; showMenu(); };
+  $('#lsQuiz').onclick = () => { lesson.stop(); $('#lesson').hidden = true; openChapter(n, { skipLesson: true }); };
+  const prog = store.get(); prog['seen' + n] = true; store.set(prog);
+  lesson.start(n);
+}
+
+async function openChapter(n, { skipLesson = false } = {}) {
+  if (!skipLesson && LESSONS[n] && !store.get()['seen' + n]) { openLesson(n); return; }   // 처음 여는 장은 규칙 영상부터
+  const data = await loadChapter(n);
   Object.assign(quiz, { n, data, i: 0, score: 0 });
   $('#menu').hidden = true;
   $('#quiz').hidden = false;
@@ -84,6 +124,7 @@ async function openChapter(n) {
   $('#intro').textContent = data.intro;
   $('#zoneToggle').hidden = n !== 2;
   $('#endBtns').hidden = true;
+  $('#rewatch').onclick = () => openLesson(n);
   showQuestion();
 }
 
@@ -104,8 +145,11 @@ function showQuestion() {
   if (quiz.n === 3) ask = `지금 볼카운트는 ${q.start.balls}볼 ${q.start.strikes}스트라이크예요. 이번 공 뒤에 어떻게 될까요?`;
   if (quiz.n === 4) ask = `${q.ask} 페어일까요, 파울일까요?`;
   $('#ask').textContent = ask;
-  $('#count').hidden = quiz.n !== 3;
+  // 볼카운트·아웃·주자 표시판
+  const st0 = q.start || q.state || q.spec?.state;
+  $('#count').hidden = !(quiz.n === 3 || (quiz.n >= 5 && st0));
   if (quiz.n === 3) drawCount(q.start.balls, q.start.strikes, 0);
+  else if (st0) drawCount(st0.balls || 0, st0.strikes || 0, st0.outs || 0, st0.bases);
   const sc = quiz.sc = CHAPTER_SCENES[quiz.n](cast, q, quiz.data);
   stage.setCamera(sc.camera || 'broadcast');
   markCamButton(sc.camera || 'broadcast');
@@ -125,9 +169,11 @@ function showQuestion() {
   startScene(sc, () => setButtons(quiz.ans.options, true));
 }
 
-function drawCount(b, s, o) {
+function drawCount(b, s, o, bases) {
   const dots = (n, max, cls) => Array.from({ length: max }, (_, k) => `<i class="${k < n ? cls : ''}"></i>`).join('');
-  $('#count').innerHTML = `<div><b>B</b>${dots(b, 3, 'g')}</div><div><b>S</b>${dots(s, 2, 'y')}</div><div><b>O</b>${dots(o, 2, 'r')}</div>`;
+  const on = (k) => (bases && bases[k - 1] ? 'on' : '');
+  const dia = bases ? `<div class="dia"><span class="b2 ${on(2)}"></span><span class="b3 ${on(3)}"></span><span class="b1 ${on(1)}"></span></div>` : '';
+  $('#count').innerHTML = `${dia}<div><b>B</b>${dots(b, 3, 'g')}</div><div><b>S</b>${dots(s, 2, 'y')}</div><div><b>O</b>${dots(Math.min(o, 3), o >= 3 ? 3 : 2, 'r')}</div>`;
 }
 
 function answer(choice) {
@@ -148,6 +194,12 @@ function answer(choice) {
   const head = ok ? '맞았어요!' : `아쉬워요. 정답은 「${q.type === 'pick' ? quiz.ans.label : quiz.ans.correct}」이에요.`;
   fb.innerHTML = `<strong>${head}</strong><p>${q.explain}</p><small>근거: ${q.rule}</small>`;
   if (quiz.n === 3 && quiz.ans.result) drawCount(quiz.ans.result.state.balls, quiz.ans.result.state.strikes, quiz.ans.result.state.outs);
+  // 5장부터: 플레이가 끝난 뒤의 아웃·주자로 표시판을 바꿈(공수 교대면 3아웃)
+  const after = quiz.ans.plan ? { st: quiz.ans.plan.result.state, s0: quiz.ans.plan.startState } : quiz.ans.result?.state ? { st: quiz.ans.result.state, s0: null } : null;
+  if (quiz.n >= 5 && after) {
+    const over = after.s0 && (after.st.half !== after.s0.half || after.st.inning !== after.s0.inning);
+    drawCount(after.st.balls, after.st.strikes, over ? 3 : after.st.outs, over ? [0, 0, 0] : after.st.bases);
+  }
   if (quiz.n === 1) cast.labelAll('#ffffff');
   if (quiz.sc?.reveal && stage.cameraName === 'umpire') { stage.setCamera('broadcast'); markCamButton('broadcast'); }
   quiz.sc?.reveal?.(quiz.ans);
@@ -159,13 +211,13 @@ function next() {
   if (quiz.i + 1 < quiz.data.questions.length) { quiz.i++; showQuestion(); return; }
   const prog = store.get();
   const key = 'ch' + quiz.n;
-  prog[key] = { best: Math.max(prog[key]?.best || 0, quiz.score), last: quiz.score };
+  prog[key] = { best: Math.max(prog[key]?.best || 0, quiz.score), last: quiz.score, total: quiz.data.questions.length };
   store.set(prog);
   $('#progress').querySelectorAll('i').forEach((i) => (i.className = 'done'));
-  $('#ask').textContent = `${quiz.n}장을 마쳤어요! 10문제 중 ${quiz.score}문제를 맞혔어요.`;
+  $('#ask').textContent = `${quiz.n}장을 마쳤어요! ${quiz.data.questions.length}문제 중 ${quiz.score}문제를 맞혔어요.`;
   $('#answers').innerHTML = '';
   $('#feedback').hidden = true;
-  $('#hint').textContent = quiz.score >= 8 ? '배지를 얻었어요. 다음 장에 도전해 볼까요?' : '설명을 다시 읽고 한 번 더 도전해 보세요.';
+  $('#hint').textContent = quiz.score >= Math.ceil(quiz.data.questions.length * 0.8) ? '배지를 얻었어요. 다음 장에 도전해 볼까요?' : '설명을 다시 읽고 한 번 더 도전해 보세요.';
   $('#next').hidden = true;
   $('#endBtns').hidden = false;
   const nxt = CHAPTERS.find((c) => c.n === quiz.n + 1 && c.ready);
@@ -346,6 +398,14 @@ document.addEventListener('keydown', (e) => {
     if (k === 'r') $('#replay').click();
     else if (k === 's') $('#slow').click();
     else if (k === 'escape') showMenu();
+    return;
+  }
+  if (!$('#lesson').hidden && lesson) {
+    if (k === ' ') { e.preventDefault(); $('#lsPause').click(); }
+    else if (k === 'arrowright') $('#lsNext').click();
+    else if (k === 'arrowleft') $('#lsPrev').click();
+    else if (k === 'escape') $('#lsHome').click();
+    else if (k === 'enter') $('#lsQuiz').click();
     return;
   }
   if (!$('#lab').hidden) {

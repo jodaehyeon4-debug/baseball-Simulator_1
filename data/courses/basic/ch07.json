@@ -1,0 +1,157 @@
+{
+ "chapter": 7,
+ "title": "볼넷·몸에 맞는 공",
+ "intro": "볼 4개(볼넷)나 몸에 맞는 공이면 타자는 그냥 1루로 가요. 밀려나는 주자만 한 베이스씩!",
+ "questions": [
+  {
+   "type": "pitch",
+   "state": {
+    "balls": 3,
+    "strikes": 1
+   },
+   "pitch": "ball",
+   "answer": "bases",
+   "ask": "3볼에서 또 볼! 주자는 어디에 있을까요?",
+   "show": {
+    "x": 0.45,
+    "z": 0.7
+   },
+   "rule": "5.05(b)(1)",
+   "explain": "볼이 4개면 볼넷: 타자는 1루로 가요.",
+   "expect": "1루"
+  },
+  {
+   "type": "pitch",
+   "state": {
+    "balls": 3,
+    "strikes": 0,
+    "bases": [
+     1,
+     0,
+     0
+    ]
+   },
+   "pitch": "ball",
+   "answer": "bases",
+   "ask": "1루에 주자가 있을 때 볼넷. 주자는?",
+   "show": {
+    "x": -0.5,
+    "z": 0.9
+   },
+   "rule": "5.06(b)(3)",
+   "explain": "타자가 1루로 오니 1루 주자는 밀려서 2루로 가요.",
+   "expect": "1·2루"
+  },
+  {
+   "type": "pitch",
+   "state": {
+    "balls": 3,
+    "strikes": 2,
+    "bases": [
+     0,
+     1,
+     0
+    ]
+   },
+   "pitch": "ball",
+   "answer": "bases",
+   "ask": "2루에만 주자가 있을 때 볼넷. 2루 주자도 갈까요?",
+   "show": {
+    "x": 0.5,
+    "z": 0.6
+   },
+   "rule": "5.06(b)(3)",
+   "explain": "1루가 비어 있으니 2루 주자는 밀려나지 않아요. 그대로 2루, 타자는 1루.",
+   "expect": "1·2루"
+  },
+  {
+   "type": "pitch",
+   "state": {
+    "balls": 3,
+    "strikes": 1,
+    "bases": [
+     1,
+     0,
+     1
+    ]
+   },
+   "pitch": "ball",
+   "answer": "bases",
+   "ask": "1루·3루에 주자가 있을 때 볼넷. 주자는?",
+   "show": {
+    "x": 0,
+    "z": 1.3
+   },
+   "rule": "5.06(b)(3)",
+   "explain": "1루 주자는 밀려 2루로, 3루 주자는 밀리지 않아 그대로: 만루가 돼요.",
+   "expect": "만루"
+  },
+  {
+   "type": "pitch",
+   "state": {
+    "balls": 3,
+    "strikes": 1,
+    "bases": [
+     1,
+     1,
+     1
+    ]
+   },
+   "pitch": "ball",
+   "answer": "runs",
+   "ask": "만루에서 볼넷! 몇 점이 날까요?",
+   "show": {
+    "x": -0.45,
+    "z": 0.5
+   },
+   "rule": "5.06(b)(3)",
+   "explain": "모두 한 베이스씩 밀려서 3루 주자가 홈을 밟아요: 밀어내기 1점.",
+   "expect": "1점"
+  },
+  {
+   "type": "hbp",
+   "hbp": {
+    "swung": false,
+    "inZone": false,
+    "triedToAvoid": true
+   },
+   "ask": "타자가 피하려 했는데 공이 팔에 맞았어요(존 밖, 스윙 안 함).",
+   "show": {
+    "avoid": true
+   },
+   "rule": "5.05(b)(2)",
+   "explain": "피하려 했는데 맞으면 몸에 맞는 공: 타자는 1루로 가요.",
+   "expect": "몸에 맞는 공: 타자 1루로"
+  },
+  {
+   "type": "hbp",
+   "hbp": {
+    "swung": true,
+    "inZone": false,
+    "triedToAvoid": true
+   },
+   "ask": "타자가 스윙하다가 공이 손에 맞았어요.",
+   "show": {
+    "swing": true
+   },
+   "rule": "5.05(b)(2)",
+   "explain": "스윙했으면 몸에 맞아도 스트라이크예요.",
+   "expect": "스트라이크"
+  },
+  {
+   "type": "hbp",
+   "hbp": {
+    "swung": false,
+    "inZone": false,
+    "triedToAvoid": false
+   },
+   "ask": "공이 오는데 타자가 피하지 않고 일부러 몸을 내밀었어요.",
+   "show": {
+    "lean": true
+   },
+   "rule": "5.05(b)(2)",
+   "explain": "피하려 하지 않으면 1루로 갈 수 없고 볼이 돼요.",
+   "expect": "볼(1루로 못 감)"
+  }
+ ]
+}

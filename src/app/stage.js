@@ -265,6 +265,9 @@ export class Stage {
     top: { pos: () => fromUV(38, 0.01, 120), look: () => fromUV(38, 0, 0), fov: 50, label: '위에서' },
     first: { pos: () => v3(27, -11, 4.5), look: () => v3(11, 9, 1), fov: 50, label: '1루 쪽' },   // 1루 더그아웃 앞(관중석 안쪽)
     third: { pos: () => v3(-11, 27, 4.5), look: () => v3(9, 11, 1), fov: 50, label: '3루 쪽' },
+    lsInfield: { pos: () => fromUV(-19, 0, 20), look: () => fromUV(15, 0, -4), fov: 50, label: '내야(영상)' },   // 규칙 영상: 자막 상자 위로 홈이 보이게
+    lsHigh: { pos: () => fromUV(-40, 0, 42), look: () => fromUV(38, 0, -14), fov: 52, label: '전체(영상)' },
+    infield: { pos: () => fromUV(-16, 0, 15), look: () => fromUV(19, 0, 0), fov: 52, label: '내야 전체' },
     pick: { pos: () => fromUV(-34, 0, 50), look: () => fromUV(36, 0, -8), fov: 44, label: '수비 위치 보기' },   // 1장: 9명이 모두 크게 보이게
     tour: { pos: () => fromUV(-38, 0, 30), look: () => fromUV(40, 0, 0), fov: 55, label: '야구장 전체' },
     side: { pos: () => fromUV(8.5, 15, 1.6), look: () => fromUV(8.5, 0, 1.2), fov: 48, label: '옆에서(공 궤적)' },
