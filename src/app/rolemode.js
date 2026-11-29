@@ -53,6 +53,7 @@ export class RoleMode {
     this.stats = { good: 0, total: 0, by: {}, pa: [], halves: [] };
     this.half0 = { key: this.halfKey(), good0: 0, total0: 0, runs: this.runsNow() };
     this.guess = this.nextGuess = null;
+    this.pitches = 0;
     if (role === 'fielder' || role === 'runner') this.nextSituation();
     else this.nextPitch();
   }
@@ -80,7 +81,8 @@ export class RoleMode {
     const on = (k) => (g.bases[k - 1] ? 'on' : '');
     $('#rlBoard').innerHTML = `<div class="sb-l"><b>${g.half === 'top' ? '▲' : '▼'}${g.inning}</b><span>원정 ${g.score.away} : ${g.score.home} 홈</span></div>
       <div class="dia"><span class="b2 ${on(2)}"></span><span class="b3 ${on(3)}"></span><span class="b1 ${on(1)}"></span></div>
-      <div class="cnt"><div><b>B</b>${dots(g.balls, 3, 'g')}</div><div><b>S</b>${dots(g.strikes, 2, 'y')}</div><div><b>O</b>${dots(g.outs, 2, 'r')}</div></div>`;
+      <div class="cnt"><div><b>B</b>${dots(g.balls, 3, 'g')}</div><div><b>S</b>${dots(g.strikes, 2, 'y')}</div><div><b>O</b>${dots(g.outs, 2, 'r')}</div></div>
+      ${this.role === 'pitcher' || this.role === 'catcher' ? `<div class="sb-l" title="투구 수가 60개를 넘으면 제구가 흔들려요"><b>${this.pitches || 0}</b><span>투구 수${(this.pitches || 0) > 60 ? ' 😓' : ''}</span></div>` : ''}`;
   }
   log(html, cls = '') {
     const el = document.createElement('div'); el.className = 'rl-item ' + cls; el.innerHTML = html;
@@ -345,7 +347,10 @@ export class RoleMode {
     const g = this.game, r = this.r, prev = this.history.at(-1) || null;
     const [col, row] = this.sel.cell;
     const call = { pitch: this.sel.pitch, col, row };
-    const skill = this.role === 'catcher' ? 0.85 : 1.0;          // 포수 모드: 컴퓨터 투수가 조금 더 빗나감
+    this.pitches = (this.pitches || 0) + 1;
+    // 체력: 투구 수가 60개를 넘으면 제구가 조금씩 흔들림(100개쯤에서 약 25% 더 빗나감)
+    const tired = 1 + Math.max(0, this.pitches - 60) / 160;
+    const skill = (this.role === 'catcher' ? 0.85 : 1.0) / tired;   // 포수 모드: 컴퓨터 투수가 조금 더 빗나감
     const [x, z] = A.execute(call.pitch, A.gridTarget(col, row), r, skill);
     const zone = A.attackZone(x, z);
     const tips = A.adviseSequence(g, call, prev && { ...prev, col: prev.col, row: prev.row }, A.attackZone(...A.gridTarget(col, row)));
