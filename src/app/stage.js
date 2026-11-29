@@ -273,7 +273,9 @@ export class Stage {
     tour: { pos: () => fromUV(-38, 0, 30), look: () => fromUV(40, 0, 0), fov: 55, label: '야구장 전체' },
     side: { pos: () => fromUV(8.5, 15, 1.6), look: () => fromUV(8.5, 0, 1.2), fov: 48, label: '옆에서(공 궤적)' },
     plate: { pos: () => fromUV(-1.25, 0, 1.2), look: () => fromUV(10, 0, 1.15), fov: 46, label: '포수 눈높이' },   // 포수 자리(연구실에서는 포수를 숨김)
+    eye: { pos: () => Stage.eye.pos.clone(), look: () => Stage.eye.look.clone(), fov: 60, label: '내 자리' },   // 선수 되어 보기: 그때그때 정하는 선수 눈높이
   };
+  static eye = { pos: fromUV(-16, 0, 15), look: fromUV(19, 0, 0) };
 
   setCamera(name, { instant = false } = {}) {
     const p = Stage.PRESETS[name];

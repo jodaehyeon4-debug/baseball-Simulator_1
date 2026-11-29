@@ -3,12 +3,12 @@
 // 구종 목록 버튼, 타이밍 판정(빠름·완벽·늦음), 위쪽 점수판(볼카운트·아웃·주자 다이아몬드).
 // 판정·확률은 src/play/atbat.js(조사한 수치) + plan.js·rules.js(판정 엔진).
 import * as THREE from 'three';
-import { v3, fromUV } from './stage.js';
+import { v3, fromUV, Stage } from './stage.js';
 import { sampleAt, simulate, launch, aimWithSpin } from '../play/physics.js';
 import { PITCHES, spinVector } from '../play/pitches.js';
 import { toEngine } from './chapters.js';
 import { placeRunners, playAfterContact } from './plays.js';
-import { planPlay } from '../play/plan.js';
+import { planPlay, FIELD_POS } from '../play/plan.js';
 import * as A from '../play/atbat.js';
 import * as R from '../rules.js';
 import { sfx } from './sfx.js';
@@ -161,6 +161,7 @@ export class RoleMode {
     sc.swing = (atT) => {                                   // 스윙 시작(사람 타자는 누른 순간)
       if (sc.swingAt !== null) return;
       sc.swingAt = atT;
+      cast.batter.batAim = v3(cross.x, cross.y, cross.h);          // 방망이 끝이 공이 지나는 곳으로
       cast.batter.play('Swing', { fade: 0.06 });
     };
     sc.addAfter = (after, extraEvents = []) => {            // 맞은 뒤 장면을 이어 붙임
@@ -419,6 +420,14 @@ export class RoleMode {
     if (role === 'fielder') return this.fielderSituation();
     return this.runnerSituation();
   }
+  // 수비수 눈높이: (x, y)에 선 선수의 등 뒤 조금 위에서 내야 가운데를 봄
+  eyeBehind(x, y, back = 7, h = 6) {
+    const d = Math.hypot(x, y) || 1, ux = x / d, uy = y / d;
+    const far = d > 45;                                       // 외야수: 더 높이, 더 뒤에서
+    const [cx, cy] = uv(far ? 22 : 15, 0);
+    Stage.eye.pos = v3(x + ux * (far ? 9 : back), y + uy * (far ? 9 : back), far ? 10 : h);
+    Stage.eye.look = v3(cx * 0.75 + x * 0.25, cy * 0.75 + y * 0.25, 0);
+  }
   // 수비: 공을 잡는 순간 멈추고 '어디로 던질까'
   fielderSituation() {
     const { base, k } = this.sit;
@@ -430,14 +439,32 @@ export class RoleMode {
     const results = options.map(([label, th]) => { const p = planPlay({ ...base, throws: th }); const outs = p.events.filter((e) => e.type === 'out').length; return { label, th, p, outs, runs: p.result.runs, score: outs - p.result.runs * 1.3 - th.length * 0.01 }; });
     const best = results.reduce((a, b) => (b.score > a.score ? b : a));
     this.sitRes = { results, best };
-    // 1) 잡는 순간까지 재생
+    const me = none.catch.by, POS = ['', '투수', '포수', '1루수', '2루수', '3루수', '유격수', '좌익수', '중견수', '우익수'];
+    const where = k.bases.some(Boolean) ? `주자 ${k.bases.map((b, i) => (b ? i + 1 : '')).filter(Boolean).join('·')}루` : '주자 없음';
+    // 1) 잡는 순간까지 재생: 내 자리 등 뒤에서 봄
+    this.eyeBehind(...FIELD_POS[me]);
     const pre = this.atBatToContact(none, none.catch.t - 0.05, () => {
-      $('#rlPanel').innerHTML = `<div class="rl-help"><b>${none.catch.by}번(${['', '투수', '포수', '1루수', '2루수', '3루수', '유격수', '좌익수', '중견수', '우익수'][none.catch.by]})</b>이 공을 잡았어요! 어디로 던질까요? 주자들이 어디로 뛰는지 보세요.</div>
+      this.eyeBehind(none.catch.x, none.catch.y, 6, 5);
+      this.stage.setCamera('eye');
+      this.labelRunners(none);
+      $('#rlPanel').innerHTML = `<div class="rl-help"><b>내가 잡았어요!</b> (${where} · ${this.game.outs}아웃) 주자들이 어디쯤 왔는지 보고, 어디로 던질지 골라요.</div>
         <div class="opts">${results.map((x, i) => `<button data-i="${i}"><kbd>${i + 1}</kbd> ${x.label}</button>`).join('')}</div>`;
       $('#rlPanel').querySelectorAll('.opts button').forEach((b) => (b.onclick = () => this.fielderChoose(+b.dataset.i)));
       this.keyPitch = (key) => { const i = +key - 1; if (results[i]) this.fielderChoose(i); };
     });
+    this.stage.setCamera('eye');
+    this.cast.f[me].setLabel('나', '#ffe14d');
+    $('#rlPanel').innerHTML = `<div class="rl-help">나는 <b>${me}번 ${POS[me]}</b>! ${where} · ${this.game.outs}아웃. 공이 오면 어디로 던질지 미리 생각해 둬요.</div>`;
     this.cur = { pre };
+  }
+  // 멈춘 순간 주자 머리 위 이름표(어느 주자가 어디로 뛰는지)
+  labelRunners(plan) {
+    const name = { B: '타자', 1: '1루 주자', 2: '2루 주자', 3: '3루 주자' };
+    const P = { B: this.cast.batter, 1: this.cast.runners[0], 2: this.cast.runners[1], 3: this.cast.runners[2] };
+    for (const [k, r] of Object.entries(plan.runners)) {
+      if (k === 'B' && r.to === 0) continue;
+      P[k]?.setLabel(r.to > r.from || k === 'B' ? `${name[k]}→${r.to === 4 ? '홈' : r.to + '루'}` : `${name[k]}(멈춤)`, r.to > r.from || k === 'B' ? '#9fd3ff' : '#d0d6dc');
+    }
   }
   fielderChoose(i) {
     const { results, best } = this.sitRes;
@@ -447,7 +474,7 @@ export class RoleMode {
       const g = this.game, res = ch.p.result;
       const good = ch.score >= best.score - 1e-6;
       this.stats.total++; if (good) this.stats.good++;
-      this.tally(g.bases.some(Boolean) ? `주자 ${g.bases.map((b, k) => (b ? k + 1 : '')).join('')}루 상황` : '주자 없음', good);
+      this.tally(g.bases.some(Boolean) ? `주자 ${g.bases.map((b, k) => (b ? k + 1 : '')).filter(Boolean).join('·')}루 상황` : '주자 없음', good);
       Object.assign(g, { outs: res.state.outs, bases: res.state.bases, score: res.state.score, inning: res.state.inning, half: res.state.half });
       const desc = `${ch.label}: 아웃 ${ch.outs}개${ch.runs ? `, ${ch.runs}점 줌` : ''}`;
       const why = good ? '가장 좋은 선택이에요!' : `더 좋은 선택: <b>${best.label}</b>(아웃 ${best.outs}개${best.runs ? `, ${best.runs}점` : ''}).`;
@@ -524,6 +551,7 @@ export class RoleMode {
       this.lastAfter = aft;
     } });
     const ev = sc.events.find((e) => e.t === sc.tCross - 0.001); ev.t = sc.tCross - CONTACT_T - 0.02;
+    if (this.role === 'fielder') this.cast.f[plan.catch.by]?.setLabel('나', '#ffe14d');
     this.startScene(sc, () => { this.lastAfter?.reveal(); onEnd(); });
     // 멈춘 곳까지 빨리 감기(사건은 순서대로 바로 실행)
     const t0 = this.pauseT || 0;

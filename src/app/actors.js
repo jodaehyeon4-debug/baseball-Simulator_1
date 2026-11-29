@@ -24,6 +24,9 @@ export const clean = (n) => n.replace(/[\[\]\.:\/\s]/g, '');   // GLTFLoader는 
 const ALL_GEAR = new Set(Object.values(GEAR).flat().map(clean));
 const matCache = new Map();
 const DEG = Math.PI / 180;
+const SWING_CONTACT = 14 / 30;   // Swing 동작에서 맞는 순간(초)
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
+const _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion(), _q5 = new THREE.Quaternion();
 const smooth = (x, a, b) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 // 역할별 기본 손 모양(따로 그립을 정하지 않았을 때)
 const HANDS = {
@@ -184,7 +187,41 @@ export class Player {
     }
     this.breathe();
     this.driveMuscles();
+    this.aimBat();
   }
+  // 스윙 때 방망이 끝이 실제 공 쪽을 지나가게: 맞는 순간(14프레임) 앞뒤로만 손목 각을 살짝 보정
+  //   batAim = 공이 홈을 지나는 점(월드). 동작 자체는 그대로 두고 방망이(손에 붙은 메시)만 돌림
+  aimBat() {
+    const bat = this.parts.Bat;
+    if (!bat) return;
+    if (!this.batBase) {
+      this.batBase = { q: bat.quaternion.clone(), p: bat.position.clone() };
+      bat.geometry.computeBoundingBox();
+      const bb = bat.geometry.boundingBox, sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+      const ax = sz.x > sz.y && sz.x > sz.z ? 'x' : sz.y > sz.z ? 'y' : 'z';
+      this.batEnds = [c.clone(), c.clone()]; this.batEnds[0][ax] = bb.min[ax]; this.batEnds[1][ax] = bb.max[ax];
+    }
+    bat.quaternion.copy(this.batBase.q); bat.position.copy(this.batBase.p);
+    const a = this.current;
+    if (!this.batAim || !bat.visible || !a || a.getClip().name !== 'Swing') return;
+    const w = Math.exp(-(((a.time - SWING_CONTACT) / 0.09) ** 2));
+    if (w < 0.02) return;
+    this.obj.updateMatrixWorld(true);
+    const hand = this.worldOf('hand.R');
+    const e0 = bat.localToWorld(_v.copy(this.batEnds[0])), e1 = bat.localToWorld(_v2.copy(this.batEnds[1]));
+    const tip = e0.distanceTo(hand) > e1.distanceTo(hand) ? e0 : e1;
+    const cur = _v3.copy(tip).sub(hand).normalize();
+    const want = this.batAim.clone().sub(hand).normalize();
+    const ang = cur.angleTo(want), cap = 32 * DEG;                    // 너무 먼 공(땅에 박히는 공 등)은 30°쯤까지만 따라감
+    const dq = _q4.setFromUnitVectors(cur, want).slerp(_q5.identity(), 1 - w * Math.min(1, cap / Math.max(ang, 1e-3)));
+    // 손을 축으로 돌림: 새 월드 자세 = dq·지금, 새 위치 = 손 + dq·(지금 위치 − 손)
+    const q = bat.getWorldQuaternion(_q3), pos = bat.getWorldPosition(new THREE.Vector3());
+    const newPos = pos.sub(hand).applyQuaternion(dq).add(hand);
+    const newQ = dq.multiply(q);
+    bat.position.copy(bat.parent.worldToLocal(newPos));
+    bat.quaternion.copy(bat.parent.getWorldQuaternion(_q5).invert().multiply(newQ));
+  }
+
   applyGrip(side, grip, w, dt) {
     if (!grip) return;
     const k = dt == null ? 1 : 1 - Math.exp(-dt / 0.045);     // 손가락이 새 모양으로 옮겨 가는 빠르기(약 0.05초)

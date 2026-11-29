@@ -12,6 +12,7 @@ export const FIELD_POS = {   // 수비 위치(엔진 좌표)
   7: [28, 80], 8: [68, 68], 9: [80, 28],
 };
 export const CONTACT = [...uv(0.25, 0), 0.85];        // 타구가 시작되는 곳(엔진 x, y, 높이)
+export const BATTER_SPOT = [-0.28, -0.74];   // 오른손 타자 서는 자리(u, v): 스윙 동작에서 방망이가 맞는 점(CONTACT)에 오도록
 export const T = {
   react: 0.3,            // 수비가 타구를 보고 출발
   batterGo: 0.85,        // 타자가 스윙을 마치고 1루로 출발
@@ -228,6 +229,7 @@ export function runnerAt(r, t) {
   const tt = Math.min(t, stopT);
   const pos = posOnPath(r, tt);
   const last = r.ts[r.ts.length - 1];
+  if (r.pts.length < 2) return { pos, moving: false, dir: [0, 1] };   // 제자리에 있는 주자(점 하나짜리 길)
   const i = Math.max(0, Math.min(r.pts.length - 2, r.ts.findIndex((x) => x > tt) - 1));
   const dir = [r.pts[i + 1][0] - r.pts[i][0], r.pts[i + 1][1] - r.pts[i][1]];
   return { pos, moving: tt > r.ts[0] && tt < last && t < stopT, dir };

@@ -6,7 +6,7 @@ import { simulate, sampleAt, launch, aimPitch, R as BALL_R } from '../play/physi
 import { MOUND_CENTER, MOUND_R } from '../play/field.js';
 import { defensePlay } from './defense.js';
 import * as RULES from '../rules.js';
-import { planPlay } from '../play/plan.js';
+import { planPlay, BATTER_SPOT } from '../play/plan.js';
 import { playAfterContact, placeRunners, walkAfter } from './plays.js';
 import { sfx } from './sfx.js';
 
@@ -75,7 +75,9 @@ export class Cast {
     this.f[1].face(0, 0);
     this.f[2].face(...uv(18, 0));
     this.batter.setHand(this.hands.batter);
-    this.batter.show(true).place(...uv(0.25, -0.95)).face(...uv(0.25, 0.05));
+    this.batter.setRole('batter');                         // 앞 장면에서 주자가 됐으면 헬멧·방망이를 다시
+    this.batter.show(true).place(...uv(...BATTER_SPOT)).face(...uv(BATTER_SPOT[0], 0.05));
+    this.batter.batAim = null;
     this.batter.play('BatStance', { loop: true, fade: 0 });
     this.ump.show(true).place(...uv(-1.75, -0.32)).face(...uv(18, 0));
     this.ump.play('UmpReady', { loop: true, fade: 0 });
@@ -158,7 +160,7 @@ function pitchScene(cast, { x, z, bounced = false, speed = 36, swing = false, af
     { t: RELEASE, fn: () => { cast.f[1].setGrip('R', 'release', 1); cast.ball.spin = aimSpin; } },
   ];
   if (bunt) events.push({ t: 0.25, fn: () => cast.batter.play('Bunt', { fade: 0.25 }) });
-  if (swing) events.push({ t: Math.max(0.05, tCross - CONTACT_T), fn: () => cast.batter.play('Swing', { fade: 0.08 }) });
+  if (swing) events.push({ t: Math.max(0.05, tCross - CONTACT_T), fn: () => { cast.batter.batAim = v3(cross.x, cross.y, cross.h); cast.batter.play('Swing', { fade: 0.08 }); } });
   // 소리: 맞으면 '딱', 아니면 포수 미트 '퍽'(땅에 튄 공은 소리 없이)
   if (afterContact) events.push({ t: tCross, fn: () => sfx.crack(bunt ? 0.4 : 1) });
   else if (!bounced) events.push({ t: tCross + 0.03, fn: () => sfx.pop(1) });
@@ -262,7 +264,7 @@ function advScene(cast, q) {
     sc.update = (t) => {
       up(t);
       if (sh.avoid) { const k = Math.min(1, Math.max(0, (t - (sc.tCross - 0.22)) / 0.2)); B.obj.rotation.y = base - k * 2.1; }
-      if (sh.lean) { const k = Math.min(1, Math.max(0, (t - (sc.tCross - 0.3)) / 0.25)); B.obj.position.copy(v3(...uv(0.25, -0.95 + 0.18 * k))); }
+      if (sh.lean) { const k = Math.min(1, Math.max(0, (t - (sc.tCross - 0.3)) / 0.25)); B.obj.position.copy(v3(...uv(BATTER_SPOT[0], BATTER_SPOT[1] + 0.18 * k))); }
     };
     if (RULES.judgeHitByPitch(q.hbp) === 'hbp') {
       const w = walkAfter(cast, st, sc.tCross + 0.6);

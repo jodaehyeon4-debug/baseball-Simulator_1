@@ -57,3 +57,11 @@ test('ABS 존: 키 180cm 타자 기준 상하 비율 적용', () => {
   assert.equal(R.inStrikeZone({ x: 0, z: 0.75 }, zone), true);
   assert.equal(R.inStrikeZone({ x: 0, z: 1.1 }, zone), false);   // 1.8×0.5635 ≈ 1.014m보다 높음
 });
+
+test('제자리에 있는 주자(점 하나짜리 길)도 위치를 돌려줌', async () => {
+  const { runnerAt } = await import('../src/play/plan.js');
+  const r = { from: 3, to: 3, pts: [[0, 27.4]], ts: [0] };
+  const s = runnerAt(r, 1.5);
+  assert.deepEqual(s.pos, [0, 27.4]);
+  assert.equal(s.moving, false);
+});

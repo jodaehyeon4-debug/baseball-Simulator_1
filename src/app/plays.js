@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { v3 } from './stage.js';
 import { sampleAt } from '../play/physics.js';
-import { planPlay, runnerAt, BASE_POS, FIELD_POS, CONTACT, uv } from '../play/plan.js';
+import { planPlay, runnerAt, BASE_POS, FIELD_POS, CONTACT, uv, BATTER_SPOT } from '../play/plan.js';
 import * as R from '../rules.js';
 import { sfx } from './sfx.js';
 
@@ -163,7 +163,7 @@ export function playAfterContact(cast, plan, tc, marks) {
 export function walkAfter(cast, state, tStart) {
   const r = R.awardForced(state);
   const moves = [];
-  moves.push({ P: cast.batter, from: uv(0.25, -0.95), to: BASE_POS[1], t0: 0.8 });
+  moves.push({ P: cast.batter, from: uv(...BATTER_SPOT), to: BASE_POS[1], t0: 0.8 });
   const b = state.bases;
   if (b[0]) { moves.push({ P: cast.runners[0], from: lead(1), to: BASE_POS[2], t0: 0.6 }); if (b[1]) { moves.push({ P: cast.runners[1], from: lead(2), to: BASE_POS[3], t0: 0.6 }); if (b[2]) moves.push({ P: cast.runners[2], from: lead(3), to: [0, 0], t0: 0.6 }); } }
   const v = 4.2;                                       // 걸어서(천천히 뛰어) 감
