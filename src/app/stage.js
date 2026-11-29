@@ -30,6 +30,12 @@ export class Stage {
     this.controls = new OrbitControls(this.camera, r.domElement);
     this.controls.enableDamping = true;
     this.controls.enabled = false;
+    // 어느 카메라에서든 끌기·휠·두 손가락으로 바로 자유 시점이 됨(지금 보던 곳에서 이어서)
+    Object.assign(this.controls, { zoomToCursor: true, minDistance: 0.3, maxDistance: 320, zoomSpeed: 1.1, rotateSpeed: 0.8, panSpeed: 0.9, screenSpacePanning: true });
+    const grab = () => { if (!this.controls.enabled) this.freeCamera(); };
+    r.domElement.addEventListener('pointerdown', grab, { capture: true });
+    r.domElement.addEventListener('wheel', grab, { capture: true, passive: true });
+    r.domElement.style.touchAction = 'none';
 
     this.addSky();
     const hemi = new THREE.HemisphereLight(0xdfeeff, 0x5d6b3a, 1.1);
@@ -113,7 +119,7 @@ export class Stage {
     }
     if (had !== L.shadows) this.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
     r.shadowMap.needsUpdate = true;
-    this.scene.fog.far = name === 'low' ? 330 : 420;
+    this.scene.fog.far = 420;
     if (this.field) this.tuneField();
     this.sweep(true);
     if (this.container.clientWidth) this.resize();
@@ -259,6 +265,7 @@ export class Stage {
     top: { pos: () => fromUV(38, 0.01, 120), look: () => fromUV(38, 0, 0), fov: 50, label: '위에서' },
     first: { pos: () => v3(27, -11, 4.5), look: () => v3(11, 9, 1), fov: 50, label: '1루 쪽' },   // 1루 더그아웃 앞(관중석 안쪽)
     third: { pos: () => v3(-11, 27, 4.5), look: () => v3(9, 11, 1), fov: 50, label: '3루 쪽' },
+    pick: { pos: () => fromUV(-34, 0, 50), look: () => fromUV(36, 0, -8), fov: 44, label: '수비 위치 보기' },   // 1장: 9명이 모두 크게 보이게
     tour: { pos: () => fromUV(-38, 0, 30), look: () => fromUV(40, 0, 0), fov: 55, label: '야구장 전체' },
     side: { pos: () => fromUV(8.5, 15, 1.6), look: () => fromUV(8.5, 0, 1.2), fov: 48, label: '옆에서(공 궤적)' },
     plate: { pos: () => fromUV(-1.25, 0, 1.2), look: () => fromUV(10, 0, 1.15), fov: 46, label: '포수 눈높이' },   // 포수 자리(연구실에서는 포수를 숨김)
@@ -289,7 +296,11 @@ export class Stage {
     this.cameraName = 'free';
     this.onCamera?.('free');
     this.camTween = null;
-    this.controls.target.copy(this.lastLook || fromUV(10, 0, 0));
+    // 회전 중심: 보던 곳. 너무 멀면(야구장 전체 보기 등) 카메라 앞 적당한 거리로 당겨 와서 돌리기 쉽게
+    const look = (this.lastLook || fromUV(10, 0, 0)).clone();
+    const d = look.distanceTo(this.camera.position);
+    if (d > 60) look.copy(this.camera.position).add(look.sub(this.camera.position).multiplyScalar(60 / d));
+    this.controls.target.copy(look);
     this.controls.enabled = true;
   }
 

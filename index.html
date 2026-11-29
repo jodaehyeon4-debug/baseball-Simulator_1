@@ -79,6 +79,7 @@
   #feedback.ok { background: #e7f4ec; } #feedback.no { background: #fbe9e7; }
   #feedback p { margin: 4px 0; } #feedback small { color: var(--muted); }
   #next { margin-top: 10px; width: 100%; padding: 12px; border: 0; border-radius: 12px; background: var(--grass); color: #fff; font-weight: 700; font-size: 1rem; }
+  #ctrl.pickmode { display: none; }
   #ctrl { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
   #ctrl .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; background: var(--panel); padding: 6px; border-radius: 12px; }
   #ctrl button { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 7px 11px; font-size: .88rem; }
@@ -132,6 +133,7 @@
   <button id="openLab" class="lab-entry"><b>⚾ 구종 연구실</b><span>포심·커브·슬라이더… 그립과 투구폼을 고르고, 공이 어떻게 휘는지 1/40 배속으로 봐요.</span></button>
   <h2>기본 과정</h2>
   <div id="chapters"></div>
+  <div class="opts"><span>투수</span><div id="pHand" class="chips"></div><span>타자</span><div id="bHand" class="chips"></div></div>
   <div class="opts"><span>화질</span><div id="quality" class="chips"></div><button class="tool fs" style="background:#fff;border:1px solid var(--line)">⛶ 전체 화면</button></div>
   <footer>심화·디테일 과정은 준비 중이에요. · <a href="./check.html">판정 엔진 점검표</a></footer>
 </section>
@@ -165,6 +167,7 @@
   <div id="labPanel">
     <h3>구종</h3><div id="labTypes" class="chips"></div>
     <h3>투구폼</h3><div id="labForms" class="chips"></div>
+    <h3>던지는 손</h3><div id="labHand" class="chips"></div>
     <div class="row2"><button id="labThrow" class="big">던지기 ▶</button><button id="labGrip">그립 가까이 보기</button></div>
     <h3>속도</h3><div id="labSpeeds" class="chips"></div>
     <h3>카메라</h3><div id="labCams" class="chips"></div>

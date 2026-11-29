@@ -40,10 +40,11 @@ export class Lab {
   }
 
   // 한 번 던지는 장면
-  scene({ type = 'four', form = 'three', camera = 'plate' }) {
+  scene({ type = 'four', form = 'three', camera = 'plate', hand = 'R' }) {
     const { cast, stage } = this;
     this.clear();
     this.hold = null;
+    cast.hands.pitcher = hand;
     cast.resetLineup();
     for (const n of [3, 4, 5, 6, 7, 8, 9]) cast.f[n].show(false);
     cast.batter.show(false);
@@ -58,9 +59,12 @@ export class Lab {
     const from = toEngine(rel.pos);
     P.play('Idle', { loop: true, fade: 0 });
     const speed = (K.kmh + F.kmh) / 3.6;
-    const [tx, ty] = uv(0.22, TARGET_X[type]);
+    const lefty = hand === 'L';
+    const [tx, ty] = uv(0.22, TARGET_X[type] * (lefty ? -1 : 1));
     const tilt = SLOT_TILT[form] || 0;
-    const aim = aimWithSpin(from, [tx, ty, TARGET_Z[type]], speed, (d) => spinVector(type, d, tilt));
+    // 왼손 투수: 회전도 거울상(엔진 x↔y를 바꾸고 회전 벡터는 부호를 뒤집음 — 회전은 축 벡터라서)
+    const spinFn = lefty ? (d) => { const w = spinVector(type, [d[1], d[0], d[2]], tilt); return [-w[1], -w[0], -w[2]]; } : (d) => spinVector(type, d, tilt);
+    const aim = aimWithSpin(from, [tx, ty, TARGET_Z[type]], speed, spinFn);
     const tr = simulate(from, aim.v0, { spin: aim.spin, airOnly: true, untilU: -0.85, maxT: 3 });
     const ghost = simulate(from, aim.v0, { airOnly: true, untilU: -0.85, maxT: 3 });
     // 무회전 비교선(점선)과 실제 궤적(연한 노랑, 지나간 만큼)
@@ -69,7 +73,7 @@ export class Lab {
     const plateIdx = (traj) => traj.samples.find((s) => (s.x + s.y) * S2 <= 0.22) || traj.samples.at(-1);
     const pReal = plateIdx(tr), pGhost = plateIdx(ghost);
     const vBreak = (pReal.h - pGhost.h) * 100;
-    const hBreak = ((pReal.x - pReal.y) - (pGhost.x - pGhost.y)) * S2 * 100;   // +는 1루 쪽(오른손 투수의 글러브 쪽)
+    const hBreak = ((pReal.x - pReal.y) - (pGhost.x - pGhost.y)) * S2 * 100 * (lefty ? -1 : 1);   // +는 글러브 쪽(오른손 투수는 1루 쪽, 왼손 투수는 3루 쪽)
     // 홈플레이트에서의 두 지점 표시
     const dot = (p, c) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.8 })); m.position.copy(v3(p.x, p.y, p.h)); this.group.add(m); };
     dot(pGhost, 0xb0b8c0);
@@ -89,7 +93,7 @@ export class Lab {
       duration: tRel + tr.end.t + 0.9,
       events,
       camera,
-      info: { type, form, speed: K.kmh + F.kmh, rpm: K.rpm, tilt: K.tilt + tilt, eff: K.eff, vBreak, hBreak, T: tr.end.t },
+      info: { type, form, hand, speed: K.kmh + F.kmh, rpm: K.rpm, tilt: K.tilt + tilt, eff: K.eff, vBreak, hBreak, T: tr.end.t },
       update(t) {
         if (t < tRel) {
           const h = P.ballInHand('R');

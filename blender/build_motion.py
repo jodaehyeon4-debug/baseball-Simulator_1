@@ -178,58 +178,68 @@ clip('BatStance', [(0, STANCE), (20, merge(STANCE, chest=(5, -11, 0), hips=(10, 
 
 # 투구(오른손): 0 셋 → 10 최고 무릎 → 15 손 떨어짐 → 19 스트라이드 → 23 앞발 착지 → 25 팔 최대로 젖힘 → 27 공 놓음
 #              → 31 감속 → 36 팔로스루 → 42 뒷발 착지 → 48 수비 자세
-# 팔 각도(폼)는 주로 몸통 기울기로 만들어짐(위팔은 어깨선 높이에 머묾). lean −= 글러브 쪽으로 기울임(오버핸드), + = 던지는 팔 쪽(언더)
-SLOTS = {   # 몸통 기울기, 공 놓을 때 위팔 벌림, 상체 숙임 추가, 팔로스루 때 팔 높이, 공 놓을 때 골반 높이·디딤다리 길이
-    'over':  dict(lean=-44, abd=112, flex=20, fol=62, hipz=0.74, reach=0.795),
-    'three': dict(lean=-33, abd=103, flex=16, fol=55, hipz=0.735, reach=0.795),
-    'side':  dict(lean=0, abd=88, flex=22, fol=40, hipz=0.70, reach=0.785),
-    'sub':   dict(lean=36, abd=75, flex=44, fol=25, hipz=0.60, reach=0.74),
+# 기준 자료(motion_reference.md 「투구 생체역학」): 보폭 키의 약 75~85%, 착지 때 앞무릎 45°·골반 30° 열림·어깨선 15° 닫힘·
+#   던지는 팔 벌림 90°·팔꿈치 90°·바깥 돌림 약 60°·글러브 팔은 홈 쪽으로 뻗음 / 최대 젖힘 170~180°(팔뚝이 뒤로 눕고 가슴을 내밂) /
+#   공 놓을 때 앞무릎 35°(버팀)·몸통 앞 숙임 약 36°·옆 기울임 약 23°(글러브 쪽)·글러브는 가슴으로 당김·뒷발은 발끝으로 끌림 /
+#   착지→공 놓음 약 0.145초(30fps에서 4프레임) / 팔로스루: 몸통이 깊이 숙여지고 팔이 반대쪽 무릎 바깥까지, 뒷다리가 앞으로 넘어옴
+# 팔 각도(폼)는 주로 몸통 옆 기울기로 만들어짐(위팔 벌림은 90~110°에 머묾). lean −= 글러브 쪽(오버핸드), + = 던지는 팔 쪽(잠수함)
+SLOTS = {   # 몸통 기울기, 위팔 벌림, 상체 숙임 추가, 팔로스루 팔 높이, 공 놓을 때 골반 높이, 착지 때 골반 낮춤, 착지 때 팔(벌림·바깥 돌림·앞뒤)
+    'over':  dict(lean=-46, abd=108, flex=20, fol=60, hipz=0.68, drop=0.48, cock=(92, -66, -18)),
+    'three': dict(lean=-32, abd=100, flex=16, fol=52, hipz=0.66, drop=0.49, cock=(88, -58, -20)),
+    'side':  dict(lean=-4, abd=90, flex=18, fol=40, hipz=0.62, drop=0.52, cock=(78, -38, -26)),
+    'sub':   dict(lean=30, abd=78, flex=44, fol=24, hipz=0.53, drop=0.56, cock=(58, -12, -34)),
 }
 def pitch_keys(slot):
     c = SLOTS[slot]
     ln, fx = c['lean'], c['flex']
     R = dict(root=(0, -90, 0))
     zr = c['hipz']                                           # 공 놓을 때 골반 관절 높이(디딤발 발목 위)
-    xr = math.sqrt(max(0.01, c['reach'] ** 2 - zr ** 2))
-    lift = merge(SET, hips=(0, -14, 0), spine=(-4, -8, 2), chest=(0, -6, 0), neck=(-2, 50, 0), head=(0, 30, 0),
-                 thigh_L=(104, -10, 0), shin_L=112, foot_L=-22, thigh_R=(6, 5, 0), shin_R=14, foot_R=6,
-                 upperarm_L=(36, -18, 10), upperarm_R=(34, -18, 10), forearm_L=118, forearm_R=120)
-    brk = merge(R, dict(hips=(4, -8, 4), spine=(0, -8, 4), chest=(0, -6, 2), neck=(0, 48, 0), head=(0, 30, 0),
-                        leg_L=((0.24, -0.22, -0.50), (0.3, -0.7, 0.6), 15), leg_R=((-0.10, 0.03, -0.78), (0.2, -1, 0)),
-                        upperarm_R=(-6, 20, 10), forearm_R=42, hand_R=(0, 10, 30),
-                        upperarm_L=(46, 36, 10), forearm_L=62))
-    stride = merge(R, dict(hips=(4, 6, 6), spine=(0, -10, 5), chest=(-2, -10, 3), neck=(0, 46, 0), head=(0, 30, 0),
-                           leg_L=((0.46, -0.10, -0.55), (0.4, -0.3, 0.9), 8), leg_R=((-0.40, 0.04, -0.68), (0.3, -0.8, -0.3)),
-                           upperarm_R=(-30, 48, 20), forearm_R=30, hand_R=(0, 15, 30),
-                           upperarm_L=(22, 84, 20), forearm_L=24))
-    strike = merge(R, dict(hips=(6, 34, 2), spine=(-2, -14, ln * 0.1), chest=(-5, -16, ln * 0.1), neck=(0, 36, 0), head=(0, 28, 0),
-                           leg_L=((0.48, -0.06, -0.60), (0.5, -0.2, 1.0)), leg_R=((-0.62, 0.06, -0.58), (0.4, -0.5, -0.5), 25),
-                           upperarm_R=(-18, 90, -58), forearm_R=98, hand_R=(0, 20, 10),
-                           upperarm_L=(12, 78, 30), forearm_L=64))
-    mer = merge(R, dict(hips=(10, 70, 0), spine=(-4, 0, ln * 0.3), chest=(-12, 6, ln * 0.35), neck=(4, 6, -ln * 0.3), head=(0, 4, 0),
-                        leg_L=((0.38, -0.06, -0.66), (0.5, -0.2, 1.0)), leg_R=((-0.72, 0.10, -0.52), (0.3, -0.3, -0.8), 45),
-                        upperarm_R=(6, c['abd'] - 4, -152), forearm_R=92, hand_R=(0, 42, 0),
-                        upperarm_L=(6, 26, 10), forearm_L=118))
-    release = merge(R, dict(hips=(14 + fx * 0.3, 84, 0), spine=(fx * 0.55, 8, ln * 0.45), chest=(fx * 0.55, 12, ln * 0.55),
+    xr = math.sqrt(max(0.01, 0.81 ** 2 - zr ** 2))          # 앞무릎 약 35° 굽힘
+    zd = c['drop']                                           # 착지 때 골반 관절~발목 높이(낮을수록 보폭이 김)
+    xl = math.sqrt(max(0.01, 0.775 ** 2 - zd ** 2))         # 앞다리: 무릎 45° 굽힘
+    xb = math.sqrt(max(0.01, 0.825 ** 2 - (zd - 0.03) ** 2))  # 뒷다리: 거의 펴고 뒤꿈치를 듦
+    ca, ce, cf = c['cock']
+    zb = -(zr + 0.085 - 0.11)                                # 공 놓을 때 뒷발 발목 높이(발끝으로 땅을 끎)
+    xbr = math.sqrt(max(0.01, 0.825 ** 2 - zb ** 2))
+    lift = merge(SET, hips=(-2, -18, 0), spine=(-5, -8, 2), chest=(0, -6, 0), neck=(-2, 52, 0), head=(0, 30, 0),
+                 thigh_L=(112, -14, 0), shin_L=118, foot_L=-25, thigh_R=(4, 5, 0), shin_R=12, foot_R=5,
+                 upperarm_L=(30, -16, 10), upperarm_R=(28, -16, 10), forearm_L=112, forearm_R=114)
+    brk = merge(R, dict(hips=(2, -14, 4), spine=(-2, -8, 4), chest=(0, -6, 2), neck=(0, 50, 0), head=(0, 30, 0),
+                        leg_L=((0.22, -0.24, -0.46), (0.3, -0.7, 0.6), 18), leg_R=((-0.08, 0.03, -0.80), (0.2, -1, 0)),
+                        upperarm_R=(-8, 18, 10), forearm_R=40, hand_R=(0, 10, 30),
+                        upperarm_L=(40, 30, 10), forearm_L=70))
+    stride = merge(R, dict(hips=(2, 4, 6), spine=(-2, -14, 5), chest=(-3, -14, 3), neck=(0, 50, 0), head=(0, 30, 0),
+                           leg_L=((0.58, -0.10, -0.50), (0.4, -0.3, 0.9), 10), leg_R=((-0.48, 0.04, -0.64), (0.3, -0.8, -0.3), 8),
+                           upperarm_R=(-34, 52, 10), forearm_R=34, hand_R=(0, 15, 30),
+                           upperarm_L=(14, 82, 0), forearm_L=30))
+    strike = merge(R, dict(hips=(4, 32, 2), spine=(-2, -22, ln * 0.1), chest=(-6, -24, ln * 0.1), neck=(0, 46, 0), head=(0, 26, 0),
+                           leg_L=((xl, -0.05, -zd), (0.5, -0.2, 1.0)), leg_R=((-xb, 0.06, -(zd - 0.03)), (0.4, -0.5, -0.5), 22),
+                           upperarm_R=(cf, ca, ce), forearm_R=92, hand_R=(0, 20, 10),
+                           upperarm_L=(12, 86, 0), forearm_L=32))
+    mer = merge(R, dict(hips=(8, 72, 0), spine=(2, 10, ln * 0.35), chest=(-10, 10, ln * 0.4), neck=(2, 0, -ln * 0.35), head=(0, 2, 0),
+                        leg_L=((xl * 0.94, -0.05, -zd - 0.03), (0.5, -0.2, 1.0)), leg_R=((-xb * 0.9, 0.10, -(zd + 0.04)), (0.3, -0.3, -0.8), 40),
+                        upperarm_R=(4, c['abd'] - 2, -174), forearm_R=90, hand_R=(0, 45, 0),
+                        upperarm_L=(8, 34, 10), forearm_L=112))
+    release = merge(R, dict(hips=(14 + fx * 0.3, 86, 0), spine=(fx * 0.6, 8, ln * 0.45), chest=(fx * 0.6, 10, ln * 0.55),
                             neck=(-8 - fx * 0.3, -8, -ln * 0.5), head=(-4, 0, 0),
-                            leg_L=((xr, -0.05, -zr), (0.6, -0.2, 0.8)), leg_R=((-0.66, 0.12, -0.30), (0.2, -0.2, -0.9), 50),
-                            upperarm_R=(16, c['abd'], -96), forearm_R=18, hand_R=(0, 4, 20),
-                            upperarm_L=(14, 20, 10), forearm_L=124))
-    decel = merge(R, dict(hips=(26 + fx * 0.25, 94, 0), spine=(18 + fx * 0.3, 8, ln * 0.35), chest=(14, 14, ln * 0.2),
-                          neck=(-26, -6, -ln * 0.3), head=(-6, 0, 0),
-                          leg_L=((xr * 0.6, -0.05, -zr - 0.015), (0.6, -0.2, 0.8)), leg_R=((-0.52, 0.20, -0.08), (0.0, -0.3, -1.0), 40),
+                            leg_L=((xr, -0.05, -zr), (0.6, -0.2, 0.8)), leg_R=((-xbr, 0.12, zb), (0.2, -0.2, -0.9), 58),
+                            upperarm_R=(16, c['abd'], -96), forearm_R=20, hand_R=(0, 4, 20),
+                            upperarm_L=(12, 22, 10), forearm_L=126))
+    decel = merge(R, dict(hips=(28 + fx * 0.25, 96, 0), spine=(20 + fx * 0.3, 8, ln * 0.35), chest=(14, 14, ln * 0.2),
+                          neck=(-28, -6, -ln * 0.3), head=(-6, 0, 0),
+                          leg_L=((xr * 0.55, -0.05, -zr - 0.02), (0.6, -0.2, 0.8)), leg_R=((-xbr * 0.8, 0.18, zb + 0.18), (0.0, -0.3, -1.0), 45),
                           upperarm_R=(70, c['fol'] + 12, -30), forearm_R=28, hand_R=(0, -30, 75),
                           upperarm_L=(4, 24, 10), forearm_L=122))
-    follow = merge(R, dict(hips=(40 + fx * 0.2, 100, 0), spine=(28 + fx * 0.3, 6, ln * 0.15), chest=(18, 16, 0),
-                           neck=(-42, 0, 0), head=(-8, 0, 0),
-                           leg_L=((0.08, -0.04, -zr + 0.015), (0.6, -0.3, 0.7)), leg_R=((-0.22, -0.34, -0.28), (0.3, -1.0, -0.3), 20),
-                           upperarm_R=(88, c['fol'] - 22, 24), forearm_R=38, hand_R=(0, -20, 60),
-                           upperarm_L=(-6, 30, 10), forearm_L=108))
+    follow = merge(R, dict(hips=(44 + fx * 0.2, 102, 0), spine=(30 + fx * 0.3, 6, ln * 0.15), chest=(18, 16, 0),
+                           neck=(-44, 0, 0), head=(-8, 0, 0),
+                           leg_L=((0.06, -0.04, -zr + 0.01), (0.6, -0.3, 0.7)), leg_R=((-0.30, -0.20, -0.20), (0.3, -1.0, -0.3), 25),
+                           upperarm_R=(92, c['fol'] - 24, 24), forearm_R=36, hand_R=(0, -20, 60),
+                           upperarm_L=(-8, 30, 10), forearm_L=106))
     land = merge(R, dict(hips=(30, 94, 0), spine=(18, 2, 0), chest=(10, 6, 0), neck=(-32, 0, 0), head=(-5, 0, 0),
                          leg_L=((0.03, -0.02, -0.68), (0.6, -0.6, 0.4)), leg_R=((0.06, -0.22, -0.70), (1.0, -0.2, 0.3)),
                          upperarm_R=(50, 16, 10), forearm_R=48, hand_R=(0, 0, 30), upperarm_L=(40, 14, 5), forearm_L=58))
     ready = merge(turned(READY, 90), root=(0, -90, 0), hips=(25, 90, 0))
-    return [(0, SET), (5, merge(SET, hips=(1, -5, 2), thigh_L=(30, 0, 0), shin_L=40, foot_L=-10, thigh_R=(5, 6, 0), shin_R=11)),
+    return [(0, SET), (5, merge(SET, hips=(1, -6, 2), thigh_L=(34, 0, 0), shin_L=44, foot_L=-10, thigh_R=(5, 6, 0), shin_R=11)),
             (10, lift), (15, brk), (19, stride), (23, strike), (25, mer), (27, release), (31, decel), (36, follow), (42, land), (48, ready)]
 PITCH_PINS = [(0, 23, 'R'), (23, 48, 'L')]
 clip('Pitch', pitch_keys('three'), pins=PITCH_PINS)

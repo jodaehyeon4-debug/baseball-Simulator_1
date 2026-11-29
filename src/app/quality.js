@@ -4,8 +4,9 @@ const KEY = 'bbsim.quality';
 
 export const LEVELS = {
   high: { pixelRatio: 2, antialias: true, shadows: true, shadowSize: 2048, shadowEvery: 1, fpsCap: 0, anisotropy: 8, label: '높음' },
-  mid: { pixelRatio: 1.25, antialias: true, shadows: true, shadowSize: 1024, shadowEvery: 2, fpsCap: 0, anisotropy: 4, label: '보통' },
-  low: { pixelRatio: 0.85, antialias: false, shadows: false, shadowSize: 512, shadowEvery: 4, fpsCap: 30, anisotropy: 1, label: '가볍게' },
+  mid: { pixelRatio: 1.5, antialias: true, shadows: true, shadowSize: 2048, shadowEvery: 2, fpsCap: 0, anisotropy: 8, label: '보통' },
+  // 가볍게도 화질 하한을 지킴: 화면 해상도 그대로(1배), 계단 현상 없애기·그림자 유지 — 그림자는 3장마다 다시 그리고 초당 30장으로 고르게
+  low: { pixelRatio: 1, antialias: true, shadows: true, shadowSize: 1024, shadowEvery: 3, fpsCap: 30, anisotropy: 4, label: '가볍게' },
 };
 const ORDER = ['high', 'mid', 'low'];
 
@@ -23,7 +24,7 @@ export function pickQuality() {
   const touchSmall = Math.min(screen.width, screen.height) < 500;
   let name = 'high';
   if (/CrOS|Whale|Android/.test(ua) || cores <= 4 || mem <= 4) name = 'mid';
-  if ((cores <= 2) || mem <= 2 || touchSmall) name = 'low';
+  if (cores <= 2 || mem <= 2 || touchSmall) name = 'low';
   return { name, fixed: false };
 }
 

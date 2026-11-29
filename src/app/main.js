@@ -68,6 +68,8 @@ function showMenu() {
   $('#chapters').querySelectorAll('button.ch:not(.locked)').forEach((b) => (b.onclick = () => openChapter(+b.dataset.n)));
   if (cast) { cast.resetLineup(); cast.setZone(1, 0.5, false); }
   stage.setCamera('tour');
+  chips($('#pHand'), [['R', '우완'], ['L', '좌완']], hands.pitcher, (k) => { hands.pitcher = k; saveHands(); });
+  chips($('#bHand'), [['R', '우타'], ['L', '좌타']], hands.batter, (k) => { hands.batter = k; saveHands(); });
   chips($('#quality'), ['low', 'mid', 'high'].map((k) => [k, LEVELS[k].label]), stage.qName, (k) => { stage.qFixed = true; stage.setQuality(k); remember(k); });
 }
 
@@ -107,9 +109,10 @@ function showQuestion() {
   const sc = quiz.sc = CHAPTER_SCENES[quiz.n](cast, q, quiz.data);
   stage.setCamera(sc.camera || 'broadcast');
   markCamButton(sc.camera || 'broadcast');
+  $('#ctrl').classList.toggle('pickmode', !!sc.pick);
   if (sc.pick) {
     setButtons([], false);
-    $('#hint').textContent = '선수를 손가락이나 마우스로 눌러 보세요.';
+    $('#hint').textContent = '노란 ? 표시가 있는 선수(또는 발밑 동그라미)를 눌러 보세요. 끌면 화면이 돌고, 휠·두 손가락으로 확대돼요.';
     quiz.picking = true;
     startScene(sc, null);
     return;
@@ -174,30 +177,48 @@ function next() {
 }
 
 // ── 3D에서 선수 누르기(1장) ───────────────────────────
+// 끌어서 시점을 돌린 것은 고르기로 치지 않음(누른 곳에서 8px 안에서 뗐을 때만)
 const ray = new THREE.Raycaster();
-stage.renderer.domElement.addEventListener('pointerup', (e) => {
-  if (!quiz.picking || quiz.answered || !cast) return;
+let downAt = null;
+stage.renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+function pickAt(e) {
   const r = stage.renderer.domElement.getBoundingClientRect();
   const m = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(m, stage.camera);
-  const hits = ray.intersectObjects(Object.values(cast.f).map((p) => p.obj), true);
-  const hit = hits.find((h) => h.object.userData.player);
-  let p = hit?.object.userData.player;
-  if (!p) {
-    // 선수가 작게 보여도 누르기 쉽게: 화면에서 가장 가까운 선수(허리 높이)를 55px 안이면 고름
-    let best = 55;
-    for (const pl of Object.values(cast.f)) {
-      const w = pl.obj.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1, 0)).project(stage.camera);
-      if (w.z > 1) continue;
-      const d = Math.hypot((w.x + 1) / 2 * r.width - (e.clientX - r.left), (1 - w.y) / 2 * r.height - (e.clientY - r.top));
-      if (d < best) { best = d; p = pl; }
-    }
+  const targets = [...Object.values(cast.f).map((p) => p.obj), ...Object.values(cast.marks || {})];
+  const hit = ray.intersectObjects(targets, true).find((h) => h.object.userData.player || h.object.userData.pickN);
+  if (hit) return hit.object.userData.player?.id ?? hit.object.userData.pickN;
+  // 화면에서 가장 가까운 선수(허리 높이)를 70px 안이면 고름
+  let best = 70, n = null;
+  for (const pl of Object.values(cast.f)) {
+    const w = pl.obj.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1, 0)).project(stage.camera);
+    if (w.z > 1) continue;
+    const d = Math.hypot((w.x + 1) / 2 * r.width - (e.clientX - r.left), (1 - w.y) / 2 * r.height - (e.clientY - r.top));
+    if (d < best) { best = d; n = pl.id; }
   }
-  if (!p) return;
+  return n;
+}
+stage.renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!quiz.picking || quiz.answered || !cast) return;
+  if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 8) return;
+  const n = pickAt(e);
+  if (!n) return;
   const q = quiz.data.questions[quiz.i];
-  const okName = quiz.ans.label;
-  answer(p.id === q.pos ? okName : '__wrong__');
-  p.setLabel(`${p.id}`, p.id === q.pos ? '#7CFC9A' : '#ff8a80');
+  const ok = n === q.pos;
+  answer(ok ? quiz.ans.label : '__wrong__');
+  // 결과: 누른 선수와 정답 선수에 이름표, 나머지도 번호·이름을 보여 줌
+  cast.labelAll('#ffffff');
+  cast.f[n].setLabel(`${n} ${NAMES_KO[n]}`, ok ? '#7CFC9A' : '#ff8a80');
+  cast.pickMark(n, ok ? 0x5be38a : 0xff6b6b);
+  if (!ok) { cast.pickMark(q.pos, 0x5be38a); cast.f[q.pos].setLabel(`${q.pos} ${NAMES_KO[q.pos]}`, '#7CFC9A'); }
+});
+const NAMES_KO = { 1: '투수', 2: '포수', 3: '1루수', 4: '2루수', 5: '3루수', 6: '유격수', 7: '좌익수', 8: '중견수', 9: '우익수' };
+// 고르기 표식 위에 손을 올리면 밝게
+stage.renderer.domElement.addEventListener('pointermove', (e) => {
+  if (!quiz.picking || quiz.answered || !cast?.marks || e.buttons) return;
+  const n = pickAt(e);
+  for (const [k, m] of Object.entries(cast.marks)) m.fill.material.opacity = +k === n ? 0.5 : 0.18;
+  stage.renderer.domElement.style.cursor = n ? 'pointer' : '';
 });
 
 // ── 조작 버튼 ─────────────────────────────────────────
@@ -227,6 +248,10 @@ $('#home').onclick = showMenu;
 // ── 구종 연구실 ───────────────────────────────────────
 let lab = null;
 const labState = { type: 'four', form: 'three', speed: 0.1, cam: 'plate', sc: null };
+// 투수·타자 손(메뉴와 연구실이 함께 씀, 다음 접속에도 기억)
+const HANDS_KEY = 'bbsim.hands';
+const hands = (() => { try { return { pitcher: 'R', batter: 'R', ...JSON.parse(localStorage.getItem(HANDS_KEY) || '{}') }; } catch { return { pitcher: 'R', batter: 'R' }; } })();
+function saveHands() { try { localStorage.setItem(HANDS_KEY, JSON.stringify(hands)); } catch { /* 저장 안 돼도 괜찮음 */ } if (cast) Object.assign(cast.hands, hands); }
 const SPEEDS = [[1, '×1'], [0.25, '×¼'], [0.1, '×1/10'], [0.025, '×1/40']];
 const LAB_CAMS = [['plate', '포수 눈높이'], ['side', '옆에서'], ['ball', '공 따라가기'], ['hand', '손 가까이'], ['broadcast', '중계 화면'], ['free', '자유 회전']];
 const clock = (h) => { const hh = Math.floor(h) || 12, mm = Math.round((h % 1) * 60); return `${hh}시 ${String(mm).padStart(2, '0')}분`; };
@@ -251,13 +276,13 @@ function labInfo(info) {
   const v = info ? `${info.vBreak >= 0 ? '위로' : '아래로'} ${Math.abs(info.vBreak).toFixed(0)}cm` : '-';
   const h = info ? `${info.hBreak >= 0 ? '글러브 쪽' : '팔 쪽'} ${Math.abs(info.hBreak).toFixed(0)}cm` : '-';
   $('#labInfo').innerHTML = `<h2>${K.name} <small style="font-weight:500;color:#5d6b62">· ${FORMS[labState.form].name}</small></h2>
-    <div class="stats"><div>구속<b>${info ? info.speed : K.kmh} km/h</b></div><div>회전수<b>${K.rpm} rpm</b></div><div>회전 방향<b>${clock(info ? info.tilt : K.tilt)}</b></div>
+    <div class="stats"><div>구속<b>${info ? info.speed : K.kmh} km/h</b></div><div>회전수<b>${K.rpm} rpm</b></div><div>회전 방향<b>${clock(info ? (info.hand === 'L' ? (24 - info.tilt) % 12 || 12 : info.tilt) : K.tilt)}</b></div>
     <div>휘는 데 쓰는 회전<b>${Math.round(K.eff * 100)}%</b></div><div>무회전 대비 위아래<b>${v}</b></div><div>무회전 대비 좌우<b>${h}</b></div></div>
     <p><b>어떻게 날아가나요?</b> ${K.how}</p><p><b>그립</b> ${K.gripTip}</p>
     <p class="legend">노란 선 = 실제 궤적 · 회색 점선 = 같은 힘으로 회전 없이 던졌을 때 · 회전 방향은 투수 쪽에서 본 시계(12시 = 위로 뜨는 힘)</p>`;
 }
 function labThrow() {
-  labState.sc = lab.scene({ type: labState.type, form: labState.form, camera: labState.cam });
+  labState.sc = lab.scene({ type: labState.type, form: labState.form, camera: labState.cam, hand: hands.pitcher });
   play.speed = labState.speed;
   labCamera();
   labInfo(labState.sc.info);
@@ -269,6 +294,7 @@ function openLab() {
   lab = lab || new Lab(stage, cast);
   chips($('#labTypes'), PITCH_ORDER.map((k) => [k, PITCHES[k].name]), labState.type, (k) => { labState.type = k; labThrow(); });
   chips($('#labForms'), Object.entries(FORMS).map(([k, f]) => [k, f.name]), labState.form, (k) => { labState.form = k; labThrow(); });
+  chips($('#labHand'), [['R', '오른손(우완)'], ['L', '왼손(좌완)']], hands.pitcher, (k) => { hands.pitcher = k; saveHands(); labThrow(); });
   chips($('#labSpeeds'), SPEEDS, labState.speed, (k) => { labState.speed = +k; play.speed = +k; });
   chips($('#labCams'), LAB_CAMS, labState.cam, (k) => { labState.cam = k; labCamera(); });
   $('#labThrow').onclick = labThrow;
@@ -338,8 +364,16 @@ document.addEventListener('keydown', (e) => {
     await stage.load('./assets/field.glb', wantMannequin ? { mannequin: './assets/player.glb' } : { human: './assets/player_human.glb' },
       (f) => { $('#loadBar i').style.width = `${Math.round(f * 100)}%`; $('#loadMsg').textContent = `야구장을 짓는 중이에요… ${Math.round(f * 100)}%`; });
     cast = new Cast(stage);
+    Object.assign(cast.hands, hands);
     window.__bb = { stage, cast, play };          // 점검용(개발자 도구·자동 스크린숏에서 자세·카메라를 직접 잡을 때)
-    stage.onCamera = (name) => { if ($('#lab').hidden) cast.ump.obj.visible = name !== 'umpire'; };   // 연구실에서는 심판을 계속 숨김
+    stage.onCamera = (name) => {
+      if ($('#lab').hidden) cast.ump.obj.visible = name !== 'umpire';   // 연구실에서는 심판을 계속 숨김
+      if (name === 'free') {                        // 화면을 끌거나 확대하면 '자유 회전' 버튼이 켜짐
+        markCamButton('free');
+        document.querySelectorAll('#labCams button').forEach((b) => b.classList.toggle('on', b.dataset.k === 'free'));
+        if (!$('#lab').hidden) labState.cam = 'free';
+      }
+    };
     $('#loading').hidden = true;
     showMenu();
   } catch (e) {

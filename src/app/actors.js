@@ -52,10 +52,24 @@ function labelSprite(text, color = '#ffffff') {
   g.fillText(text, 128, 50);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  s.scale.set(1.6, 0.6, 1);
+  // 화면에서 늘 같은 크기(멀리 있는 외야수 이름표도 읽히게)
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
+  s.scale.set(0.1, 0.0375, 1);
   s.renderOrder = 10;
   return s;
+}
+
+// 거울 면: 엔진 x=y 선(홈–2루)을 품은 세로 면 → three 좌표에서 (x, y, z) → (−z, y, −x)
+export function mirrorRoot(stage) {
+  if (!stage.mirror) {
+    const g = new THREE.Group();
+    g.name = 'LeftyMirror';
+    g.matrixAutoUpdate = false;
+    g.matrix.set(0, 0, -1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1);
+    stage.scene.add(g);
+    stage.mirror = g;
+  }
+  return stage.mirror;
 }
 
 export class Player {
@@ -104,6 +118,18 @@ export class Player {
     for (const k of ALL_GEAR) if (this.parts[k]) this.parts[k].visible = on.has(k);
   }
 
+  // 왼손잡이: 홈–투수 선을 품은 세로 면에 비친 거울 공간에 둠(동작·그립은 오른손 그대로, 보이는 것은 왼손)
+  //   거울 공간 안의 좌표는 오른손 기준으로 적으면 됨(예: 오른손 타석 자리 → 왼손 타석에 보임)
+  //   keep = true면 보이는 위치·모습을 그대로 두고 옮김(장면 도중 바꿀 때), 아니면 다음 place()로 자리를 잡음
+  setHand(h = 'R', keep = false) {
+    if ((this.hand || 'R') !== h) {
+      const target = h === 'L' ? mirrorRoot(this.stage) : this.stage.scene;
+      if (keep) target.attach(this.obj); else target.add(this.obj);
+      this.hand = h;
+    }
+    if (!keep) this.obj.scale.set(1, 1, 1);
+    return this;
+  }
   place(x, y, h = 0) { this.obj.position.copy(v3(x, y, h)); return this; }
   face(tx, ty) {
     const p = this.obj.position, t = v3(tx, ty, 0);

@@ -4,6 +4,8 @@ import { v3, fromUV } from './stage.js';
 import { Player, Ball } from './actors.js';
 import { simulate, sampleAt, launch, aimPitch, R as BALL_R } from '../play/physics.js';
 import { MOUND_CENTER, MOUND_R } from '../play/field.js';
+import { defensePlay } from './defense.js';
+import * as RULES from '../rules.js';
 
 const S2 = Math.SQRT1_2;
 const uv = (u, v) => [(u + v) * S2, (u - v) * S2];          // → 엔진 (x, y)
@@ -36,6 +38,7 @@ export class Cast {
     this.ump = new Player(stage, { team: 'ump', role: 'umpire', id: 'U' });
     this.ball = new Ball(stage);
     this.all = [...Object.values(this.f), this.batter, this.ump];
+    this.hands = { pitcher: 'R', batter: 'R' };     // 투수 우완/좌완, 타자 우타/좌타
     // 스트라이크 존 상자
     const zg = new THREE.BoxGeometry(0.4318, 1, 0.4318);
     this.zone = new THREE.Mesh(zg, new THREE.MeshBasicMaterial({ color: 0x7fd3ff, transparent: true, opacity: 0.16, depthWrite: false }));
@@ -58,6 +61,7 @@ export class Cast {
   resetLineup() {
     for (let n = 1; n <= 9; n++) {
       const p = this.f[n];
+      p.setHand(n === 1 ? this.hands.pitcher : 'R');
       p.show(true).setRole(n === 2 ? 'catcher' : n === 1 ? 'pitcher' : 'fielder');
       p.place(...POSITIONS[n], n === 1 ? moundHeight(...POSITIONS[1]) : 0).face(0.3, 0.3);
       p.setLabel(null);
@@ -65,12 +69,49 @@ export class Cast {
     }
     this.f[1].face(0, 0);
     this.f[2].face(...uv(18, 0));
+    this.batter.setHand(this.hands.batter);
     this.batter.show(true).place(...uv(0.25, -0.95)).face(...uv(0.25, 0.05));
     this.batter.play('BatStance', { loop: true, fade: 0 });
     this.ump.show(true).place(...uv(-1.75, -0.32)).face(...uv(18, 0));
     this.ump.play('UmpReady', { loop: true, fade: 0 });
     this.ball.hide();
     this.mark.visible = false;
+    if (this.marks) for (const m of Object.values(this.marks)) m.visible = false;
+  }
+  // 1장 고르기 표식: 선수 발밑의 큰 고리 + 머리 위 '?' (멀리 있는 외야수도 누르기 쉽게 고리를 크게)
+  showPickMarks(on) {
+    if (!this.marks) {
+      this.marks = {};
+      const ringGeo = new THREE.RingGeometry(0.75, 1, 40).rotateX(-Math.PI / 2);
+      const fillGeo = new THREE.CircleGeometry(0.75, 40).rotateX(-Math.PI / 2);
+      for (let n = 1; n <= 9; n++) {
+        const g = new THREE.Group();
+        const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }));
+        const fill = new THREE.Mesh(fillGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, depthWrite: false }));
+        ring.renderOrder = fill.renderOrder = 3;
+        g.add(ring, fill);
+        g.userData.pickN = n;
+        ring.userData.pickN = fill.userData.pickN = n;
+        g.ring = ring; g.fill = fill;
+        this.stage.scene.add(g);
+        this.marks[n] = g;
+      }
+    }
+    for (let n = 1; n <= 9; n++) {
+      const m = this.marks[n], p = this.f[n].obj.position;
+      const far = Math.hypot(p.x, p.z) > 45;
+      m.position.set(p.x, p.y + 0.03, p.z);
+      m.scale.setScalar(far ? 2.4 : 1.5);
+      m.ring.material.color.set(0xffffff); m.fill.material.color.set(0xffffff);
+      m.visible = on;
+      this.f[n].setLabel(on ? '?' : null, '#ffe14d');
+      if (on && this.f[n].label) this.f[n].label.scale.set(0.055, 0.0206, 1);
+    }
+  }
+  pickMark(n, color) {
+    const m = this.marks?.[n];
+    if (!m) return;
+    m.ring.material.color.set(color); m.fill.material.color.set(color);
   }
   labelAll(color) {
     for (let n = 1; n <= 9; n++) this.f[n].setLabel(`${n} ${NAMES[n]}`, color);
@@ -113,6 +154,7 @@ function pitchScene(cast, { x, z, bounced = false, speed = 36, swing = false, af
   let after = null;
   if (afterContact) {
     after = afterContact(tCross, cross);
+    if (after.events) events.push(...after.events);
   }
   const end = after ? after.end : RELEASE + traj.end.t + 0.8;
   return {
@@ -135,12 +177,37 @@ function pitchScene(cast, { x, z, bounced = false, speed = 36, swing = false, af
   };
 }
 
+// 타구 + 수비 움직임(공 위치는 수비가 잡기 전까지 궤적대로)
+function withDefense(cast, tr, tc, { fair, tDecide = 0, end, skip }) {
+  const d = defensePlay(cast, tr, tc, { fair, tDecide, skip });
+  return {
+    events: d.events,
+    end: Math.max(end, Math.min(d.end, end + 2.2)),
+    update: (t) => {
+      if (d.update(t)) return;
+      const s = sampleAt(tr, t - tc);
+      cast.ball.set(v3(s.x, s.y, s.h));
+    },
+  };
+}
+// 판정이 정해지는 타구 시각: 이때까지 수비는 공을 건드리지 않음
+function decideTime(ev) {
+  if (ev.passedBase) return ev.passedBase.t;
+  if (ev.hitBase) return ev.hitBase.t;
+  if (ev.firstLand && Math.hypot(ev.firstLand.x, ev.firstLand.y) > 38) return ev.firstLand.t;
+  if (ev.settled) return ev.settled.t;
+  return ev.firstLand ? ev.firstLand.t + 0.6 : 0;
+}
+
 // ── 장 정의 ────────────────────────────────────────────
 export const CHAPTER_SCENES = {
   1: (cast, q) => {
     cast.resetLineup();
     cast.batter.show(false);
-    return { duration: 0.1, events: [], update() {}, camera: q.type === 'pick' ? 'tour' : 'tour', pick: q.type === 'pick' };
+    const pick = q.type === 'pick';
+    cast.showPickMarks(pick);
+    if (!pick) cast.labelAll();                     // 고르기 문제가 아니면 이름표를 모두 보여 줌
+    return { duration: 0.1, events: [], update() {}, camera: pick ? 'pick' : 'tour', pick };
   },
 
   2: (cast, q, data) => {
@@ -172,13 +239,13 @@ export const CHAPTER_SCENES = {
       opt = { x: 0.1, z: 0.9, swing: true, afterContact: (tc, c) => {
         const L = launch({ speed: 24, angle: 52, spray: 158, rpm: 2500, from: [c.x, c.y, c.h] });
         const tr = simulate(L.p0, L.v0, { spin: L.spin, maxT: 6 });
-        return { end: tc + Math.min(tr.end.t, 3.5) + 0.5, update: (t) => { const s = sampleAt(tr, t - tc); cast.ball.set(v3(s.x, s.y, s.h)); } };
+        return withDefense(cast, tr, tc, { fair: false, end: tc + Math.min(tr.end.t, 3.5) + 0.5 });
       } };
     } else if (k === 'foul_bunt') {
       opt = { x: 0.0, z: 0.85, bunt: true, afterContact: (tc, c) => {
         const L = launch({ speed: 7, angle: -12, spray: 104, rpm: 0, from: [c.x, c.y, c.h] });
         const tr = simulate(L.p0, L.v0, { spin: L.spin, maxT: 5 });
-        return { end: tc + Math.min(tr.end.t, 3) + 0.4, update: (t) => { const s = sampleAt(tr, t - tc); cast.ball.set(v3(s.x, s.y, s.h)); } };
+        return withDefense(cast, tr, tc, { fair: false, tDecide: tr.end.t, end: tc + Math.min(tr.end.t, 3) + 0.4 });
       } };
     } else if (k === 'foul_tip') {
       opt = { x: 0.05, z: 0.95, swing: true, afterContact: (tc, c) => {
@@ -215,19 +282,31 @@ export const CHAPTER_SCENES = {
       events.push({ t: tHit + st.t - 0.35, fn: () => f3.play('Field', { fade: 0.1 }) });
     }
     const far = Math.hypot(tr.end.x, tr.end.y) > 45 || tr.events.hitPole;
-    const runFrom = cast.batter.obj.position.clone();
-    const runDir = v3(27.43, 0, 0).sub(runFrom).normalize();
+    const ff = RULES.fairFoul(q.ball) === 'fair';
+    const def = sim.touchX ? null : defensePlay(cast, tr, tHit, { fair: ff, tDecide: decideTime(tr.events) });
+    if (def) events.push(...def.events);
+    let runFrom = null, runDir = null;
+    events.push({ t: tHit + 0.3, fn: () => {
+      cast.batter.setHand('R', true);               // 주자는 왼손 타자여도 1루로 뜀
+      runFrom = cast.batter.obj.position.clone();
+      runDir = v3(27.43, 0, 0).sub(runFrom).normalize();
+    } });
+    const base = tHit + Math.min(tr.end.t, 7) + 0.6;
     return {
-      duration: tHit + Math.min(tr.end.t, 7) + 0.6,
+      duration: def ? Math.max(base, Math.min(def.end, base + 2.2)) : base,
       events,
       camera: far ? 'high' : 'first',
       update(t) {
         if (t < tHit) { cast.ball.hide(); return; }
-        const s = sampleAt(tr, t - tHit);
-        cast.ball.set(v3(s.x, s.y, s.h));
-        const run = Math.max(0, t - tHit - 0.3) * 7.5;
-        if (run > 0) cast.batter.obj.position.copy(runFrom.clone().addScaledVector(runDir, Math.min(run, 27)));
-        cast.batter.obj.rotation.y = Math.atan2(runDir.x, runDir.z);
+        if (!(def && def.update(t))) {
+          const s = sampleAt(tr, t - tHit);
+          cast.ball.set(v3(s.x, s.y, s.h));
+        }
+        if (runFrom) {
+          const run = Math.max(0, t - tHit - 0.3) * 7.5;
+          cast.batter.obj.position.copy(runFrom.clone().addScaledVector(runDir, Math.min(run, 27.2)));
+          cast.batter.obj.rotation.set(0, Math.atan2(runDir.x, runDir.z), 0);
+        }
       },
       reveal: (ans) => {
         const u = cast.ump;
