@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { v3 } from './stage.js';
 import { CHAPTER_SCENES } from './chapters.js';
+import { choreoScene } from './choreo.js';
 import { BASE_POS } from '../play/plan.js';
 import { sfx } from './sfx.js';
 import { MEDIA } from './media.js';
@@ -12,7 +13,7 @@ const VOICE_DIR = './assets/voice/';   // 힉스필드로 녹음한 내레이션
 const ZONE = { top: 1.05, bottom: 0.5 };
 const q2 = (x, z, o = {}) => (c) => CHAPTER_SCENES[2](c, { pitch: { x, z, swung: false, ...o } }, { zone: ZONE });
 const q3 = (kind, o = {}) => (c) => CHAPTER_SCENES[3](c, { kind, start: { balls: 0, strikes: 0 }, ...o });
-const adv = (q) => (c) => CHAPTER_SCENES[5](c, q);
+const adv = (q) => (c) => CHAPTER_SCENES[5](c, { ...q, full: true });   // 영상은 결과(볼넷 걸어가기 등)까지 이어서
 const play = (spec) => adv({ type: 'play', spec });
 const pitch = (state, kind, show = {}, opts = {}) => adv({ type: 'pitch', state, pitch: kind, show, opts });
 const GB_SS = { speed: 36, angle: -6, spray: 68, rpm: -1000 };          // 유격수 땅볼
@@ -127,35 +128,36 @@ export const LESSONS = {
     { say: '왜 이런 규칙이 있을까요? 수비가 일부러 공을 떨어뜨리면, 베이스에 머물던 주자들이 갑자기 밀려나 한 번에 두 명이 잡혀요. 이 꾀를 막는 거예요.', cam: 'infield', scene: onBases([1, 1, 0]) },
     { say: '2아웃일 때, 1·3루일 때, 라이너나 번트일 때는 인필드 플라이가 아니에요.', cam: 'infield', scene: onBases([1, 0, 1]) },
   ],
+  // 12~16장: 퀴즈 문항의 연출 대본(choreo)을 판정 결과까지 이어서 보여 줌 — fromQ(장, 문항 번호)
   12: [
     { say: '세 번째 스트라이크를 포수가 놓치면, 1루가 비었거나 2아웃일 때 타자가 1루로 뛸 수 있어요. 이걸 낫아웃이라고 해요.', cam: 'broadcast', scene: pitch({ balls: 0, strikes: 2, outs: 0 }, 'strike', { x: 0.1, z: 0.6, dropped: true }, { thirdStrikeCaught: false }), hold: 0.5 },
     { say: '1루에 주자가 있고 아웃이 2개가 아니면 낫아웃이 없어요. 그냥 삼진이에요.', cam: 'catcher', scene: pitch({ balls: 0, strikes: 2, outs: 1, bases: [1, 0, 0] }, 'strike', { x: 0.1, z: 0.6, dropped: true }, { thirdStrikeCaught: false }), hold: 0.5 },
-    { say: '투구가 너무 빗나가 포수가 못 잡으면 폭투, 잡을 수 있었는데 놓치면 포일이에요.', cam: 'catcher', scene: onBases([1, 0, 0]) },
-    { say: '공이 뒤로 빠진 사이 주자는 달릴 수 있지만, 태그되면 아웃이에요. 공이 덕아웃이나 관중석으로 들어가면 모두 한 베이스씩 가요.', cam: 'infield', scene: onBases([0, 1, 0]) },
+    { say: '투구가 너무 빗나가 포수가 못 잡으면 폭투, 잡을 수 있었는데 놓치면 포일이에요.', from: [12, 3], hold: 0.3 },
+    { say: '공이 뒤로 빠진 사이 주자는 달릴 수 있지만, 태그되면 아웃이에요. 공이 덕아웃이나 관중석으로 들어가면 모두 한 베이스씩 가요.', from: [12, 4], hold: 0.3 },
   ],
   13: [
-    { say: '주자는 투수가 공을 던질 때 다음 베이스로 달릴 수 있어요. 이걸 도루라고 해요.', cam: 'infield', scene: onBases([1, 0, 0]) },
-    { say: '도루하는 주자는 밀려나는 게 아니라서, 수비가 공을 든 글러브로 태그해야 아웃이에요.', cam: 'infield', scene: onBases([1, 0, 0]) },
-    { say: '투수가 주자를 속이려고 던지는 척하다 멈추거나, 투구판을 밟고 공을 떨어뜨리면 보크예요.', cam: 'infield', scene: onBases([1, 0, 1]) },
-    { say: '보크가 되면 모든 주자가 한 베이스씩 가요. 3루 주자는 홈으로 들어와 1점! 주자가 없으면 볼 하나가 더해져요.', cam: 'infield', scene: onBases([1, 0, 1]) },
+    { say: '주자는 투수가 공을 던질 때 다음 베이스로 달릴 수 있어요. 이걸 도루라고 해요.', from: [13, 1], hold: 0.3 },
+    { say: '도루하는 주자는 밀려나는 게 아니라서, 수비가 공을 든 글러브로 태그해야 아웃이에요.', from: [13, 0], hold: 0.3 },
+    { say: '투수가 주자를 속이려고 던지는 척하다 멈추거나, 투구판을 밟고 공을 떨어뜨리면 보크예요.', from: [13, 3], hold: 0.3 },
+    { say: '보크가 되면 모든 주자가 한 베이스씩 가요. 3루 주자는 홈으로 들어와 1점! 주자가 없으면 볼 하나가 더해져요.', from: [13, 4], hold: 0.3 },
   ],
   14: [
-    { say: '타자가 스윙하는데 방망이가 포수 미트에 닿으면 타격방해예요. 타자는 1루로 가고, 밀려나는 주자만 한 베이스씩 가요.', cam: 'catcher', scene: onBases([1, 0, 0]) },
-    { say: '주자가 공을 잡으려는 수비수를 막으면 수비방해, 그 주자는 아웃이에요. 굴러가는 타구에 주자가 맞아도 아웃이에요.', cam: 'infield', scene: onBases([0, 1, 0]) },
-    { say: '반대로 공을 갖지 않은 수비수가 주자의 길을 막으면 주루방해예요. 심판은 주자에게 베이스를 줘요.', cam: 'infield', scene: onBases([0, 1, 0]) },
+    { say: '타자가 스윙하는데 방망이가 포수 미트에 닿으면 타격방해예요. 타자는 1루로 가고, 밀려나는 주자만 한 베이스씩 가요.', from: [14, 0], hold: 0.3 },
+    { say: '주자가 공을 잡으려는 수비수를 막으면 수비방해, 그 주자는 아웃이에요. 굴러가는 타구에 주자가 맞아도 아웃이에요.', from: [14, 2], hold: 0.3 },
+    { say: '반대로 공을 갖지 않은 수비수가 주자의 길을 막으면 주루방해예요. 심판은 주자에게 베이스를 줘요.', from: [14, 4], hold: 0.3 },
     { say: '정리해 볼까요? 막은 쪽이 손해를 봐요. 공격이 막으면 아웃, 수비가 막으면 베이스!', cam: 'tour', scene: still() },
   ],
   15: [
-    { say: '주자는 1루, 2루, 3루, 홈을 차례로 밟아야 해요. 홈런을 쳐도 마찬가지예요.', cam: 'high', scene: still() },
-    { say: '베이스를 밟지 않고 지나가면, 수비가 공을 가지고 그 베이스를 밟으며 심판에게 알려요. 이걸 어필이라고 하고, 그 주자는 아웃이에요.', cam: 'infield', scene: onBases([0, 1, 0]) },
-    { say: '어필은 다음 공을 던지기 전에 해야 해요. 심판이 스스로 아웃을 주지는 않아요.', cam: 'infield', scene: still() },
-    { say: '1루는 지나쳐 달려도 괜찮아요. 곧바로 돌아오면 태그돼도 아웃이 아니에요. 하지만 2루로 갈 듯 몸을 돌리면 아웃될 수 있어요.', cam: 'infield', scene: still() },
+    { say: '주자는 1루, 2루, 3루, 홈을 차례로 밟아야 해요. 홈런을 쳐도 마찬가지예요.', from: [15, 5], hold: 0.2 },
+    { say: '베이스를 밟지 않고 지나가면, 수비가 공을 가지고 그 베이스를 밟으며 심판에게 알려요. 이걸 어필이라고 하고, 그 주자는 아웃이에요.', from: [15, 0], hold: 0.3 },
+    { say: '어필은 다음 공을 던지기 전에 해야 해요. 심판이 스스로 아웃을 주지는 않아요.', from: [15, 1], hold: 0.3 },
+    { say: '1루는 지나쳐 달려도 괜찮아요. 곧바로 돌아오면 태그돼도 아웃이 아니에요. 하지만 2루로 갈 듯 몸을 돌리면 아웃될 수 있어요.', from: [15, 3], hold: 0.3 },
   ],
   16: [
-    { say: '공이 관중석이나 덕아웃처럼 경기장 밖으로 나가면 볼데드! 플레이가 멈춰요.', cam: 'high', scene: still() },
-    { say: '송구가 관중석으로 들어가면 모든 주자에게 2베이스를 줘요. 내야수의 첫 송구면 투구할 때 있던 곳에서 세어요.', cam: 'infield', scene: onBases([1, 0, 0]) },
-    { say: '관중이 경기장 안으로 손을 뻗어 공을 건드리면 관중 방해예요. 잡을 수 있던 뜬공이면 타자는 아웃!', cam: 'high', scene: still() },
-    { say: '수비 팀이 알리기만 하면 공을 던지지 않고 타자를 1루로 보낼 수 있어요. 자동 고의4구예요.', cam: 'infield', scene: onBases([0, 1, 0]) },
+    { say: '공이 관중석이나 덕아웃처럼 경기장 밖으로 나가면 볼데드! 플레이가 멈춰요.', from: [16, 0], hold: 0.3 },
+    { say: '송구가 관중석으로 들어가면 모든 주자에게 2베이스를 줘요. 내야수의 첫 송구면 투구할 때 있던 곳에서 세어요.', from: [16, 1], hold: 0.3 },
+    { say: '관중이 경기장 안으로 손을 뻗어 공을 건드리면 관중 방해예요. 잡을 수 있던 뜬공이면 타자는 아웃!', from: [16, 3], hold: 0.3 },
+    { say: '수비 팀이 알리기만 하면 공을 던지지 않고 타자를 1루로 보낼 수 있어요. 자동 고의4구예요.', from: [16, 5], hold: 0.3 },
   ],
 };
 
@@ -186,13 +188,20 @@ export class LessonPlayer {
     speechSynthesis.speak(u);
   }
   async go(i) {
+    const tok = this.tok = (this.tok || 0) + 1;    // 문항을 불러오는 동안 tick이 go를 또 부르지 않게
+    this.loading = true;
     this.hush();
     if (i < 0) i = 0;
-    if (i >= this.shots.length) { this.active = false; this.onEnd?.(); return; }
+    if (i >= this.shots.length) { this.loading = false; this.active = false; this.onEnd?.(); return; }
     this.i = i;
     const sh = this.shots[i];
     let sc;
-    if (sh.from) sc = CHAPTER_SCENES[sh.from[0]](this.cast, await this.loadQuestion(...sh.from));
+    if (sh.from) {
+      const q = await this.loadQuestion(...sh.from);
+      if (tok !== this.tok || !this.active) return;
+      // 연출 대본이 있는 문항은 판정 결과(아웃·세이프·안전진루)까지 이어서 보여 줌
+      sc = q.choreo ? choreoScene(this.cast, q, { full: true }) : CHAPTER_SCENES[sh.from[0]](this.cast, { ...q, full: true });
+    }
     else sc = sh.scene(this.cast);
     this.sc = sc;
     const cam = sh.cam || sc.camera || 'broadcast';
@@ -211,10 +220,11 @@ export class LessonPlayer {
       a.play().catch(() => { if (this.audio === a) { this.audio = null; this.speakTTS(sh.say); } });
       this.preload(this.n, i + 1);
     }
+    this.loading = false;
     this.onShot?.(i, this.shots.length, sh.say);
   }
   tick(dt) {
-    if (!this.active || this.paused) return;
+    if (!this.active || this.paused || this.loading) return;
     this.t += dt;
     // 다음 장면으로: 자막 읽을 시간·목소리·장면이 모두 끝나면
     const done = !this.play.running || this.play.scene !== this.sc;

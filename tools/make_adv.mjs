@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import { answerFor } from '../src/app/judge.js';
 import { planPlay } from '../src/play/plan.js';
+import * as CH from './choreo_lib.mjs';
 
 const rule = (fn, o) => ({ type: 'rule', fn, ...o });
 const POP_SS = { speed: 24, angle: 72, spray: 62, rpm: 3200 };       // 유격수 쪽 높이 뜬 공
@@ -52,10 +53,10 @@ C[12] = { title: '낫아웃·폭투·포일', intro: '세 번째 스트라이크
 ] };
 C[13] = { title: '도루·견제·보크', intro: '주자는 투수가 던질 때 다음 루로 훔쳐 달릴 수 있어요(도루). 투수가 주자를 속이는 반칙 동작을 하면 보크로 모든 주자가 한 베이스씩 가요.', qs: [
   rule('steal', { state: { outs: 0, bases: [1, 0, 0] }, input: { tagT: 3.21, runnerT: 3.38 }, labels: OS, want: '아웃',
-    ask: '1루 주자가 2루로 도루! 포수의 송구를 받은 유격수가 3.21초에 태그, 주자는 3.38초에 2루에 닿았어요.', rule: '5.09(b)(1)',
+    ask: '1루 주자가 2루로 도루! 느린 화면에서 주자의 발과 유격수의 글러브(태그) 중 무엇이 먼저 닿는지 보세요.', rule: '5.09(b)(1)',
     explain: '도루하는 주자는 밀려나는 게 아니라서 태그해야 아웃이에요. 태그가 더 빨랐으니 아웃.' }),
   rule('steal', { state: { outs: 0, bases: [1, 0, 0] }, input: { tagT: 3.45, runnerT: 3.30 }, labels: OS, want: '세이프',
-    ask: '이번엔 투수가 공을 늦게 던졌어요. 태그 3.45초, 주자 도착 3.30초. 결과는?', rule: '정의: 도루',
+    ask: '이번엔 투수가 공을 조금 늦게 던졌어요. 다시 도루! 결과는?', rule: '정의: 도루',
     explain: '주자가 태그보다 먼저 베이스에 닿았어요. 도루 성공! 도루는 투수의 동작을 잘 읽는 게 핵심이에요.' }),
   { type: 'static', ask: '도루하는 주자를 아웃시키려면 수비는 어떻게 해야 할까요?', options: ['공을 가지고 베이스만 밟으면 돼요', '공을 든 손(글러브)으로 주자를 태그해야 해요', '공을 주자보다 먼저 홈으로 던져야 해요'],
     correct: '공을 든 손(글러브)으로 주자를 태그해야 해요', want: '공을 든 손(글러브)으로 주자를 태그해야 해요', rule: '정의: 포스 플레이·태그',
@@ -131,10 +132,27 @@ C[16] = { title: '볼데드와 안전진루권', intro: '공이 관중석·덕�
     explain: '알리기만 하면 공 4개를 던지지 않아도 타자가 1루로 가요. 2루 주자는 밀리지 않으니 그대로: 1·2루.' }),
 ] };
 
+// 연출 대본(심화 12~16장): 문항 순서대로. null = 원래 장면(투구 장면 등)
+const CHOREO = {
+  12: [null, null, null, CH.passedBall(), CH.pitchIntoDugout(), CH.wildPitchTagged()],
+  13: [CH.steal(3.21, 3.38), CH.steal(3.45, 3.30), CH.steal(3.21, 3.38), CH.balk(), CH.balk({ drop: true }), CH.illegalPitch()],
+  14: [CH.catcherInterference(), CH.catcherInterference(), CH.runnerHit(), CH.runnerHit({ passed: true }), CH.obstruction(), CH.runnerInterference()],
+  15: [CH.missedFirst('appeal'), CH.missedFirst('nextPitch'), CH.missedFirst('return'), CH.overrun(), CH.overrun({ turn: true }), CH.homeRunTrot()],
+  16: [CH.throwIntoStands(), CH.throwIntoStands({ withR1: true }), CH.outfieldThrowIntoDugout(), CH.fanCatch(), CH.fanCatch({ overField: false }), CH.intentionalWalk()],
+};
+// 도루 문항은 대본의 시각을 판정 입력에서 가져오므로, 둘이 같은지 확인
+for (const [i, q] of C[13].qs.entries()) if (q.fn === 'steal') CHOREO[13][i] = CH.steal(q.input.tagT, q.input.runnerT);
+// static 문항(장면이 없던 것)에도 주자 상태를 넣어 대본이 주자를 세움
+const STATIC_STATE = { 12: { 3: { outs: 0, bases: [1, 0, 0] }, 5: { outs: 0, bases: [1, 0, 0] } }, 13: { 2: { outs: 0, bases: [1, 0, 0] } }, 15: { 5: { outs: 0 } } };
+
 let bad = 0;
 for (const [n, ch] of Object.entries(C)) {
   const questions = ch.qs.map((q, i) => {
     const { want, ...rest } = q;
+    const ch = CHOREO[n]?.[i];
+    if (ch) rest.choreo = ch;
+    const ss = STATIC_STATE[n]?.[i];
+    if (ss && !rest.state) rest.state = ss;
     if (rest.scene) planPlay(rest.scene);           // 장면이 계산되는지 미리 확인
     const a = answerFor(+n, rest);
     const ok = a.correct === want && a.options.includes(want);

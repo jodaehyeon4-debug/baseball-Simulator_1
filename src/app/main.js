@@ -38,6 +38,7 @@ const play = { scene: null, t: 0, speed: 1, fired: 0, running: false, onEnd: nul
 stage.updaters.add((dt) => {
   if (!cast) return;
   const d = dt * play.speed;
+  cast.rate = play.speed;                          // 답을 고른 뒤 재생(판정 결과)도 '느리게'를 따름
   cast.update(d);
   const sc = play.scene;
   if (!sc || !play.running) return;
@@ -60,6 +61,8 @@ function startScene(sc, onEnd) {
 
 // ── 화면 전환 ─────────────────────────────────────────
 function showMenu() {
+  clearTimeout(quiz.replayTimer);
+  restoreSpeed();
   lesson?.stop();
   roleMode?.stop();
   $('#role').hidden = true;
@@ -89,7 +92,8 @@ function showMenu() {
   chips($('#quality'), ['low', 'mid', 'high'].map((k) => [k, LEVELS[k].label]), stage.qName, (k) => { stage.qFixed = true; stage.setQuality(k); remember(k); });
 }
 
-const quiz = { n: 0, data: null, i: 0, score: 0, answered: false, sc: null, ans: null };
+const quiz = { n: 0, data: null, i: 0, score: 0, answered: false, sc: null, ans: null, order: [], wrong: [], round: 1 };
+const curQ = () => quiz.data.questions[quiz.order[quiz.i]];
 
 const qCache = {};
 async function loadChapter(n) {
@@ -112,7 +116,8 @@ function openLesson(n) {
       $('#lsPause').textContent = '⏸ 멈춤';
       $('#lsQuiz').className = i === total - 1 ? 'end' : 'go';
     },
-    onEnd: () => { $('#lsText').textContent = '규칙을 다 봤어요! 이제 문제를 풀며 심판이 되어 볼까요?'; $('#lsQuiz').className = 'end'; },
+    onEnd: () => { const prog = store.get(); prog['seen' + lesson.n] = true; store.set(prog);   // 끝까지 본 뒤에만 '본 영상'으로 기록
+      $('#lsText').textContent = '규칙을 다 봤어요! 이제 문제를 풀며 심판이 되어 볼까요?'; $('#lsQuiz').className = 'end'; },
   });
   const voiceLabel = () => { $('#lsSound').textContent = lesson.canSpeak ? (lesson.sound ? '🔊 목소리 켬' : '🔇 목소리 끔') : '🔇 목소리 없음'; $('#lsSound').disabled = !lesson.canSpeak; };
   voiceLabel(); setTimeout(voiceLabel, 800);
@@ -122,14 +127,13 @@ function openLesson(n) {
   $('#lsPause').onclick = () => { lesson.pause(!lesson.paused); $('#lsPause').textContent = lesson.paused ? '▶ 계속' : '⏸ 멈춤'; };
   $('#lsHome').onclick = () => { lesson.stop(); $('#lesson').hidden = true; showMenu(); };
   $('#lsQuiz').onclick = () => { lesson.stop(); $('#lesson').hidden = true; openChapter(n, { skipLesson: true }); };
-  const prog = store.get(); prog['seen' + n] = true; store.set(prog);
   lesson.start(n);
 }
 
 async function openChapter(n, { skipLesson = false } = {}) {
   if (!skipLesson && LESSONS[n] && !store.get()['seen' + n]) { openLesson(n); return; }   // 처음 여는 장은 규칙 영상부터
   const data = await loadChapter(n);
-  Object.assign(quiz, { n, data, i: 0, score: 0 });
+  Object.assign(quiz, { n, data, i: 0, score: 0, order: data.questions.map((_, k) => k), wrong: [], round: 1 });
   $('#menu').hidden = true;
   $('#quiz').hidden = false;
   $('#chTitle').textContent = `${courseOf(n) === 'advanced' ? '' : '기본 '}${chLabel(n)} · ${data.title}`;
@@ -146,16 +150,19 @@ function setButtons(options, enabled) {
 }
 
 function showQuestion() {
+  restoreSpeed();
   quiz.done = false;
-  const q = quiz.data.questions[quiz.i];
+  const q = curQ();
   quiz.answered = false;
   quiz.ans = answerFor(quiz.n, q, quiz.data);
-  $('#progress').innerHTML = quiz.data.questions.map((_, k) => `<i class="${k < quiz.i ? 'done' : k === quiz.i ? 'now' : ''}"></i>`).join('');
+  $('#progress').innerHTML = quiz.order.map((_, k) => `<i class="${k < quiz.i ? 'done' : k === quiz.i ? 'now' : ''}"></i>`).join('');
   $('#feedback').hidden = true;
   $('#next').hidden = true;
   let ask = q.ask;
   if (quiz.n === 3) ask = `지금 볼카운트는 ${q.start.balls}볼 ${q.start.strikes}스트라이크예요. 이번 공 뒤에 어떻게 될까요?`;
-  if (quiz.n === 4) ask = `${q.ask} 페어일까요, 파울일까요?`;
+  // 2·4장: 문제 글이 공의 위치(=답의 근거)를 먼저 말하지 않게. 원래 글은 답을 고른 뒤 '장면 정리'로 보여 줌
+  if (quiz.n === 2) ask = `${q.pitch?.swung ? '타자가 배트를 휘둘렀어요.' : '타자가 치지 않았어요.'} 공이 존을 지나는지 잘 보고 판정해 보세요.`;
+  if (quiz.n === 4) ask = '공이 처음 떨어진 곳, 멈춘 곳, 베이스를 지난 곳을 잘 보세요. 페어일까요, 파울일까요?';
   $('#ask').textContent = ask;
   // 볼카운트·아웃·주자 표시판
   const st0 = q.start || q.state || q.spec?.state;
@@ -191,7 +198,7 @@ function drawCount(b, s, o, bases) {
 function answer(choice) {
   if (quiz.answered) return;
   quiz.answered = true;
-  const q = quiz.data.questions[quiz.i];
+  const q = curQ();
   const ok = choice === quiz.ans.correct || (q.type === 'pick' && choice === quiz.ans.correct);
   if (ok) quiz.score++;
   $('#answers').querySelectorAll('button').forEach((b) => {
@@ -204,7 +211,9 @@ function answer(choice) {
   fb.hidden = false;
   fb.className = ok ? 'ok' : 'no';
   const head = ok ? '맞았어요!' : `아쉬워요. 정답은 「${q.type === 'pick' ? quiz.ans.label : quiz.ans.correct}」이에요.`;
-  fb.innerHTML = `<strong>${head}</strong><p>${q.explain}</p><small>근거: ${q.rule}</small>`;
+  const recap = (quiz.n === 2 || quiz.n === 4) ? `<p class="recap">장면 정리: ${q.ask}</p>` : '';
+  fb.innerHTML = `<strong>${head}</strong>${recap}<p>${q.explain}</p><small>근거: ${q.rule}</small>`;
+  if (!ok && !quiz.wrong.includes(quiz.order[quiz.i])) quiz.wrong.push(quiz.order[quiz.i]);
   if (quiz.n === 3 && quiz.ans.result) drawCount(quiz.ans.result.state.balls, quiz.ans.result.state.strikes, quiz.ans.result.state.outs);
   // 5장부터: 플레이가 끝난 뒤의 아웃·주자로 표시판을 바꿈(공수 교대면 3아웃)
   const after = quiz.ans.plan ? { st: quiz.ans.plan.result.state, s0: quiz.ans.plan.startState } : quiz.ans.result?.state ? { st: quiz.ans.result.state, s0: null } : null;
@@ -215,27 +224,49 @@ function answer(choice) {
   if (quiz.n === 1) cast.labelAll('#ffffff');
   if (quiz.sc?.reveal && stage.cameraName === 'umpire') { stage.setCamera('broadcast'); markCamButton('broadcast'); }
   quiz.sc?.reveal?.(quiz.ans);
+  // 틀리면: 판정 결과를 잠깐 보여 준 뒤, 같은 장면을 느리게 다시 보여 주고 끝에서 결과를 다시 짚어 줌
+  if (!ok && q.type !== 'pick' && (quiz.sc?.duration || 0) > 1) {
+    const at = quiz.i, n = quiz.n;
+    $('#hint').textContent = '어디를 놓쳤는지 느린 화면으로 다시 보여 줄게요.';
+    clearTimeout(quiz.replayTimer);
+    quiz.replayTimer = setTimeout(() => { if (quiz.i === at && quiz.n === n && quiz.answered && !quiz.done && !$('#quiz').hidden) replay(play.speed === 1 ? 0.5 : play.speed); }, 1800);
+  }
   $('#next').hidden = false;
-  $('#next').textContent = quiz.i + 1 < quiz.data.questions.length ? '다음 문제' : '결과 보기';
+  $('#next').textContent = quiz.i + 1 < quiz.order.length ? '다음 문제' : '결과 보기';
 }
 
 function next() {
-  if (quiz.i + 1 < quiz.data.questions.length) { quiz.i++; showQuestion(); return; }
+  clearTimeout(quiz.replayTimer);
+  if (quiz.i + 1 < quiz.order.length) { quiz.i++; showQuestion(); return; }
+  const total = quiz.data.questions.length;
   const prog = store.get();
   const key = 'ch' + quiz.n;
-  prog[key] = { best: Math.max(prog[key]?.best || 0, quiz.score), last: quiz.score, total: quiz.data.questions.length };
+  if (quiz.round === 1) prog[key] = { ...prog[key], best: Math.max(prog[key]?.best || 0, quiz.score), last: quiz.score, total };
+  if (!quiz.wrong.length) prog[key] = { ...prog[key], mastered: true };    // 틀린 문제를 모두 고쳐 풀었음
   store.set(prog);
   $('#progress').querySelectorAll('i').forEach((i) => (i.className = 'done'));
-  $('#ask').textContent = `${chLabel(quiz.n)}을 마쳤어요! ${quiz.data.questions.length}문제 중 ${quiz.score}문제를 맞혔어요.`;
+  const left = quiz.wrong.length;
+  $('#ask').textContent = quiz.round === 1
+    ? `${chLabel(quiz.n)}을 마쳤어요! ${total}문제 중 ${quiz.score}문제를 맞혔어요.`
+    : (left ? `다시 푼 문제 중 ${left}문제가 아직 헷갈려요.` : '틀렸던 문제를 모두 맞혔어요! 이제 이 장의 규칙을 다 익혔어요.');
   $('#answers').innerHTML = '';
   $('#feedback').hidden = true;
-  $('#hint').textContent = quiz.score >= Math.ceil(quiz.data.questions.length * 0.8) ? '배지를 얻었어요. 다음 장에 도전해 볼까요?' : '설명을 다시 읽고 한 번 더 도전해 보세요.';
+  $('#hint').textContent = left ? '틀린 문제만 다시 풀며 장면을 한 번 더 보세요. 모두 맞히면 이 장을 다 익힌 거예요.'
+    : quiz.round === 1 ? '모두 맞혔어요! 다음 장에 도전해 볼까요?' : '다음 장에 도전해 볼까요?';
   $('#next').hidden = true;
   $('#endBtns').hidden = false;
   const nxt = CHAPTERS.find((c) => c.n === quiz.n + 1 && c.ready);
   $('#nextCh').hidden = !nxt;
+  $('#nextCh').classList.toggle('big', !left);
   $('#nextCh').onclick = () => nxt && openChapter(nxt.n);
-  $('#retry').onclick = () => openChapter(quiz.n);
+  $('#retryWrong').hidden = !left;
+  $('#retryWrong').textContent = `틀린 ${left}문제 다시 풀기`;
+  $('#retryWrong').onclick = () => {                     // 틀린 문제만 다시(점수 기록은 첫 판만)
+    Object.assign(quiz, { order: [...quiz.wrong], wrong: [], i: 0, score: 0, round: quiz.round + 1 });
+    $('#endBtns').hidden = true;
+    showQuestion();
+  };
+  $('#retry').onclick = () => openChapter(quiz.n, { skipLesson: true });
   $('#toMenu').onclick = showMenu;
   quiz.done = true;
 }
@@ -267,7 +298,7 @@ stage.renderer.domElement.addEventListener('pointerup', (e) => {
   if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 8) return;
   const n = pickAt(e);
   if (!n) return;
-  const q = quiz.data.questions[quiz.i];
+  const q = curQ();
   const ok = n === q.pos;
   answer(ok ? quiz.ans.label : '__wrong__');
   // 결과: 누른 선수와 정답 선수에 이름표, 나머지도 번호·이름을 보여 줌
@@ -293,14 +324,19 @@ document.querySelectorAll('#cams button').forEach((b) => (b.onclick = () => {
   if (b.dataset.cam === 'free') stage.freeCamera(); else stage.setCamera(b.dataset.cam);
   markCamButton(b.dataset.cam);
 }));
-$('#replay').onclick = () => {
+// 틀린 뒤 자동으로 느리게 다시 볼 때 바꾼 속도를 되돌림(다음 문제로 넘어가도)
+function restoreSpeed() { if (play.restore != null) { play.speed = play.restore; play.restore = null; } }
+function replay(speed = null) {
   if (!quiz.sc) return;
   const keep = quiz.answered;
-  const q = quiz.data.questions[quiz.i];
+  const q = curQ();
   quiz.sc = CHAPTER_SCENES[quiz.n](cast, q, quiz.data);
-  startScene(quiz.sc, () => { if (keep) quiz.sc.reveal?.(quiz.ans); });
-};
+  if (speed) { play.restore = play.speed; play.speed = speed; }
+  startScene(quiz.sc, () => { restoreSpeed(); if (keep) quiz.sc.reveal?.(quiz.ans); });
+}
+$('#replay').onclick = () => replay();
 $('#slow').onclick = () => {
+  play.restore = null;                             // 직접 누른 속도가 자동 느린 재생보다 우선
   play.speed = play.speed === 1 ? 0.25 : 1;
   $('#slow').classList.toggle('on', play.speed !== 1);
   $('#slow').textContent = play.speed === 1 ? '느리게 ×¼' : '보통 속도';
@@ -432,7 +468,7 @@ document.addEventListener('keydown', (e) => {
     if (/^[1-4]$/.test(k)) { $('#answers').querySelectorAll('button')[+k - 1]?.click(); return; }
     if (k === 'enter' || k === ' ') {
       e.preventDefault();
-      if (quiz.done) ($('#nextCh').hidden ? $('#toMenu') : $('#nextCh')).click();
+      if (quiz.done) (!$('#retryWrong').hidden ? $('#retryWrong') : $('#nextCh').hidden ? $('#toMenu') : $('#nextCh')).click();
       else if (!$('#next').hidden) $('#next').click();
       return;
     }
@@ -472,7 +508,7 @@ document.addEventListener('keydown', (e) => {
       (f) => { $('#loadBar i').style.width = `${Math.round(f * 100)}%`; $('#loadMsg').textContent = `야구장을 짓는 중이에요… ${Math.round(f * 100)}%`; });
     cast = new Cast(stage);
     Object.assign(cast.hands, hands);
-    window.__bb = { stage, cast, play };          // 점검용(개발자 도구·자동 스크린숏에서 자세·카메라를 직접 잡을 때)
+    window.__bb = { stage, cast, play, startScene };   // 점검용(개발자 도구·자동 스크린숏에서 자세·카메라·장면을 직접 잡을 때)
     stage.onCamera = (name) => {
       if ($('#lab').hidden) cast.ump.obj.visible = name !== 'umpire' && name !== 'bat';   // 타석 카메라에서는 심판이 존을 가리지 않게   // 연구실에서는 심판을 계속 숨김
       if (name === 'free') {                        // 화면을 끌거나 확대하면 '자유 회전' 버튼이 켜짐

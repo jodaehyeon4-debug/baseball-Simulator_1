@@ -277,6 +277,12 @@ export class Stage {
     lsInfield: { pos: () => fromUV(-19, 0, 20), look: () => fromUV(15, 0, -4), fov: 50, label: '내야(영상)' },   // 규칙 영상: 자막 상자 위로 홈이 보이게
     lsHigh: { pos: () => fromUV(-40, 0, 42), look: () => fromUV(38, 0, -14), fov: 52, label: '전체(영상)' },
     infield: { pos: () => fromUV(-16, 0, 15), look: () => fromUV(19, 0, 0), fov: 52, label: '내야 전체' },
+    // 심화 연출 대본(choreo.js)용: 판정이 일어나는 베이스 가까이
+    second: { pos: () => v3(8, 6, 9), look: () => v3(25.5, 26, 0.5), fov: 40, label: '2루 가까이' },
+    line3: { pos: () => v3(17, 6, 11), look: () => v3(11, 27.4, 0.5), fov: 46, label: '2–3루 사이' },
+    firstBag: { pos: () => v3(12, 13, 6.5), look: () => v3(29, -0.5, 0.8), fov: 40, label: '1루 가까이' },
+    fan: { pos: () => v3(46, -6, 3.5), look: () => v3(31, -14, 1.8), fov: 38, label: '1루 관중석 쪽' },
+    line1: { pos: () => v3(6, 17, 11), look: () => v3(27.4, 11, 0.5), fov: 46, label: '1–2루 사이' },
     pick: { pos: () => fromUV(-34, 0, 50), look: () => fromUV(36, 0, -8), fov: 44, label: '수비 위치 보기' },   // 1장: 9명이 모두 크게 보이게
     tour: { pos: () => fromUV(-38, 0, 30), look: () => fromUV(40, 0, 0), fov: 55, label: '야구장 전체' },
     side: { pos: () => fromUV(8.5, 15, 1.6), look: () => fromUV(8.5, 0, 1.2), fov: 48, label: '옆에서(공 궤적)' },
