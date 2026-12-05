@@ -9,6 +9,7 @@ import * as RULES from '../rules.js';
 import { planPlay, BATTER_SPOT } from '../play/plan.js';
 import { playAfterContact, placeRunners, walkAfter } from './plays.js';
 import { sfx } from './sfx.js';
+import { choreoScene, clearCues } from './choreo.js';
 
 const S2 = Math.SQRT1_2;
 const uv = (u, v) => [(u + v) * S2, (u - v) * S2];          // → 엔진 (x, y)
@@ -64,6 +65,11 @@ export class Cast {
     this.zone.visible = show;
   }
   resetLineup() {
+    this.gen = (this.gen || 0) + 1;                // 장면이 바뀐 횟수(지난 장면의 '판정 뒤' 재생을 멈추는 데 씀)
+    clearCues(this);
+    for (const e of Object.values(this.extras || {})) e.show(false);
+    for (const p of this.all) p.setLabel(null);    // 판정 뒤 붙인 이름표(예: '발이 먼저')가 다음 문제로 새지 않게
+    this.slowK = 1;
     for (let n = 1; n <= 9; n++) {
       const p = this.f[n];
       p.setHand(n === 1 ? this.hands.pitcher : 'R');
@@ -126,7 +132,7 @@ export class Cast {
   labelAll(color) {
     for (let n = 1; n <= 9; n++) this.f[n].setLabel(`${n} ${NAMES[n]}`, color);
   }
-  update(dt) { for (const p of this.all) p.update(dt); }
+  update(dt) { const d = dt * (this.slowK ?? 1); for (const p of this.all) p.update(d); }   // slowK: 연출 대본의 느린 구간
   // 투수 손이 공을 놓는 위치(엔진 좌표)
   releasePoint() {
     const p = this.f[1];
@@ -213,6 +219,37 @@ function decideTime(ev) {
 }
 
 // ── 장 정의 ────────────────────────────────────────────
+// 판정 결과 장면(seg = { events: [{t, fn}], update(t), end }, 시각은 결과 시작부터)
+//   퀴즈: 답을 고른 뒤(reveal) 따로 시계를 돌려 재생 — 장면이 정답을 미리 보여 주지 않게
+//   규칙 영상(full): 장면 끝에 이어 붙여 한 번에 보여 줌
+export function afterAnswer(cast, sc, seg, { full = false, camera = null } = {}) {
+  const evs = [...seg.events].sort((a, b) => a.t - b.t);
+  if (full) {
+    const base = sc.duration, up = sc.update.bind(sc);
+    sc.events.push(...evs.map((e) => ({ t: base + e.t, fn: e.fn })));
+    if (camera) sc.events.push({ t: base, fn: () => cast.stage.setCamera(camera) });
+    sc.update = (t) => { up(Math.min(t, base)); if (t >= base) seg.update(t - base); };
+    sc.duration = base + seg.end;
+    return sc;
+  }
+  const prev = sc.reveal;
+  sc.reveal = (ans) => {
+    prev?.(ans);
+    if (camera) cast.stage.setCamera(camera);
+    const gen = cast.gen;
+    let t = 0, k = 0;
+    const fn = (dt) => {
+      if (cast.gen !== gen) { cast.stage.updaters.delete(fn); return; }   // 다른 장면으로 넘어감
+      t += dt * (cast.rate ?? 1);
+      while (k < evs.length && evs[k].t <= t) evs[k++].fn();
+      seg.update(t);
+      if (t > seg.end + 1) cast.stage.updaters.delete(fn);
+    };
+    cast.stage.updaters.add(fn);
+  };
+  return sc;
+}
+
 // ── 5~10장 공통 장면 ─────────────────────────────────────
 function advScene(cast, q) {
   cast.resetLineup();
@@ -234,23 +271,18 @@ function advScene(cast, q) {
     const sc = pitchScene(cast, { x: (sh.x ?? 0) * lefty, z: sh.z ?? 0.8, bounced: !!sh.dropped });
     sc.camera = 'catcher';
     const r = RULES.applyPitch(st, q.pitch, q.opts || {});
-    if (r.result === 'walk') {
-      const w = walkAfter(cast, st, sc.tCross + 0.4);
-      sc.events.push(...w.events);
-      const up = sc.update.bind(sc);
-      sc.update = (t) => { up(t); w.update(t); };
-      sc.duration = Math.max(sc.duration, w.end);
-      sc.camera = 'high';
-    } else if (r.result === 'dropped_third_strike') {
-      const t0 = sc.tCross + 0.5, from = cast.batter.obj.position.clone(), to = v3(27.43, 0, 0);
-      sc.events.push({ t: t0, fn: () => { cast.batter.setHand('R', true); cast.batter.obj.scale.set(1, 1, 1); cast.batter.setRole('runner'); cast.batter.play('Run', { loop: true }); } });
-      sc.events.push({ t: sc.tCross + 0.3, fn: () => cast.f[2].play('Field', { fade: 0.1 }) });
-      const up = sc.update.bind(sc);
-      sc.update = (t) => { up(t); if (t > t0) { const k = Math.min(1, (t - t0) * 7.3 / from.distanceTo(to)); cast.batter.obj.position.lerpVectors(from, to, k); cast.batter.obj.lookAt(to.x, 0, to.z); } };
-      sc.duration = Math.max(sc.duration, t0 + 2.2);
-      sc.camera = 'broadcast';
-    }
+    if (r.result === 'dropped_third_strike') sc.events.push({ t: sc.tCross + 0.3, fn: () => cast.f[2].play('Field', { fade: 0.1 }) });
     sc.reveal = (ans) => { if (r.result === 'strikeout') cast.ump.play('UmpStrike', { fade: 0.15 }); };
+    // 결과(볼넷 걸어가기·낫아웃 질주)는 답을 고른 뒤에: 장면이 정답을 먼저 보여 주지 않게
+    if (r.result === 'walk') afterAnswer(cast, sc, walkAfter(cast, st, 0.4), { full: q.full, camera: 'high' });
+    else if (r.result === 'dropped_third_strike') {
+      const from = cast.batter.obj.position.clone(), to = v3(27.43, 0, 0), t0 = 0.3;
+      afterAnswer(cast, sc, {
+        events: [{ t: t0, fn: () => { cast.batter.setHand('R', true); cast.batter.obj.scale.set(1, 1, 1); cast.batter.setRole('runner'); cast.batter.play('Run', { loop: true }); } }],
+        update: (t) => { if (t > t0) { const k = Math.min(1, (t - t0) * 7.3 / from.distanceTo(to)); cast.batter.obj.position.lerpVectors(from, to, k); cast.batter.obj.lookAt(to.x, 0, to.z); } },
+        end: t0 + 4.2,
+      }, { full: q.full, camera: 'broadcast' });
+    }
     return sc;
   }
   if (q.type === 'hbp') {
@@ -266,15 +298,11 @@ function advScene(cast, q) {
       if (sh.avoid) { const k = Math.min(1, Math.max(0, (t - (sc.tCross - 0.22)) / 0.2)); B.obj.rotation.y = base - k * 2.1; }
       if (sh.lean) { const k = Math.min(1, Math.max(0, (t - (sc.tCross - 0.3)) / 0.25)); B.obj.position.copy(v3(...uv(BATTER_SPOT[0], BATTER_SPOT[1] + 0.18 * k))); }
     };
-    if (RULES.judgeHitByPitch(q.hbp) === 'hbp') {
-      const w = walkAfter(cast, st, sc.tCross + 0.6);
-      sc.events.push(...w.events);
-      const up2 = sc.update;
-      sc.update = (t) => { up2(t); w.update(t); };
-      sc.duration = Math.max(sc.duration, w.end);
-    }
+    if (RULES.judgeHitByPitch(q.hbp) === 'hbp') afterAnswer(cast, sc, walkAfter(cast, st, 0.5), { full: q.full, camera: 'high' });
     return sc;
   }
+  // 연출 대본이 있으면 그것으로(심화 12~16장: 보크·도루·방해·어필·오버런·볼데드)
+  if (q.choreo) return choreoScene(cast, q);
   // 심화 판정 문제: 장면(타구 계획)이 있으면 그 장면을 보여 주고, 없으면 주자만 놓고 내야를 보여 줌
   if (q.type === 'rule' && q.scene) return advScene(cast, { type: 'play', spec: q.scene });
   if (q.type === 'rule' || (q.type === 'static' && q.state)) return { duration: 0.1, events: [], update() {}, camera: 'infield' };

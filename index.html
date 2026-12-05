@@ -69,6 +69,8 @@
   #endBtns { display: flex; gap: 8px; margin-top: 10px; }
   #endBtns button { flex: 1; padding: 12px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font-weight: 700; }
   #endBtns button.big { background: var(--grass); border-color: var(--grass); color: #fff; }
+  #endBtns { flex-wrap: wrap; }
+  #feedback .recap { color: #555; font-size: .92em; }
   #intro { margin: 0 0 6px; padding-right: 50px; font-size: .85rem; color: var(--muted); }
   #ask { margin: 0 0 4px; font-size: 1.12rem; font-weight: 700; line-height: 1.45; }
   #hint { margin: 0 0 10px; font-size: .85rem; color: var(--muted); min-height: 1em; }
@@ -239,7 +241,7 @@
     <div id="answers"></div>
     <div id="feedback" hidden></div>
     <button id="next" hidden>다음 문제</button>
-    <div id="endBtns" hidden><button id="retry">↺ 다시 풀기</button><button id="nextCh" class="big">다음 장 ▶</button><button id="toMenu">장 고르기</button></div>
+    <div id="endBtns" hidden><button id="retryWrong" class="big" hidden>틀린 문제 다시 풀기</button><button id="retry">↺ 다시 풀기</button><button id="nextCh" class="big">다음 장 ▶</button><button id="toMenu">장 고르기</button></div>
     <p class="keys"><kbd>1</kbd>~<kbd>4</kbd> 답 고르기 · <kbd>Enter</kbd> 다음 · <kbd>R</kbd> 다시 보기 · <kbd>S</kbd> 느리게 · <kbd>Esc</kbd> 나가기</p>
   </div>
   <div id="ctrl">

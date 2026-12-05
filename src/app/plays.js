@@ -13,16 +13,20 @@ const FV = { 1: 6.6, 2: 5.8, 3: 6.8, 4: 7.2, 5: 6.8, 6: 7.3, 7: 7.6, 8: 7.9, 9: 
 const lead = (k) => { const a = BASE_POS[k], b = BASE_POS[k + 1]; const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [a[0] + (b[0] - a[0]) * 3.5 / d, a[1] + (b[1] - a[1]) * 3.5 / d]; };
 
 // 판정 표지(아웃/세이프): 답을 고른 뒤 베이스 위에 띄움
-function callSprite(text, ok) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 96;
+export function callSprite(text, ok) {
+  const font = 'bold 46px "Pretendard","Noto Sans KR",sans-serif';
+  const c = document.createElement('canvas');
+  const g0 = c.getContext('2d'); g0.font = font;
+  const w = Math.max(256, Math.ceil(g0.measureText(text).width) + 56);   // 긴 글(연출 대본의 짚어 주기)도 잘리지 않게
+  c.width = w; c.height = 96;
   const g = c.getContext('2d');
   g.fillStyle = ok ? 'rgba(25,120,60,.92)' : 'rgba(180,40,40,.92)';
-  g.beginPath(); g.roundRect(4, 8, 248, 80, 24); g.fill();
-  g.fillStyle = '#fff'; g.font = 'bold 46px "Pretendard","Noto Sans KR",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, 128, 50);
+  g.beginPath(); g.roundRect(4, 8, w - 8, 80, 24); g.fill();
+  g.fillStyle = '#fff'; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, w / 2, 50);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
-  s.scale.set(0.12, 0.045, 1); s.renderOrder = 20;
+  s.scale.set(0.12 * w / 256, 0.045, 1); s.renderOrder = 20;
   return s;
 }
 
