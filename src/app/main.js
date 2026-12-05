@@ -77,11 +77,11 @@ function showMenu() {
   lab?.clear();
   const prog = store.get();
   $('#chapters').innerHTML = CHAPTERS.map((c) => {
-    const head = c.n === 1 ? '<h3 class="course">기본 과정</h3>' : c.n === 11 ? '<h3 class="course">심화 과정 <small>기본을 다 본 뒤에 도전!</small></h3>' : '';
+    const head = c.n === 1 ? '<h3 class="course">기본 과정</h3>' : c.n === 11 ? '<h3 class="course">심화 과정 <small>기본을 다 본 뒤에 도전해요</small></h3>' : '';
     const p = prog['ch' + c.n];
     const badge = p ? `<span class="badge">${p.best}/${p.total || 10}</span>` : '';
     return `${head}<button class="ch ${c.ready ? '' : 'locked'} ${c.adv ? 'adv' : ''}" data-n="${c.n}" ${c.ready ? '' : 'disabled'}>
-      ${MEDIA.art.has('ch' + c.n) ? `<img class="thumb" src="./assets/art/ch${c.n}.webp" alt="" loading="lazy">` : '<span class="thumb blank"></span>'}<span class="num">${chLabel(c.n)}</span><span class="t">${c.title}</span>${c.ready ? badge : '<span class="soon">준비 중</span>'}<span class="watch" data-w="${c.n}" title="규칙 영상 보기">📺 영상</span></button>`;
+      ${MEDIA.art.has('ch' + c.n) ? `<img class="thumb" src="./assets/art/ch${c.n}.webp" alt="" loading="lazy">` : '<span class="thumb blank"></span>'}<span class="num">${chLabel(c.n)}</span><span class="t">${c.title}</span>${c.ready ? badge : '<span class="soon">준비 중</span>'}<span class="watch" data-w="${c.n}" title="규칙 영상 보기">영상</span></button>`;
   }).join('');
   $('#chapters').querySelectorAll('.watch').forEach((w) => (w.onclick = (e) => { e.stopPropagation(); if (cast) openLesson(+w.dataset.w); }));
   $('#chapters').querySelectorAll('button.ch:not(.locked)').forEach((b) => (b.onclick = () => openChapter(+b.dataset.n)));
@@ -119,7 +119,7 @@ function openLesson(n) {
     onEnd: () => { const prog = store.get(); prog['seen' + lesson.n] = true; store.set(prog);   // 끝까지 본 뒤에만 '본 영상'으로 기록
       $('#lsText').textContent = '규칙을 다 봤어요! 이제 문제를 풀며 심판이 되어 볼까요?'; $('#lsQuiz').className = 'end'; },
   });
-  const voiceLabel = () => { $('#lsSound').textContent = lesson.canSpeak ? (lesson.sound ? '🔊 목소리 켬' : '🔇 목소리 끔') : '🔇 목소리 없음'; $('#lsSound').disabled = !lesson.canSpeak; };
+  const voiceLabel = () => { $('#lsSound').textContent = lesson.canSpeak ? (lesson.sound ? '목소리 켬' : '목소리 끔') : '목소리 없음'; $('#lsSound').disabled = !lesson.canSpeak; };
   voiceLabel(); setTimeout(voiceLabel, 800);
   $('#lsSound').onclick = () => { lesson.setSound(!lesson.sound); voiceLabel(); };
   $('#lsPrev').onclick = () => lesson.go(lesson.i - 1);
@@ -430,7 +430,7 @@ $('#openLab').onclick = () => cast && openLab();
 // ── 선수 되어 보기 ─────────────────────────────────────
 let roleMode = null;
 // 효과음(방망이·미트·심판 콜) 켜고 끄기
-const sfxLabel = () => { $('#sfxBtn').textContent = sfx.on ? '🔊 효과음 켬' : '🔇 효과음 끔'; };
+const sfxLabel = () => { $('#sfxBtn').textContent = sfx.on ? '효과음 켬' : '효과음 끔'; };
 $('#sfxBtn').onclick = () => { sfx.setOn(!sfx.on); sfxLabel(); if (sfx.on) setTimeout(() => sfx.pop(1), 50); };
 sfxLabel();
 function renderRoles() {
@@ -458,7 +458,7 @@ function fullscreen() {
   if (d.fullscreenElement) d.exitFullscreen?.(); else d.documentElement.requestFullscreen?.().catch(() => {});
 }
 document.querySelectorAll('.fs').forEach((b) => (b.onclick = fullscreen));
-document.addEventListener('fullscreenchange', () => document.querySelectorAll('.fs').forEach((b) => (b.textContent = document.fullscreenElement ? '⛶ 창으로' : '⛶ 전체 화면')));
+document.addEventListener('fullscreenchange', () => document.querySelectorAll('.fs').forEach((b) => (b.textContent = document.fullscreenElement ? '창으로' : '전체 화면')));
 $('#fold').onclick = () => { const f = $('#card').classList.toggle('folded'); $('#fold').textContent = f ? '펴기 ▴' : '접기 ▾'; };
 document.addEventListener('keydown', (e) => {
   if (e.target.closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;

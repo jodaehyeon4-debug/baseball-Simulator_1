@@ -11,7 +11,7 @@
           --ok: #2f7a4b; --bad: #b3261e; --muted: #5d6b62; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1a14; color: var(--ink);
+  html, body { word-break: keep-all; overflow-wrap: anywhere; margin: 0; height: 100%; overflow: hidden; background: #0d1a14; color: var(--ink);
     font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
   #view { position: fixed; inset: 0; }
   #view canvas { display: block; touch-action: none; }
@@ -219,18 +219,17 @@
 <section id="menu" hidden>
   <h1>야구 규칙 3D · 심판이 되어 보자</h1>
   <p class="sub">3D 야구장에서 실제 장면을 보고, 심판처럼 판정하면서 규칙을 익혀요. (기준: 공식야구규칙 + KBO 리그 규정)</p>
-  <div class="role-entry"><b>🎮 선수 되어 보기</b><span>내가 직접 타자·투수·포수·수비·주자가 되어 결정해요.</span>
+  <div class="role-entry"><b>선수 되어 보기</b><span>내가 직접 타자·투수·포수·수비·주자가 되어 결정해요.</span>
     <div id="roleBtns"></div></div>
-  <button id="openLab" class="lab-entry"><b>⚾ 구종 연구실</b><span>포심·커브·슬라이더… 그립과 투구폼을 고르고, 공이 어떻게 휘는지 1/40 배속으로 봐요.</span></button>
-  <h2>기본 과정</h2>
+  <button id="openLab" class="lab-entry"><b>구종 연구실</b><span>포심·커브·슬라이더… 그립과 투구폼을 고르고, 공이 어떻게 휘는지 1/40 배속으로 봐요.</span></button>
   <div id="chapters"></div>
   <div class="opts"><span>투수</span><div id="pHand" class="chips"></div><span>타자</span><div id="bHand" class="chips"></div></div>
-  <div class="opts"><span>화질</span><div id="quality" class="chips"></div><button class="tool fs" style="background:#fff;border:1px solid var(--line)">⛶ 전체 화면</button><button class="tool" id="sfxBtn" style="background:#fff;border:1px solid var(--line)">🔊 효과음</button></div>
+  <div class="opts"><span>화질</span><div id="quality" class="chips"></div><button class="tool fs" style="background:#fff;border:1px solid var(--line)">전체 화면</button><button class="tool" id="sfxBtn" style="background:#fff;border:1px solid var(--line)">효과음</button></div>
   <footer>기본 10장 + 심화 6장 · 디테일 과정은 준비 중이에요. · <a href="./check.html">판정 엔진 점검표</a></footer>
 </section>
 
 <section id="quiz" hidden>
-  <div id="top"><button id="home">← 장 고르기</button><span id="chTitle"></span><span id="progress"></span><span style="flex:1"></span><button class="tool" id="rewatch" title="규칙 영상 다시 보기">📺 규칙 영상</button><button class="tool fs" title="전체 화면 (F)">⛶ 전체 화면</button></div>
+  <div id="top"><button id="home">← 장 고르기</button><span id="chTitle"></span><span id="progress"></span><span style="flex:1"></span><button class="tool" id="rewatch" title="규칙 영상 다시 보기">규칙 영상</button><button class="tool fs" title="전체 화면 (F)">전체 화면</button></div>
   <div id="count" hidden></div>
   <div id="card">
     <p id="intro"></p>
@@ -254,20 +253,20 @@
 </section>
 
 <section id="lesson" hidden>
-  <div id="lsTop"><button id="lsHome">← 장 고르기</button><span id="lsTitle"></span><span style="flex:1"></span><button class="tool fs" title="전체 화면 (F)">⛶ 전체 화면</button></div>
+  <div id="lsTop"><button id="lsHome">← 장 고르기</button><span id="lsTitle"></span><span style="flex:1"></span><button class="tool fs" title="전체 화면 (F)">전체 화면</button></div>
   <div id="lsCap"><div id="lsBar"><i></i></div><p id="lsText"></p>
     <div id="lsCtrl"><button id="lsPrev" title="이전 장면">⏮ 이전</button><button id="lsPause" title="멈춤/계속 (Space)">⏸ 멈춤</button><button id="lsNext" title="다음 장면 (→)">다음 ⏭</button>
-      <button id="lsSound" title="목소리로 읽어 주기">🔊 목소리</button><span style="flex:1"></span><button id="lsQuiz" class="go">문제 풀러 가기 ▶</button></div></div>
+      <button id="lsSound" title="목소리로 읽어 주기">목소리</button><span style="flex:1"></span><button id="lsQuiz" class="go">문제 풀러 가기 ▶</button></div></div>
 </section>
 <section id="role" hidden>
-  <div id="rlTop"><button id="rlHome">← 메뉴</button><span id="rlTitle"></span><span style="flex:1"></span><button class="tool fs" title="전체 화면 (F)">⛶ 전체 화면</button></div>
+  <div id="rlTop"><button id="rlHome">← 메뉴</button><span id="rlTitle"></span><span style="flex:1"></span><button class="tool fs" title="전체 화면 (F)">전체 화면</button></div>
   <div id="rlBoard"></div>
   <div id="rlToast"></div>
   <div id="rlZone"></div>
   <div id="rlSide"><div id="rlPanel"></div><div id="rlLog"></div></div>
 </section>
 <section id="lab" hidden>
-  <div id="labTop"><button id="labHome">← 메뉴</button><span class="ttl">구종 연구실</span><button id="labFold" title="조작판 접기/펴기 (H)">조작판 접기</button><button class="fs" title="전체 화면 (F)">⛶ 전체 화면</button></div>
+  <div id="labTop"><button id="labHome">← 메뉴</button><span class="ttl">구종 연구실</span><button id="labFold" title="조작판 접기/펴기 (H)">조작판 접기</button><button class="fs" title="전체 화면 (F)">전체 화면</button></div>
   <div id="labPanel">
     <h3>구종</h3><div id="labTypes"></div>
     <h3>투구폼</h3><div id="labForms" class="chips"></div>

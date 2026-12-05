@@ -46,7 +46,7 @@ export class RoleMode {
     this.game.bases = [false, false, false];
     this.newBatter();
     this.renderBoard();
-    $('#rlTitle').textContent = `${ROLES[role].icon} ${ROLES[role].name}가 되어 보기`;
+    $('#rlTitle').textContent = `${ROLES[role].name}가 되어 보기`;
     $('#rlLog').innerHTML = '';
     $('#rlZone').hidden = role === 'fielder' || role === 'runner';   // 수비·주자는 존 기록이 필요 없음
     this.stats = { good: 0, total: 0, by: {}, pa: [], halves: [] };
@@ -81,7 +81,7 @@ export class RoleMode {
     $('#rlBoard').innerHTML = `<div class="sb-l"><b>${g.half === 'top' ? '▲' : '▼'}${g.inning}</b><span>원정 ${g.score.away} : ${g.score.home} 홈</span></div>
       <div class="dia"><span class="b2 ${on(2)}"></span><span class="b3 ${on(3)}"></span><span class="b1 ${on(1)}"></span></div>
       <div class="cnt"><div><b>B</b>${dots(g.balls, 3, 'g')}</div><div><b>S</b>${dots(g.strikes, 2, 'y')}</div><div><b>O</b>${dots(g.outs, 2, 'r')}</div></div>
-      ${this.role === 'pitcher' || this.role === 'catcher' ? `<div class="sb-l" title="투구 수가 60개를 넘으면 제구가 흔들려요"><b>${this.pitches || 0}</b><span>투구 수${(this.pitches || 0) > 60 ? ' 😓' : ''}</span></div>` : ''}`;
+      ${this.role === 'pitcher' || this.role === 'catcher' ? `<div class="sb-l" title="투구 수가 60개를 넘으면 제구가 흔들려요"><b>${this.pitches || 0}</b><span>투구 수${(this.pitches || 0) > 60 ? ' (지침)' : ''}</span></div>` : ''}`;
   }
   log(html, cls = '') {
     const el = document.createElement('div'); el.className = 'rl-item ' + cls; el.innerHTML = html;
@@ -304,7 +304,7 @@ export class RoleMode {
       setTimeout(() => sfx.call('out'), 300);
       this.half0 = { key: this.halfKey(), good0: this.stats.good, total0: this.stats.total, runs: this.runsNow() };
     }
-    $('#rlPanel').innerHTML = `${change}<div class="rl-result">${msg}</div><div class="rl-row"><button id="rlNext" class="big">다음 타자 ▶</button><button id="rlSum">📊 결과 보기</button></div>`;
+    $('#rlPanel').innerHTML = `${change}<div class="rl-result">${msg}</div><div class="rl-row"><button id="rlNext" class="big">다음 타자 ▶</button><button id="rlSum">결과 보기</button></div>`;
     $('#rlSum').onclick = () => this.showSummary();
     $('#rlNext').onclick = () => { this.newBatter(); this.renderBoard(); if (this.role === 'fielder' || this.role === 'runner') this.nextSituation(); else this.nextPitch(); };
     this.keySwing = () => $('#rlNext')?.click();
@@ -566,10 +566,10 @@ export class RoleMode {
       .map(([k, v]) => `<tr><td>${k}</td><td>${v.good}/${v.total}</td><td><i style="width:${Math.round((v.good / v.total) * 100)}%"></i></td></tr>`).join('');
     const tip = { batter: '한가운데는 치고, 존 밖은 참는 것이 기본이에요.', pitcher: '초구 스트라이크, 2스트라이크 뒤엔 존 밖 변화구가 기본이에요.', catcher: '타자의 약한 칸(파랑)을 노리고, 같은 공을 연속으로 같은 곳에 주지 마세요.', fielder: '앞 주자를 잡을 수 있으면 앞 주자, 확실하지 않으면 1루가 안전해요.', runner: '뜬공은 잡히는 순간 출발(태그업), 땅볼은 밀려나면 꼭 뛰어요.' }[this.role];
     const el = document.createElement('div'); el.id = 'rlSummary';
-    el.innerHTML = `<div class="box"><h3>${ROLES[this.role].icon} ${ROLES[this.role].name} 결과</h3>
+    el.innerHTML = `<div class="box"><h3>${ROLES[this.role].name} 결과</h3>
       <p class="big">${st.good}/${st.total} <small>좋은 선택 ${pct}%</small></p>
       ${rows ? `<table>${rows}</table>` : '<p>아직 기록이 없어요.</p>'}
-      <p class="tip">💡 ${tip}</p>
+      <p class="tip">${tip}</p>
       <p class="pa">타석 결과: ${st.pa.slice(-8).join(' · ') || '-'}</p>
       <div class="rl-row"><button id="rlSumClose" class="big">계속하기</button><button id="rlSumNew">처음부터</button></div></div>`;
     document.body.appendChild(el);
