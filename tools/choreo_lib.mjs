@@ -39,7 +39,7 @@ export const passedBall = () => ({          // 포일: 미트 높이로 온 공�
   ],
   reveal: { steps: [{ t: 0, ring: 2, text: '잡을 수 있었는데 놓침', ok: false, dur: 4 }] },
 });
-export const pitchIntoDugout = () => ({      // 투구가 덕아웃으로
+export const pitchIntoDugout = () => ({      // 투구가 더그아웃으로
   cam: 'high', slow: [[1.2, 1.7, 0.4]],
   steps: [
     ...pitch(0, { to: [0.2, 0.2], h: 0.05, dur: 0.5 }),
@@ -48,7 +48,7 @@ export const pitchIntoDugout = () => ({      // 투구가 덕아웃으로
     { t: 1.8, who: 2, move: { to: [10, -10], dur: 1.6, end: 'Ready' } },
     { t: 1.7, who: 'R2', move: { to: [19, B], dur: 1.2, end: 'Ready' } },
     { t: 3.5, ball: 'hide' },
-    { t: 3.5, ring: 'dugout1', text: '덕아웃 안으로!', ok: false, dur: 2.5 },
+    { t: 3.5, ring: 'dugout1', text: '더그아웃 안으로!', ok: false, dur: 2.5 },
   ],
   reveal: { award: true, awardAt: 0.6 },
 });
@@ -307,7 +307,7 @@ export const outfieldThrowIntoDugout = () => ({
     { t: 7.5 + THR, ball: { from: 7, fromSide: 'R', to: { at: [-16.6, 16.2], h: 1.0 }, dur: 2.1, arc: 5 } },
     { t: 7.5 + THR + 2.1, ball: 'hide' },
     { t: 7.4, ring: 'B', text: '타자는 지금 2루', dur: 2 },
-    { t: 9.9, ring: 'dugout3', text: '덕아웃 안으로!', ok: false, dur: 2.5 },
+    { t: 9.9, ring: 'dugout3', text: '더그아웃 안으로!', ok: false, dur: 2.5 },
   ],
   reveal: { award: true, awardAt: 0.8, awardFrom: { B: 2 } },
 });

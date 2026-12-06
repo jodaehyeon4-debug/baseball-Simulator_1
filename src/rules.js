@@ -361,7 +361,7 @@ export function steal({ tagT, runnerT }) {
 }
 
 // 폭투·포일 뒤 진루는 주자의 위험 부담(안전진루권 아님). 단, 볼넷이 되는 4번째 볼이 빠지면
-// 타자·밀려나는 주자는 안전하게 1베이스 + 그 이상은 위험 부담. 투구가 관중석·덕아웃으로 들어가면 모두 1베이스 (5.06(b)(4)(H)).
+// 타자·밀려나는 주자는 안전하게 1베이스 + 그 이상은 위험 부담. 투구가 관중석·더그아웃으로 들어가면 모두 1베이스 (5.06(b)(4)(H)).
 export function pitchOutOfPlay(state) {
   const s = clone(state);
   const runs = s.bases[2] ? 1 : 0;
@@ -404,7 +404,7 @@ export function appealMissedBase({ missed, appealed, returnedFirst = false, befo
   return 'out';
 }
 
-// 송구가 관중석·덕아웃으로(볼데드) (5.06(b)(4)(G)): 모든 주자(타자 포함) 2베이스.
+// 송구가 관중석·더그아웃으로(볼데드) (5.06(b)(4)(G)): 모든 주자(타자 포함) 2베이스.
 // 기준: 내야수의 첫 플레이에서 나온 악송구면 '투구 당시' 위치, 그 밖에는 '송구한 순간' 위치.
 export function throwOutOfPlay(state, { batterRunnerReached = 0, firstPlayByInfielder = true, runnerPosAtThrow = null }) {
   const s = clone(state);
