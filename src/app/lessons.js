@@ -139,7 +139,7 @@ export const LESSONS = {
     { say: '주자는 투수가 공을 던질 때 다음 베이스로 달릴 수 있어요. 이걸 도루라고 해요.', from: [13, 1], hold: 0.3 },
     { say: '도루하는 주자는 밀려나는 게 아니라서, 수비가 공을 든 글러브로 태그해야 아웃이에요.', from: [13, 0], hold: 0.3 },
     { say: '투수가 주자를 속이려고 던지는 척하다 멈추거나, 투구판을 밟고 공을 떨어뜨리면 보크예요.', from: [13, 3], hold: 0.3 },
-    { say: '보크가 되면 모든 주자가 한 베이스씩 가요. 3루 주자는 홈으로 들어와 1점! 주자가 없으면 볼 하나가 더해져요.', from: [13, 4], hold: 0.3 },
+    { say: '보크가 되면 모든 주자가 한 베이스씩 가요. 3루 주자는 홈으로 들어와 1점! 주자가 없을 때 타자가 준비하기 전에 던지면(반칙 투구) 볼 하나가 더해져요.', from: [13, 4], hold: 0.3 },
   ],
   14: [
     { say: '타자가 스윙하는데 방망이가 포수 미트에 닿으면 타격방해예요. 타자는 1루로 가고, 밀려나는 주자만 한 베이스씩 가요.', from: [14, 0], hold: 0.3 },
@@ -194,11 +194,12 @@ export class LessonPlayer {
     if (i < 0) i = 0;
     if (i >= this.shots.length) { this.loading = false; this.active = false; this.onEnd?.(); return; }
     this.i = i;
+    this.active = true; this.paused = false;        // 끝난 뒤 '이전'·멈춤 중 '다음'을 눌러도 다시 자동 진행
     const sh = this.shots[i];
     let sc;
     if (sh.from) {
       const q = await this.loadQuestion(...sh.from);
-      if (tok !== this.tok || !this.active) return;
+      if (tok !== this.tok || !this.active) { if (tok === this.tok) this.loading = false; return; }
       // 연출 대본이 있는 문항은 판정 결과(아웃·세이프·안전진루)까지 이어서 보여 줌
       sc = q.choreo ? choreoScene(this.cast, q, { full: true }) : CHAPTER_SCENES[sh.from[0]](this.cast, { ...q, full: true });
     }
@@ -229,6 +230,8 @@ export class LessonPlayer {
     // 다음 장면으로: 자막 읽을 시간·목소리·장면이 모두 끝나면
     const done = !this.play.running || this.play.scene !== this.sc;
     if (done) this.held += dt;
+    // 목소리 끝 신호가 안 와도(오디오 멈춤·iOS가 말하기를 무시) 자막 시간 + 8초 뒤에는 넘어감
+    if (!this.spoken && this.t > this.minT + 8 && !(this.audio && !this.audio.paused && this.audio.currentTime > 0) && !window.speechSynthesis?.speaking) this.spoken = true;
     if (this.t >= this.minT && this.spoken && done && this.held >= this.holdFor) {
       this.go(this.i + 1);
     }

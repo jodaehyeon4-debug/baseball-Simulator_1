@@ -33,16 +33,16 @@ C[11] = { title: '인필드 플라이', intro: '주자 1·2루(또는 만루)에
 ] };
 C[12] = { title: '낫아웃·폭투·포일', intro: '세 번째 스트라이크를 포수가 못 잡으면 타자가 1루로 뛸 수 있을 때가 있어요(낫아웃). 투구가 뒤로 빠지면 주자들은 스스로 판단해 달려요.', qs: [
   { type: 'pitch', state: { balls: 1, strikes: 2, outs: 2, bases: [1, 1, 1] }, pitch: 'strike', opts: { thirdStrikeCaught: false }, show: { x: 0.0, z: 0.55, dropped: true },
-    want: '타자가 1루로 뛸 수 있어요', ask: '2아웃 만루, 세 번째 스트라이크를 포수가 놓쳤어요. 1루에 주자가 있는데도…?', rule: '5.09(a)(2)',
+    want: '타자가 1루로 뛸 수 있어요', ask: '2아웃 만루, 세 번째 스트라이크를 포수가 놓쳤어요. 1루에 주자가 있는데도…?', rule: '5.05(a)(2)',
     explain: '2아웃이면 1루에 주자가 있어도 낫아웃으로 뛸 수 있어요. 이때는 모두 밀려나니 포수가 홈을 밟기만 해도 아웃(포스)이에요.' },
   { type: 'pitch', state: { balls: 0, strikes: 2, outs: 1, bases: [1, 0, 0] }, pitch: 'strike', opts: { thirdStrikeCaught: false }, show: { x: 0.1, z: 0.6, dropped: true },
-    want: '삼진 아웃', ask: '1아웃 1루에서 세 번째 스트라이크를 포수가 놓쳤어요. 타자는?', rule: '5.09(a)(2)',
+    want: '삼진 아웃', ask: '1아웃 1루에서 세 번째 스트라이크를 포수가 놓쳤어요. 타자는?', rule: '5.09(a)(3)',
     explain: '2아웃이 아니고 1루에 주자가 있으면 낫아웃이 없어요(일부러 놓쳐 병살을 잡는 꾀 방지). 그냥 삼진이에요.' },
   { type: 'pitch', state: { balls: 2, strikes: 2, outs: 0, bases: [0, 1, 0] }, pitch: 'strike', opts: { thirdStrikeCaught: false }, show: { x: -0.1, z: 0.5, dropped: true },
-    want: '타자가 1루로 뛸 수 있어요', ask: '0아웃 2루(1루는 빔), 세 번째 스트라이크가 땅에 튀었어요. 타자는?', rule: '5.09(a)(2)',
+    want: '타자가 1루로 뛸 수 있어요', ask: '0아웃 2루(1루는 빔), 세 번째 스트라이크가 땅에 튀었어요. 타자는?', rule: '5.05(a)(2)',
     explain: '1루가 비어 있으면 아웃 수와 상관없이 낫아웃으로 뛸 수 있어요. 포수가 타자를 태그하거나 1루로 먼저 던지면 아웃.' },
-  { type: 'static', ask: '포수가 보통으로 잡을 수 있었던 공을 놓쳐서 주자가 다음 루로 갔어요. 이걸 뭐라고 할까요?', options: ['폭투(와일드 피치)', '포일(패스트볼)', '보크'],
-    correct: '포일(패스트볼)', want: '포일(패스트볼)', rule: '정의: 포일·폭투',
+  { type: 'static', ask: '포수가 보통으로 잡을 수 있었던 공을 놓쳐서 주자가 다음 루로 갔어요. 이걸 뭐라고 할까요?', options: ['폭투', '포일', '보크'],
+    correct: '포일', want: '포일', rule: '정의: 포일·폭투',
     explain: '포수가 잡을 수 있었는데 놓치면 포일(포수 실수), 너무 높거나 낮아서 보통으로 못 잡는 공이면 폭투(투수 책임)예요.' },
   rule('pitchOutOfPlay', { state: { outs: 1, bases: [0, 1, 0] }, input: { state: { outs: 1, bases: [0, 1, 0] } }, answer: 'bases',
     want: '3루', ask: '1아웃 2루. 투구가 포수 뒤로 빠져 덕아웃(볼데드 지역)으로 들어갔어요. 주자는?', rule: '5.06(b)(4)(H)',
@@ -53,7 +53,7 @@ C[12] = { title: '낫아웃·폭투·포일', intro: '세 번째 스트라이크
 ] };
 C[13] = { title: '도루·견제·보크', intro: '주자는 투수가 던질 때 다음 루로 훔쳐 달릴 수 있어요(도루). 투수가 주자를 속이는 반칙 동작을 하면 보크로 모든 주자가 한 베이스씩 가요.', qs: [
   rule('steal', { state: { outs: 0, bases: [1, 0, 0] }, input: { tagT: 3.21, runnerT: 3.38 }, labels: OS, want: '아웃',
-    ask: '1루 주자가 2루로 도루! 느린 화면에서 주자의 발과 유격수의 글러브(태그) 중 무엇이 먼저 닿는지 보세요.', rule: '5.09(b)(1)',
+    ask: '1루 주자가 2루로 도루! 느린 화면에서 주자의 발과 유격수의 글러브(태그) 중 무엇이 먼저 닿는지 보세요.', rule: '5.09(b)(4)',
     explain: '도루하는 주자는 밀려나는 게 아니라서 태그해야 아웃이에요. 태그가 더 빨랐으니 아웃.' }),
   rule('steal', { state: { outs: 0, bases: [1, 0, 0] }, input: { tagT: 3.45, runnerT: 3.30 }, labels: OS, want: '세이프',
     ask: '이번엔 투수가 공을 조금 늦게 던졌어요. 다시 도루! 결과는?', rule: '정의: 도루',
@@ -68,8 +68,8 @@ C[13] = { title: '도루·견제·보크', intro: '주자는 투수가 던질 �
     want: '1점', ask: '3루에 주자가 있을 때 투수가 투구판을 밟은 채 공을 떨어뜨렸어요(보크). 몇 점?', rule: '6.02(a)',
     explain: '보크로 3루 주자가 홈으로 들어와 1점이에요. 그래서 3루에 주자가 있을 때 투수는 특히 조심해요.' }),
   rule('balk', { state: { balls: 2, strikes: 1, outs: 0 }, input: { state: { balls: 2, strikes: 1, outs: 0 } }, answer: 'count', pool: ['2볼 1스트라이크', '3볼 1스트라이크', '2볼 2스트라이크', '볼넷'],
-    want: '3볼 1스트라이크', ask: '주자가 없을 때 투수가 같은 반칙 동작을 했어요. 2볼 1스트라이크에서 어떻게 될까요?', rule: '6.02(b)',
-    explain: '주자가 없으면 보크가 아니라 반칙 투구예요. 볼 하나가 더해져 3볼 1스트라이크.' }),
+    want: '3볼 1스트라이크', ask: '주자가 없을 때, 투수가 타자가 아직 준비하지 않았는데 재빨리 공을 던졌어요(퀵 피치). 2볼 1스트라이크에서 어떻게 될까요?', rule: '6.02(b)',
+    explain: '주자가 없으면 보크가 아니라 반칙 투구예요. 타자가 준비하기 전에 던진 공은 볼 하나가 더해져 3볼 1스트라이크. (던지는 척하다 멈춘 것은 투구가 아니라서 볼이 아니에요.)' }),
 ] };
 C[14] = { title: '방해: 타격방해·수비방해·주루방해', intro: '경기 중 누군가 상대를 막으면 방해예요. 포수가 타자를 막으면 타격방해, 주자가 수비를 막으면 수비방해, 수비가 주자를 막으면 주루방해!', qs: [
   rule('catcherInterference', { state: { outs: 0, bases: [1, 0, 0] }, input: { state: { outs: 0, bases: [1, 0, 0] } }, answer: 'bases',
@@ -88,7 +88,7 @@ C[14] = { title: '방해: 타격방해·수비방해·주루방해', intro: '경
     want: '볼데드, 주자에게 한 베이스', ask: '2루 주자를 런다운(앞뒤로 몰기) 하던 중, 공을 갖지 않은 3루수가 주자의 길을 몸으로 막았어요(주루방해).', rule: '6.01(h)(1)',
     explain: '주자에게 플레이가 이뤄지던 중 주루방해면 곧바로 볼데드, 그 주자는 적어도 한 베이스(3루)를 받아요.' }),
   rule('runnerInterference', { state: { outs: 0, bases: [1, 0, 0] }, input: { intentional: true }, labels: { runner_out: '주자 아웃(수비방해)', no_call: '아무 일 없음' },
-    want: '주자 아웃(수비방해)', ask: '1루 주자가 2루로 달리다가, 땅볼을 잡으려는 2루수와 일부러 부딪혔어요.', rule: '6.01(a)(10)',
+    want: '주자 아웃(수비방해)', ask: '1루 주자가 2루로 달리다가, 땅볼을 잡으려는 2루수와 부딪혔어요.', rule: '6.01(a)(10)',
     explain: '공을 처리하려는 수비수를 막으면 수비방해: 그 주자는 아웃이에요.' }),
 ] };
 C[15] = { title: '베이스 밟기·어필·오버런', intro: '주자는 베이스를 순서대로 밟아야 해요. 밟지 않고 지나가면 수비가 "어필"해서 아웃을 받을 수 있어요. 1루는 지나쳐 달려도 괜찮아요(오버런).', qs: [
@@ -119,7 +119,7 @@ C[16] = { title: '볼데드와 안전진루권', intro: '공이 관중석·덕�
     want: '2·3루', ask: '1루 주자가 있을 때 같은 악송구. 주자는?', rule: '5.06(b)(4)(G)',
     explain: '투구 당시 1루 주자는 2베이스 → 3루, 타자는 2루: 2·3루.' }),
   rule('throwOutOfPlay', { state: { outs: 1 }, input: { state: { outs: 1 }, opts: { firstPlayByInfielder: false, batterRunnerReached: 2 } }, answer: 'runs',
-    want: '1점', ask: '외야 안타 뒤 타자가 2루에 닿은 순간, 외야수의 송구가 덕아웃으로 들어갔어요. 몇 점?', rule: '5.06(b)(4)(G)',
+    want: '1점', ask: '외야 안타! 타자가 2루에 닿은 뒤 외야수가 던진 공이 덕아웃으로 들어갔어요. 몇 점?', rule: '5.06(b)(4)(G)',
     explain: '내야수의 첫 플레이가 아니면 송구한 순간의 위치에서 2베이스. 2루에 있던 타자는 홈까지: 1점.' }),
   rule('spectatorInterference', { state: { outs: 0 }, input: { overField: true, wouldBeCaught: true }, labels: { batter_out: '타자 아웃', award_bases: '타자에게 베이스를 줌', no_interference: '방해 아님' },
     want: '타자 아웃', ask: '파울 지역 뜬공을 1루수가 잡으려는데, 관중이 경기장 쪽으로 손을 뻗어 공을 가로챘어요.', rule: '6.01(e)',
@@ -135,7 +135,7 @@ C[16] = { title: '볼데드와 안전진루권', intro: '공이 관중석·덕�
 // 연출 대본(심화 12~16장): 문항 순서대로. null = 원래 장면(투구 장면 등)
 const CHOREO = {
   12: [null, null, null, CH.passedBall(), CH.pitchIntoDugout(), CH.wildPitchTagged()],
-  13: [CH.steal(3.21, 3.38), CH.steal(3.45, 3.30), CH.steal(3.21, 3.38), CH.balk(), CH.balk({ drop: true }), CH.illegalPitch()],
+  13: [CH.steal(3.21, 3.38), CH.steal(3.45, 3.30), { ...CH.steal(3.21, 3.38), reveal: { steps: [{ t: 0, ring: 6, text: '공을 든 글러브로 태그!', ok: false, dur: 4 }, { t: 0.1, who: 'U', anim: 'UmpOut' }] } }, CH.balk(), CH.balk({ drop: true }), CH.illegalPitch()],
   14: [CH.catcherInterference(), CH.catcherInterference(), CH.runnerHit(), CH.runnerHit({ passed: true }), CH.obstruction(), CH.runnerInterference()],
   15: [CH.missedFirst('appeal'), CH.missedFirst('nextPitch'), CH.missedFirst('return'), CH.overrun(), CH.overrun({ turn: true }), CH.homeRunTrot()],
   16: [CH.throwIntoStands(), CH.throwIntoStands({ withR1: true }), CH.outfieldThrowIntoDugout(), CH.fanCatch(), CH.fanCatch({ overField: false }), CH.intentionalWalk()],

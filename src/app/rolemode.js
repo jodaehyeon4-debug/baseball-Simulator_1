@@ -41,7 +41,8 @@ export class RoleMode {
   // ── 공통 ────────────────────────────────────────────
   start(role) {
     this.role = role;
-    setTimeout(() => sfx.call('playball'), 400);
+    this.active = true;                            // 나간 뒤 남은 타이머가 투구를 다시 시작하지 않게(stop에서 끔)
+    setTimeout(() => this.active && sfx.call('playball'), 400);
     this.game = R.newGame({});
     this.game.bases = [false, false, false];
     this.newBatter();
@@ -200,6 +201,7 @@ export class RoleMode {
   // ── 타자 모드 ────────────────────────────────────────
   // 투수(컴퓨터)가 카운트에 맞춰 던지고, 나는 공이 오는 동안 [스윙] — 안 누르면 참기
   nextPitch() {
+    if (!this.active) return;
     if (this.role === 'batter') return this.batterPitch();
     if (this.role === 'pitcher' || this.role === 'catcher') return this.pitcherPrompt();
   }
@@ -218,7 +220,9 @@ export class RoleMode {
     this.guessChips();
     let pressed = null;
     const sc = this.pitchScene({ pitch: call.pitch, x, z, decide: (s) => this.batterDecide(s, call, x, z, pressed, prev) });
-    $('#rlSwing').onclick = () => { if (pressed === null && this.play.scene === sc && this.play.t > RELEASE * 0.6) { pressed = this.play.t; sc.swing(pressed); } };
+    const swing = () => { if (pressed === null && this.play.scene === sc && this.play.t > RELEASE * 0.6) { pressed = this.play.t; sc.swing(pressed); } };
+    $('#rlSwing').onpointerdown = swing;           // 터치는 손가락을 댄 순간(뗄 때 하는 click은 늦음), 키보드는 click
+    $('#rlSwing').onclick = swing;
     this.keySwing = () => $('#rlSwing')?.click();
     this.stage.setCamera('bat', { instant: true });
     this.startScene(sc, () => this.afterPitch());
@@ -287,7 +291,7 @@ export class RoleMode {
     this.drawMiniZone();
     if (ap.result === 'strikeout') { setTimeout(() => sfx.call('strikeout'), 700); return this.endPA('삼진 아웃'); }
     if (ap.result === 'walk') { setTimeout(() => sfx.call('walk'), 700); return this.endPA('볼넷 — 1루로'); }
-    setTimeout(() => this.nextPitch(), 900);
+    clearTimeout(this._np); this._np = setTimeout(() => this.active && this.nextPitch(), 900);
   }
   endPA(msg) {
     this.renderBoard();
@@ -577,5 +581,6 @@ export class RoleMode {
     $('#rlSumNew').onclick = () => { el.remove(); this.start(this.role); };
   }
   stop() {
+    this.active = false; clearTimeout(this._np);
     document.getElementById('rlSummary')?.remove(); this.keySwing = null; this.keyPitch = null; this.play.running = false; this.play.speed = 1; }
 }

@@ -91,7 +91,7 @@ export class Cast {
     this.mark.visible = false;
     if (this.marks) for (const m of Object.values(this.marks)) m.visible = false;
     for (const r of this.runners) r.show(false);
-    for (const m of this.callMarks) this.stage.scene.remove(m);
+    for (const m of this.callMarks) { this.stage.scene.remove(m); m.material?.map?.dispose(); m.material?.dispose(); }   // 판정 글자 그림도 GPU에서 내림
     this.callMarks.length = 0;
   }
   // 1장 고르기 표식: 선수 발밑의 큰 고리 + 머리 위 '?' (멀리 있는 외야수도 누르기 쉽게 고리를 크게)

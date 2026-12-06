@@ -19,9 +19,9 @@ C[5] = { title: '삼진·뜬공·땅볼 아웃', intro: '타자가 아웃되는 
   play({ spec: { state: { outs: 0 }, hit: { speed: 34, angle: 28, spray: 75, rpm: 2000 }, field: { by: 7, air: true, drop: true } }, answer: 'call', focus: 'B', want: '세이프',
     ask: '좌익수가 뜬공을 잡으려다 놓쳐서 공이 땅에 떨어졌어요. 타자는?', rule: '5.09(a)(1)', explain: '땅에 닿기 전에 잡지 못하면 뜬공 아웃이 아니에요. 타자는 1루까지 갔어요.' }),
   { type: 'pitch', state: { balls: 0, strikes: 2, outs: 0 }, pitch: 'strike', opts: { thirdStrikeCaught: false }, ask: '세 번째 스트라이크를 포수가 놓쳤어요(1루는 비어 있음). 어떻게 될까요?', want: '타자가 1루로 뛸 수 있어요',
-    show: { x: 0.1, z: 0.6, dropped: true }, rule: '5.09(a)(2)', explain: '3번째 스트라이크를 포수가 못 잡으면, 1루가 비었거나 2아웃일 때 타자가 1루로 뛸 수 있어요(낫아웃). 1루로 공이 먼저 가면 아웃이에요.' },
+    show: { x: 0.1, z: 0.6, dropped: true }, rule: '5.05(a)(2)', explain: '3번째 스트라이크를 포수가 못 잡으면, 1루가 비었거나 2아웃일 때 타자가 1루로 뛸 수 있어요(낫아웃). 1루로 공이 먼저 가면 아웃이에요.' },
   { type: 'pitch', state: { balls: 0, strikes: 2, outs: 0, bases: [1, 0, 0] }, pitch: 'strike', opts: { thirdStrikeCaught: false }, ask: '이번엔 1루에 주자가 있고 0아웃이에요. 세 번째 스트라이크를 포수가 또 놓쳤어요.', want: '삼진 아웃',
-    show: { x: 0.1, z: 0.6, dropped: true }, rule: '5.09(a)(2)', explain: '1루에 주자가 있고 2아웃이 아니면 낫아웃이 없어요. 그냥 삼진 아웃이에요.' },
+    show: { x: 0.1, z: 0.6, dropped: true }, rule: '5.09(a)(3)', explain: '1루에 주자가 있고 2아웃이 아니면 낫아웃이 없어요. 그냥 삼진 아웃이에요.' },
 ] };
 C[6] = { title: '안타·진루·득점', intro: '타자가 살아 나가면(안타) 주자들은 앞으로 달려요. 주자가 홈을 밟으면 1점!', qs: [
   play({ spec: { state: { outs: 0, bases: [0, 1, 0] }, hit: { speed: 38, angle: 16, spray: 55, rpm: 1500 }, field: { by: 7 }, throws: [4], runners: { 2: { to: 4 }, B: 1 } }, answer: 'runs', want: '1점',
@@ -39,7 +39,7 @@ C[6] = { title: '안타·진루·득점', intro: '타자가 살아 나가면(안
   play({ spec: { state: { outs: 2, bases: [0, 0, 1] }, hit: { speed: 36, angle: -6, spray: 68, rpm: -1000 }, field: { by: 6 }, throws: [1], runners: { 3: { to: 4 } } }, answer: 'runs', want: '0점',
     ask: '2아웃 3루. 땅볼이 유격수에게 갔고 3루 주자는 홈을 밟았어요. 그런데 타자가 1루에서 아웃! 몇 점?', rule: '5.08(a)', explain: '세 번째 아웃이 "타자가 1루에 닿기 전 아웃"이면 그 사이 홈을 밟아도 점수가 안 돼요.' }),
   play({ spec: { state: { outs: 1, bases: [0, 1, 0] }, hit: { speed: 38, angle: 8, spray: 55, rpm: 1400 }, field: { by: 7 }, throws: [4], runners: { 2: { to: 4 }, B: 1 } }, answer: 'outs', want: '2아웃',
-    ask: '1아웃 2루에서 안타. 2루 주자가 홈으로 달렸는데 좌익수의 송구가 먼저 와서 태그! 지금 아웃은?', rule: '5.09(b)(1)', explain: '주자가 홈에서 태그 아웃 → 1아웃에서 2아웃이 됐어요.' }),
+    ask: '1아웃 2루에서 안타. 2루 주자가 홈으로 달렸는데 좌익수의 송구가 먼저 와서 태그! 지금 아웃은?', rule: '5.09(b)(4)', explain: '주자가 홈에서 태그 아웃 → 1아웃에서 2아웃이 됐어요.' }),
 ] };
 C[7] = { title: '볼넷·몸에 맞는 공', intro: '볼 4개(볼넷)나 몸에 맞는 공이면 타자는 그냥 1루로 가요. 밀려나는 주자만 한 베이스씩!', qs: [
   { type: 'pitch', state: { balls: 3, strikes: 1 }, pitch: 'ball', answer: 'bases', ask: '3볼에서 또 볼! 주자는 어디에 있을까요?', want: '1루', show: { x: 0.45, z: 0.7 }, rule: '5.05(b)(1)', explain: '볼이 4개면 볼넷: 타자는 1루로 가요.' },
@@ -71,13 +71,13 @@ C[8] = { title: '포스 아웃과 태그 아웃', intro: '뒤에서 밀려나는
 ] };
 C[9] = { title: '태그업', intro: '뜬공이 잡히면 주자는 원래 베이스를 다시 밟고(태그업) 나서야 다음 베이스로 달릴 수 있어요.', qs: [
   { type: 'static', ask: '뜬공이 잡혔을 때, 주자는 언제부터 다음 베이스로 달릴 수 있나요?', correct: '수비수가 공에 처음 닿은 순간부터', options: ['공이 높이 뜬 순간부터', '수비수가 공에 처음 닿은 순간부터', '수비수가 공을 다시 던진 뒤부터'],
-    want: '수비수가 공에 처음 닿은 순간부터', rule: '5.09(b)(5) 원주', explain: '공을 완전히 잡은 순간이 아니라 수비수가 공에 처음 닿은 순간부터 출발할 수 있어요.' },
+    want: '수비수가 공에 처음 닿은 순간부터', rule: '정의: 포구(Catch) 원주', explain: '공을 완전히 잡은 순간이 아니라 수비수가 공에 처음 닿은 순간부터 출발할 수 있어요.' },
   play({ spec: { state: { outs: 1, bases: [0, 0, 1] }, hit: { speed: 37, angle: 34, spray: 40, rpm: 2200 }, field: { by: 8, air: true }, throws: [4], runners: { 3: { to: 4, go: 'catch' } } }, answer: 'runs', want: '1점',
     ask: '1아웃 3루, 깊은 뜬공이 잡혔어요. 3루 주자가 잡히는 걸 보고 3루를 밟고 출발(태그업)! 몇 점?', rule: '5.09(b)(5)', explain: '잡힌 뒤에 출발했고, 송구보다 먼저 홈을 밟아 1점(희생플라이)!' }),
   play({ spec: { state: { outs: 1, bases: [0, 0, 1] }, hit: { speed: 37, angle: 34, spray: 40, rpm: 2200 }, field: { by: 8, air: true }, throws: [3], runners: { 3: { to: 4, go: 'early' } } }, answer: 'call', focus: 3, want: '아웃',
     ask: '이번엔 3루 주자가 공이 잡히기 전에 출발해 버렸어요! 수비가 3루로 던졌어요. 주자는?', rule: '5.09(c)(1)', explain: '너무 일찍 떠났으면 원래 베이스로 돌아가야 해요. 공이 먼저 3루에 오면 아웃!' }),
   play({ spec: { state: { outs: 1, bases: [0, 0, 1] }, hit: { speed: 30, angle: 38, spray: 50, rpm: 2400 }, field: { by: 7, air: true }, throws: [4], runners: { 3: { to: 4, go: 'catch' } } }, answer: 'call', focus: 3, want: '아웃',
-    ask: '얕은 뜬공을 좌익수가 잡았어요. 3루 주자가 태그업해서 홈으로! 좌익수가 홈으로 던졌어요. 주자는?', rule: '5.09(b)(1)', explain: '얕은 뜬공은 거리가 짧아서 공이 먼저 홈에 와요. 태그 아웃!' }),
+    ask: '얕은 뜬공을 좌익수가 잡았어요. 3루 주자가 태그업해서 홈으로! 좌익수가 홈으로 던졌어요. 주자는?', rule: '5.09(b)(4)', explain: '얕은 뜬공은 거리가 짧아서 공이 먼저 홈에 와요. 태그 아웃!' }),
   play({ spec: { state: { outs: 0, bases: [0, 1, 0] }, hit: { speed: 39, angle: 33, spray: 20, rpm: 2200 }, field: { by: 9, air: true }, runners: { 2: { to: 3, go: 'catch' } } }, answer: 'bases', want: '3루',
     ask: '2루 주자가 있을 때 오른쪽 깊은 뜬공이 잡혔어요. 2루 주자는 태그업해서 3루로! 주자는?', rule: '5.09(b)(5)', explain: '타자는 뜬공 아웃, 2루 주자는 태그업으로 3루까지: 3루에 주자.' }),
   play({ spec: { state: { outs: 1, bases: [0, 0, 1] }, hit: { speed: 34, angle: 28, spray: 75, rpm: 2000 }, field: { by: 7, air: true, drop: true }, runners: { 3: { to: 4 }, B: 1 } }, answer: 'runs', want: '1점',
@@ -87,7 +87,7 @@ C[10] = { title: '병살과 공수 교대', intro: '한 번의 플레이로 아�
   play({ spec: { state: { outs: 0, bases: [1, 0, 0] }, hit: { speed: 36, angle: -6, spray: 68, rpm: -1000 }, field: { by: 6 }, throws: [2, 1], runners: { 1: { to: 2 }, B: 1 } }, answer: 'outs', want: '2아웃',
     ask: '0아웃 1루, 유격수 땅볼 → 2루 → 1루! 지금 아웃은?', rule: '정의: 더블 플레이', explain: '2루에서 1루 주자, 1루에서 타자를 잡아 한 번에 아웃 2개(병살): 2아웃.' }),
   play({ spec: { state: { outs: 1, bases: [1, 0, 0] }, hit: { speed: 36, angle: -6, spray: 68, rpm: -1000 }, field: { by: 6 }, throws: [2, 1], runners: { 1: { to: 2 }, B: 1 } }, answer: 'outs', want: '3아웃(공수 교대)',
-    ask: '1아웃 1루에서 똑같이 병살! 이제 어떻게 될까요?', rule: '5.08', explain: '1아웃 + 2개 = 3아웃. 공격과 수비가 바뀌어요(공수 교대).' }),
+    ask: '1아웃 1루에서 똑같이 병살! 이제 어떻게 될까요?', rule: '5.09(e)', explain: '1아웃 + 2개 = 3아웃. 공격과 수비가 바뀌어요(공수 교대).' }),
   play({ spec: { state: { outs: 1, bases: [1, 0, 1] }, hit: { speed: 36, angle: -6, spray: 68, rpm: -1000 }, field: { by: 6 }, throws: [2, 1], runners: { 3: { to: 4 }, 1: { to: 2 }, B: 1 } }, answer: 'runs', want: '0점',
     ask: '1아웃 1·3루, 병살! 그 사이 3루 주자는 홈을 밟았어요. 몇 점?', rule: '5.08(a)', explain: '세 번째 아웃이 포스 아웃(타자 1루 아웃)이라 점수가 인정되지 않아요.' }),
   play({ spec: { state: { outs: 0, bases: [1, 0, 1] }, hit: { speed: 36, angle: -6, spray: 68, rpm: -1000 }, field: { by: 6 }, throws: [2, 1], runners: { 3: { to: 4 }, 1: { to: 2 }, B: 1 } }, answer: 'runs', want: '1점',
@@ -95,9 +95,9 @@ C[10] = { title: '병살과 공수 교대', intro: '한 번의 플레이로 아�
   play({ spec: { state: { outs: 0, bases: [1, 1, 0] }, hit: { speed: 36, angle: -6, spray: 68, rpm: -1000 }, field: { by: 6 }, throws: [2, 1], runners: { 2: { to: 3 }, 1: { to: 2 }, B: 1 } }, answer: 'bases', want: '3루',
     ask: '0아웃 1·2루, 병살(2루 → 1루). 2루 주자는 3루까지 갔어요. 주자는 어디에?', rule: '정의: 더블 플레이', explain: '1루 주자와 타자가 아웃, 2루 주자만 3루에 남았어요.' }),
   play({ spec: { state: { outs: 2, bases: [0, 1, 0] }, hit: { speed: 38, angle: 32, spray: 45, rpm: 2200 }, field: { by: 8, air: true } }, answer: 'outs', want: '3아웃(공수 교대)',
-    ask: '2아웃 2루, 뜬공이 잡혔어요. 이제?', rule: '5.08', explain: '세 번째 아웃! 공수 교대예요. 2루 주자는 다음 공격 때 다시 처음부터.' }),
-  { type: 'choice', fn: 'nextBatting', input: { half: 'top', outs: 3 }, labels: { away: '원정 팀', home: '홈 팀' }, ask: '1회 초에 아웃이 3개가 됐어요. 이제 어느 팀이 공격할까요?', want: '홈 팀', rule: '5.08', explain: '초가 끝나면 말: 홈 팀이 공격해요.' },
-  { type: 'choice', fn: 'nextBatting', input: { half: 'bottom', outs: 3 }, labels: { away: '원정 팀', home: '홈 팀' }, ask: '1회 말에 아웃이 3개가 됐어요. 다음은?', want: '원정 팀', rule: '5.08', explain: '말이 끝나면 다음 회 초: 원정 팀이 공격해요.' },
+    ask: '2아웃 2루, 뜬공이 잡혔어요. 이제?', rule: '5.09(e)', explain: '세 번째 아웃! 공수 교대예요. 2루 주자는 다음 공격 때 다시 처음부터.' }),
+  { type: 'choice', fn: 'nextBatting', input: { half: 'top', outs: 3 }, labels: { away: '원정 팀', home: '홈 팀' }, ask: '1회 초에 아웃이 3개가 됐어요. 이제 어느 팀이 공격할까요?', want: '홈 팀', rule: '5.09(e)', explain: '초가 끝나면 말: 홈 팀이 공격해요.' },
+  { type: 'choice', fn: 'nextBatting', input: { half: 'bottom', outs: 3 }, labels: { away: '원정 팀', home: '홈 팀' }, ask: '1회 말에 아웃이 3개가 됐어요. 다음은?', want: '원정 팀', rule: '5.09(e)', explain: '말이 끝나면 다음 회 초: 원정 팀이 공격해요.' },
 ] };
 
 let bad = 0;

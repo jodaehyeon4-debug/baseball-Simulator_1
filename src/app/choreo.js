@@ -143,7 +143,7 @@ function runner(cast, steps, base = 0) {
     if (s.ring !== undefined) {
       const pool = ringPool(cast), r = pool.find((m) => !m.visible) || pool[0];
       r.material.color.set(s.color || 0xffe14d);
-      r.userData = { ref: s.ring, until: s.dur ? s.t + s.dur : Infinity, scale: s.size || 1 };
+      r.userData = { ref: s.ring, until: s.dur ? s.t + s.dur : Infinity, scale: s.size || 1, h: s.h || 0 };
       r.visible = true;
       rings.push(r);
       if (s.text) {
@@ -157,6 +157,7 @@ function runner(cast, steps, base = 0) {
     }
     if (s.label !== undefined) actorOf(cast, s.label)?.setLabel(s.text, s.color || '#ffe14d');
     if (s.sfx) sfx[s.sfx]?.(s.vol ?? 0.8);
+    if (s.cam) cast.stage.setCamera(s.cam);       // 장면 도중 카메라 바꾸기(공·주자가 화면 밖으로 나가지 않게)
   };
   const tmp = new THREE.Vector3();
   return {
@@ -192,7 +193,7 @@ function runner(cast, steps, base = 0) {
         if (t > r.userData.until) { r.visible = false; if (r.userData.text) r.userData.text.visible = false; continue; }
         const [x, y] = spot(cast, r.userData.ref);
         const who = typeof r.userData.ref === 'string' || typeof r.userData.ref === 'number' ? actorOf(cast, r.userData.ref) : null;
-        r.position.copy(v3(x, y, (who ? who.obj.getWorldPosition(tmp).y : 0) + 0.05));   // 관중석 위 사람은 그 높이에
+        r.position.copy(v3(x, y, (who ? who.obj.getWorldPosition(tmp).y : r.userData.h) + 0.05));   // h: 관중석처럼 땅보다 높은 곳   // 관중석 위 사람은 그 높이에
         r.scale.setScalar(r.userData.scale * (1 + 0.12 * Math.sin(t * 6)));
       }
     },
@@ -238,6 +239,7 @@ export function choreoScene(cast, q, { full = false } = {}) {
     const key = typeof ans?.raw === 'string' ? ans.raw : ans?.raw?.call;
     const by = { ...DEFAULT_CALL, ...(R.by || {}) }[key] || {};
     const steps = [...(R.steps || []), ...(by.steps || [])].map((s) => ({ ...s }));
+    if (R.cam) steps.unshift({ t: 0, cam: R.cam });   // 결과(진루) 장면은 더 넓게
     if (by.ump || R.ump) steps.push({ t: 0, who: 'U', anim: by.ump || R.ump });
     if (by.text && (R.at !== undefined)) steps.push({ t: 0.05, ring: R.at, color: by.ok ? 0x5be38a : 0xff6b6b, text: by.text, ok: by.ok });
     if (R.award) steps.push(...awardSteps(cast, start, ans, R.awardAt ?? 0.5, R.awardFrom));

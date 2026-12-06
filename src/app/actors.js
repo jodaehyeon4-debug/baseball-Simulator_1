@@ -308,7 +308,7 @@ export class Player {
     return { pos, quat: q };
   }
   setLabel(text, color) {
-    if (this.label) this.obj.remove(this.label);
+    if (this.label) { this.obj.remove(this.label); this.label.material.map?.dispose(); this.label.material.dispose(); }   // 글자 그림을 GPU에서 내림
     if (!text) { this.label = null; return; }
     this.label = labelSprite(text, color);
     this.label.position.set(0, 2.35, 0);
@@ -335,16 +335,16 @@ export class Ball {
     body.castShadow = true;
     const curve = seamCurve();
     const seam = new THREE.Mesh(new THREE.TubeGeometry(curve, 200, 0.0016, 6, true), new THREE.MeshStandardMaterial({ color: 0xc8202a, roughness: 0.6 }));
-    const stitches = new THREE.Group();
-    const stitchMat = new THREE.LineBasicMaterial({ color: 0xb01822 });
+    // 실밥 108땀(양쪽 216개 선)을 선분 하나로 합침: 그리기 216번 → 1번(웨일북 배려), 모양은 같음
+    const pts = [];
     for (let i = 0; i < 108; i++) {
       const t = i / 108, p = curve.getPointAt(t), tan = curve.getTangentAt(t);
       const side = new THREE.Vector3().crossVectors(tan, p.clone().normalize()).normalize().multiplyScalar(0.0028);
       for (const sgn of [1, -1]) {
-        const g = new THREE.BufferGeometry().setFromPoints([p.clone().add(side.clone().multiplyScalar(sgn * 0.4)), p.clone().add(side.clone().multiplyScalar(sgn * 1.4)).add(tan.clone().multiplyScalar(0.0012))]);
-        stitches.add(new THREE.Line(g, stitchMat));
+        pts.push(p.clone().add(side.clone().multiplyScalar(sgn * 0.4)), p.clone().add(side.clone().multiplyScalar(sgn * 1.4)).add(tan.clone().multiplyScalar(0.0012)));
       }
     }
+    const stitches = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xb01822 }));
     this.mesh.add(body, seam, stitches);
     stage.scene.add(this.mesh);
     this.spin = null;
@@ -365,7 +365,12 @@ export class Ball {
     if (trail) {
       this.trailPts.push(pos.clone());
       if (this.trailPts.length > this.max) this.trailPts.shift();
-      const arr = this.trail.geometry.attributes.position.array;
+      let attr = this.trail.geometry.attributes.position;
+      if (attr.count < this.max) {                 // 연구실처럼 max를 늘리면 버퍼도 키움(전에는 90점에서 선이 멈춤)
+        attr = new THREE.BufferAttribute(new Float32Array(this.max * 3), 3);
+        this.trail.geometry.setAttribute('position', attr);
+      }
+      const arr = attr.array;
       this.trailPts.forEach((p, i) => { arr[i * 3] = p.x; arr[i * 3 + 1] = p.y; arr[i * 3 + 2] = p.z; });
       this.trail.geometry.setDrawRange(0, this.trailPts.length);
       this.trail.geometry.attributes.position.needsUpdate = true;

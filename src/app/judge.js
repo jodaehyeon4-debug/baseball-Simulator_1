@@ -54,11 +54,22 @@ export const basesLabel = (b) => {
   return on.map((k) => `${k}루`).join('·').replace(/루·/g, '·');
 };
 const ALL_BASES = ['주자 없음', '1루', '2루', '3루', '1·2루', '1·3루', '2·3루', '만루'];
+// 문제 글로 만든 고정 seed(문제마다 다르고, 다시 열어도 같음). 전에는 seed가 없어 모두 0 → 오답이 늘 목록 앞쪽, 정답 자리는 글자 수로 정해짐
+const hashStr = (t = '') => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0; return h; };
+const seedOf = (q) => q.seed ?? hashStr(`${q.ask || ''}|${q.fn || q.type || ''}`);
+const baseSet = (l) => (l === '만루' ? [1, 2, 3] : l === '주자 없음' ? [] : l.replace(/루/g, '').split('·').map(Number));
 const pickOptions = (correct, pool, n = 4, seed = 0) => {
-  const rest = pool.filter((x) => x !== correct);
-  const k = rest.length ? seed % rest.length : 0;
-  const out = [...rest.slice(k), ...rest.slice(0, k)].slice(0, n - 1);   // 정답이 아닌 보기를 차례로(문제마다 seed로 돌림)
-  out.splice((seed + correct.length) % (out.length + 1), 0, correct);
+  let rest = pool.filter((x) => x !== correct);
+  if (pool === ALL_BASES) {                        // 주자 보기는 정답과 한 명 차이 나는 헷갈리는 것부터(1·2루 ↔ 1·3루 등)
+    const c = baseSet(correct);
+    const diff = (l) => { const b = baseSet(l); return b.filter((k) => !c.includes(k)).length + c.filter((k) => !b.includes(k)).length; };
+    rest = rest.map((l) => ({ l, d: diff(l), r: (hashStr(l) ^ seed) % 97 })).sort((a, b) => a.d - b.d || a.r - b.r).map((x) => x.l);
+  } else {
+    const k = rest.length ? seed % rest.length : 0;
+    rest = [...rest.slice(k), ...rest.slice(0, k)];
+  }
+  const out = rest.slice(0, n - 1);
+  out.splice(seed % (out.length + 1), 0, correct);   // 정답 자리도 문제마다 다르게
   return out;
 };
 const outsLabel = (start, res) => (res.state.half !== start.half || res.state.inning !== start.inning ? '3아웃(공수 교대)' : `${res.state.outs}아웃`);
@@ -93,7 +104,7 @@ export function answerAdvanced(q) {
     else if (q.answer === 'runs') label = `${r.state.score.away + r.state.score.home - (s0.score.away + s0.score.home)}점`;
     else label = r.result === 'strikeout' ? '삼진 아웃' : r.result === 'dropped_third_strike' ? '타자가 1루로 뛸 수 있어요' : r.result === 'walk' ? '볼넷: 타자 1루로' : r.result;
     const pools = { bases: ALL_BASES, runs: ['0점', '1점', '2점'], default: ['삼진 아웃', '타자가 1루로 뛸 수 있어요', '볼넷: 타자 1루로', '아직 2스트라이크'] };
-    return { correct: label, options: pickOptions(label, pools[q.answer] || pools.default, 3, q.seed || 0), result: r };
+    return { correct: label, options: pickOptions(label, pools[q.answer] || pools.default, 3, seedOf(q)), result: r };
   }
   if (q.type === 'hbp') {
     const c = R.judgeHitByPitch(q.hbp);
@@ -122,7 +133,7 @@ export function answerAdvanced(q) {
       }
       default: label = '?'; pool = [];
     }
-    return { correct: label, options: pickOptions(label, pool, Math.min(4, pool.length), q.seed || 0), plan: p };
+    return { correct: label, options: pickOptions(label, pool, Math.min(4, pool.length), seedOf(q)), plan: p };
   }
   if (q.type === 'rule') {                          // 심화: 판정 함수 하나로 정답 계산
     const fn = RULE_FNS[q.fn];
@@ -137,7 +148,7 @@ export function answerAdvanced(q) {
       label = q.labels[key];
       pool = [...new Set(Object.values(q.labels).concat(q.extra || []))];
     }
-    const options = q.answer && q.answer !== 'call' ? pickOptions(label, pool, Math.min(4, pool.length), q.seed || 0) : pool;
+    const options = q.answer && q.answer !== 'call' ? pickOptions(label, pool, Math.min(4, pool.length), seedOf(q)) : pool;
     return { correct: label, options, raw, result: raw.state ? { state: raw.state } : undefined };
   }
   if (q.type === 'choice' && q.fn === 'nextBatting') {   // 공수 교대 뒤 공격 팀

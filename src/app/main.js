@@ -27,10 +27,18 @@ const CHAPTERS = [
 const courseOf = (n) => (CHAPTERS.find((c) => c.n === n)?.adv ? 'advanced' : 'basic');
 const chLabel = (n) => (courseOf(n) === 'advanced' ? `심화 ${n - 10}장` : `${n}장`);
 const store = {
-  get() { try { return JSON.parse(localStorage.getItem('bbrules.progress') || '{}'); } catch { return {}; } },
+  get() { try { return JSON.parse(localStorage.getItem('bbrules.progress') || '{}') || {}; } catch { return {}; } },
   set(v) { try { localStorage.setItem('bbrules.progress', JSON.stringify(v)); } catch { /* 저장 못 해도 계속 */ } },
 };
 
+// 오래된 크롬·사파리에는 둥근 사각형 그리기가 없음 → 간단히 채워 넣음(이름표·판정 글자에 씀)
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    r = Math.min(+r || 0, w / 2, h / 2);
+    this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
+  };
+}
 const stage = new Stage($('#view'));
 let cast;
 const play = { scene: null, t: 0, speed: 1, fired: 0, running: false, onEnd: null };
@@ -103,6 +111,7 @@ async function loadChapter(n) {
 // ── 규칙 영상(장마다 문제 전에) ─────────────────────────
 let lesson = null;
 function openLesson(n) {
+  quiz.picking = false;                            // 1장 고르기 문제 도중 영상으로 가도 화면 누르기가 채점되지 않게
   $('#menu').hidden = true; $('#quiz').hidden = true; $('#lesson').hidden = false;
   $('#lsTitle').textContent = `${chLabel(n)} 규칙 영상 · ${CHAPTERS.find((c) => c.n === n).title}`;
   play.speed = 1;
@@ -332,7 +341,11 @@ function replay(speed = null) {
   const q = curQ();
   quiz.sc = CHAPTER_SCENES[quiz.n](cast, q, quiz.data);
   if (speed) { play.restore = play.speed; play.speed = speed; }
-  startScene(quiz.sc, () => { restoreSpeed(); if (keep) quiz.sc.reveal?.(quiz.ans); });
+  startScene(quiz.sc, () => {
+    restoreSpeed();
+    if (keep) quiz.sc.reveal?.(quiz.ans);
+    else if (!quiz.answered && !quiz.picking) setButtons(quiz.ans.options, true);   // 장면 도중 다시 보기를 눌러도 답 버튼이 켜지게
+  });
 }
 $('#replay').onclick = () => replay();
 $('#slow').onclick = () => {

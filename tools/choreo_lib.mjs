@@ -35,6 +35,7 @@ export const passedBall = () => ({          // 포일: 미트 높이로 온 공�
     { t: 1.38, ball: { from: { at: [-0.6, -0.6], h: 0.75 }, to: 'backstop', dur: 1.8, roll: true } },
     { t: 1.6, who: 2, move: { to: [-10.2, -10.2], dur: 1.6, end: 'Field' } },
     { t: 1.5, who: 'R1', move: { to: 'b2', dur: 3.4, face: 'b2' } },
+    { t: 1.75, cam: 'high' },
   ],
   reveal: { steps: [{ t: 0, ring: 2, text: '잡을 수 있었는데 놓침', ok: false, dur: 4 }] },
 });
@@ -122,9 +123,14 @@ export function balk({ drop = false } = {}) {
     reveal: { steps: [{ t: 0, ring: 'mound', text: '보크!', ok: false, dur: 4 }], award: true, awardAt: 0.8 },
   };
 }
+// 주자가 없을 때의 반칙 투구: 타자가 준비하기 전에 던짐(퀵 피치) → 볼 (6.02(b)). 던지다 멈춘 것은 투구가 아니라 볼이 아님
 export const illegalPitch = () => ({
-  cam: 'infield', slow: [[0.7, 1.5, 0.4]], tail: 1.0,
-  steps: [{ t: 0, ball: { hold: 1, side: 'R' } }, { t: 0.2, ring: 1, text: '투수를 보세요', dur: 1.6 }, { t: 0.6, who: 1, anim: 'Pitch' }, { t: 0.98, who: 1, freeze: true }],
+  cam: 'broadcast', slow: [[0.3, 1.6, 0.5]], tail: 1.0,
+  steps: [
+    { t: 0, who: 'B', anim: 'Idle', loop: true }, { t: 0, who: 'B', face: 'b3' },
+    { t: 0.1, ring: 'B', text: '타자가 준비됐나요?', dur: 1.8 },
+    ...pitch(0.2, { to: 2 }),
+  ],
   reveal: { steps: [{ t: 0, ring: 'mound', text: '반칙 투구: 볼 +1', ok: false, dur: 4 }] },
 });
 
@@ -137,7 +143,7 @@ export const catcherInterference = () => ({
     { t: 1.05, ring: 'b0', text: '방망이와 미트', dur: 1.3 },
     { t: 1.22, sfx: 'pop', vol: 0.6 },
   ],
-  reveal: { steps: [{ t: 0, ring: 2, text: '타격방해!', ok: false, dur: 3.5 }], award: true, awardAt: 0.8 },
+  reveal: { cam: 'high', steps: [{ t: 0, ring: 2, text: '타격방해!', ok: false, dur: 3.5 }], award: true, awardAt: 0.8 },
 });
 // 주자가 땅볼에 맞음. passed = 내야수(유격수)를 지난 뒤
 export function runnerHit({ passed = false } = {}) {
@@ -212,9 +218,9 @@ export function missedFirst(mode) {
     { t: T_HIT + 2.6, ball: { from: { at: [58, 30], h: 0.3 }, to: { at: [64, 36], h: 0.04 }, dur: 1.0, roll: true, catch: 9 } },
     { t: T_HIT + 0.3, who: 9, move: { to: [64, 36], dur: 3.2, end: 'Field' } },
     ...run,
-    { t: 4.1, ring: 'b1', text: '발이 1루에?', dur: 1.4 },
+    { t: 4.85, ring: 'b1', text: '발이 1루에?', dur: 1.5 },
   ];
-  const slow = [[4.15, 4.75, 0.3]];
+  const slow = [[5.0, 5.75, 0.3]];               // 타자가 1루 옆을 지나는 때(약 5.4초)
   if (mode === 'appeal' || mode === 'return') {
     const tT = mode === 'return' ? 8.0 : 5.6;
     steps.push({ t: tT - 0.1, who: 9, face: 'b1' }, { t: tT, who: 9, anim: 'Throw' },
@@ -284,9 +290,10 @@ export function throwIntoStands({ withR1 = false } = {}) {
     { t: tThrow + THR + 0.9, who: 3, anim: 'CatchHigh' },
     { t: T_HIT + 0.4, who: 'B', move: { to: [20, 0], dur: 2.9, end: 'Ready' } },
     { t: tThrow + THR + 1.5, ring: 'stands1', text: '관중석 안으로!', ok: false, dur: 2.5 },
+    { t: tThrow + 0.1, cam: 'firstBag' },
   ];
   if (withR1) steps.push({ t: T_HIT + 0.05, who: 'R1', move: { to: [B, 18], dur: 2.6, face: 'b2', end: 'Ready' } });
-  return { cam: 'infield', slow: [[tThrow + THR + 0.6, tThrow + THR + 1.6, 0.4]], tail: 0.8, steps, reveal: { award: true, awardAt: 0.9 } };
+  return { cam: 'infield', slow: [[tThrow + THR + 0.6, tThrow + THR + 1.6, 0.4]], tail: 0.8, steps, reveal: { cam: 'high', award: true, awardAt: 0.9 } };
 }
 export const outfieldThrowIntoDugout = () => ({
   cam: 'high', tail: 0.8, slow: [[7.6, 8.8, 0.45]],
@@ -306,16 +313,20 @@ export const outfieldThrowIntoDugout = () => ({
 });
 // 파울 뜬공을 관중이 가로챔. overField = 관중이 경기장 쪽으로 손을 뻗음
 export function fanCatch({ overField = true } = {}) {
-  const land = overField ? [31.2, -14.6] : [32.6, -17.4];
+  // 4번: 관중이 담장 앞으로 몸을 내밀어 경기장 위에서 잡음 / 5번: 관중석 안쪽(담장 너머)에서 잡음
+  const fanAt = overField ? [31.4, -14.75] : [33.4, -17.6];
+  const fanH = overField ? 1.5 : 2.3;
+  const fielderTo = overField ? [30.6, -13.2] : [31.6, -14.2];
   const tLand = T_HIT + 3.6;
   return {
     cam: 'fan', slow: [[tLand - 0.7, tLand + 0.2, 0.3]], tail: 0.8,
     steps: [
-      { t: 0, who: 'fan', show: true }, { t: 0, who: 'fan', place: [32.0, -15.25], h: 1.6 }, { t: 0, who: 'fan', face: 'b1' },
+      { t: 0, who: 'fan', show: true }, { t: 0, who: 'fan', place: fanAt, h: fanH }, { t: 0, who: 'fan', face: 'b1' },
       { t: 0, who: 'fan', anim: 'Idle', loop: true }, { t: 0, label: 'fan', text: '관중', color: '#ffffff' },
       ...pitch(0, { contact: true }),
       { t: T_HIT, ball: { from: CONTACT, to: 'fan', dur: tLand - T_HIT, arc: 17, catch: 'fan' } },
-      { t: T_HIT + 0.3, who: 3, move: { to: [30.6, -13.2], dur: 2.8, face: 'fan', end: null } },
+      { t: T_HIT + 0.3, who: 3, move: { to: fielderTo, dur: 2.8, face: 'fan', end: null } },
+      { t: tLand - 0.9, ring: overField ? [31.3, -14.65] : [33.2, -17.3], h: overField ? 1.4 : 2.3, dur: 2.4, color: 0xffffff },   // 잡는 자리(답은 말하지 않음)
       { t: tLand - 0.35, who: 3, anim: 'CatchHigh' },
       { t: tLand - 0.4, who: 'fan', anim: 'CatchHigh' },
       { t: tLand - 0.9, ring: 'fan', text: '공은 어디 위에?', dur: 1.8 },
