@@ -11,6 +11,8 @@ const lowering = (b) => b.act && MOVE[b.act.name]?.glove?.[2] > 1.55 && b.act.t 
 const tagging = (b) => b.act && b.act.name.startsWith('Tag') && b.act.t < 0.95, comer = (P, k) => P.R.filter((x) => !x.done && !x.box && (!x.out || P.t - x.outT < 0.8)).sort((x, y) => Math.abs(k * B - x.s) - Math.abs(k * B - y.s))[0];
 // 마운드 뒤 붙박이 카메라: 던지는 내 뒷모습과 스트라이크 존이 함께 보임
 export const moundCam = (P) => { const s = P.F[1].left ? -1 : 1; return { at: [...uv(18.9, 0), 1.75], b: 11.5, r: 1.73 * s, u: 0.42, f: 9.4, l: [...uv(0, -0.20 * s), 0.98], k: 8, x: 7 }; };
+// 주자가 도루하는 동안 내가 맡은 베이스로 가야 하나
+const covering = (g) => { const P = g.play; return (['windup', 'flight'].includes(P.phase) || P.phase === 'live' && P.noBat && !P.pick && !P.ball.thrown && P.holder !== g.body) && P.guide?.kind === 'base' && g.sit.user.F > 2 ? P.guide : null; };
 const onMound = (g) => g.sit.user.F === 1 && !g.sit.user.pitch && !g.play.batted && ['set', 'windup', 'flight'].includes(g.play.phase);
 const unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
 export const Fielder = {
@@ -18,7 +20,7 @@ export const Fielder = {
   buttons: (g) => (g.play.choice ? [{ a: 'choose', v: 'step', t: '베이스만 밟기', k: 'Q', big: 1 }, { a: 'choose', v: 'tag', t: '주자 태그하기', k: 'E', c: 'hot' }] : [{ a: 'dive', t: '다이빙', k: 'Space', c: 'dim' }]),
   // 몸을 날려야 닿는 공이면 다이빙 단추를 밝힘. 쓸 일이 없으면 감춤
   lit(g) { const P = g.play, G = P.guide, on = P.phase === 'live' && P.holder !== g.body && G?.kind === 'ball' && !g.thrown; return { dive: !on ? null : G.dive || P.catchPlan?.dive && P.primary === g.sit.user.F ? 'hot' : 'dim' }; },
-  way(g) { const P = g.play, G = P.guide; return g.level < 2 && P.phase === 'live' && P.holder !== g.body && !g.body.grab && !g.body.throwing && !P.dead && G ? G.at : null; },
+  way(g) { const P = g.play, G = P.guide, C = g.level < 2 && (covering(g) || G?.kind === 'charge' && P.phase !== 'live' && G); if (C) return C.at; return g.level < 2 && P.phase === 'live' && P.holder !== g.body && !g.body.grab && !g.body.throwing && !P.dead && G ? G.at : null; },
   key(g, c) { if (g.play.choice) return c === 'KeyQ' ? ['choose', 'step'] : c === 'KeyE' ? ['choose', 'tag'] : null; const n = { Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Numpad1: 1, Numpad2: 2, Numpad3: 3, Numpad4: 4, KeyH: 4 }[c]; if (n) return ['base', n]; if (c === 'Space') return ['dive']; },
   act(g, a, v) {
     const P = g.play, I = P.input; if (a === 'base') { if (P.holder === g.body && P.phase === 'set') return; I.base = I.base === v ? 0 : v; g.sel = I.base; g.hud.pad.select(I.base); g.snd?.play('tick'); }
@@ -35,7 +37,7 @@ export const Fielder = {
     if (P.phase !== 'live') return g.sit.user.F === 2 ? [MOUND[0], MOUND[1], 1.6] : HOME; if (P.holder !== b) return ball; const k = b.throwing?.k || P.input.base; if (typeof k === 'number' && k) return [BAG[k][0], BAG[k][1], 1.1];
     const L = P.options(b).sort((x, y) => y.m - x.m).slice(0, 2).map((o) => BAG[o.k]); if (!L.length) return [18, 18, 1.2]; const dx = L.reduce((s, q) => s + (q[0] - b.x) / (dist(q, b.p) || 1), 0), dy = L.reduce((s, q) => s + (q[1] - b.y) / (dist(q, b.p) || 1), 0); return [b.x + dx * 12, b.y + dy * 12, 0.9];
   },
-  fov(g) { const P = g.play; if (P.phase !== 'live') { const of = g.sit.user.F > 6; return P.phase === 'set' || P.phase === 'over' ? (of ? 42 : 48) : of ? 27 : 35; } if (g.body.throwing || P.t - g.relT < 0.10) return 74; if (g.thrown && P.holder !== g.body && BAG[g.thrown]) return clamp(950 / dist(BAG[g.thrown], g.body.p), 24, 46); return P.holder === g.body ? 70 : 62; }, // 던진 뒤에는 내 공이 닿는 베이스를 당겨 봄
+  fov(g) { const P = g.play; if (covering(g)) return 58; if (P.phase !== 'live') { const of = g.sit.user.F > 6; return P.phase === 'set' || P.phase === 'over' ? (of ? 42 : 48) : of ? 27 : 35; } if (g.body.throwing || P.t - g.relT < 0.10) return 74; if (g.thrown && P.holder !== g.body && BAG[g.thrown]) return clamp(950 / dist(BAG[g.thrown], g.body.p), 24, 46); return P.holder === g.body ? 70 : 62; }, // 던진 뒤에는 내 공이 닿는 베이스를 당겨 봄
   up(g) { const G = g.play.guide; if (g.play.phase !== 'live' || g.body.grab || !G?.air) return 1.2; const k = Math.min(1, Math.max(0, (G.t - g.play.t - 0.6) / 0.7)); return 1.2 - 0.62 * k * k * (3 - 2 * k); }, // 뜬공을 쫓을 때는 앞도 조금 보이게 고개를 덜 듦
   back(g) { const b = g.body; return (b.grab && b.grab.q[2] > 1.55 && b.grab.t - g.play.t < 0.6) || lowering(b) ? 0.17 : 0; }, // 머리 위 공을 잡을 때는 글러브가 눈앞을 덮지 않게 눈을 조금 뒤로
   rate(g) { return g.body.grab ? 15 : 10; },
@@ -45,7 +47,7 @@ export const Fielder = {
     const P = g.play, b = g.body, n = b.act?.name || '', s = b.left ? -1 : 1, back = g.backs.field; if (onMound(g)) return g.backs.pitch ? moundCam(P) : null; if (b.throwing || P.t - g.relT < 0.45) return { b: 1.45, r: 0.55 * s, u: 0.14, f: 56, k: 11, x: 5 };
     if (g.thrown && BAG[g.thrown] && P.holder !== b && P.guide?.kind !== 'ball' && P.t - g.relT < 3.5) { const D = dist(BAG[g.thrown], b.p), L = P.ball.mode === 'live' ? (P.ball.to?.grab?.t ?? P.t + 9) - P.t : 0; return { b: 1.95, r: 0.98 * s, u: 0.12, f: L > 0.55 ? Math.max(30, this.fov(g)) : clamp(720 / D, 15, 40), k: 8, x: 5, s: 3.5 }; }          // 내가 던진 공이 닿을 때까지. 닿을 때가 되면 그 베이스를 당겨 봄
     if (n === 'Dive' && b.act.t < 1.2) return { b: 2.5, r: 0.7, u: -0.15, f: 58, k: 11, x: 4 }; if (n === 'JumpCatch' && b.act.t < 0.75) return { b: 2.3, r: 0.8, u: -0.2, f: 62, k: 10, x: 5 };
-    const c = this.recv(g) || this.chase(g); if (c) return c;
+    if (covering(g)) return { b: 3.0, r: 0.75, u: 0.45, f: 60, k: 7, x: 5 }; const c = this.recv(g) || this.chase(g); if (c) return c;
     return back ? { b: 2.9, r: 0.65, u: 0.5, f: P.phase === 'live' ? 56 : g.sit.user.F > 6 ? 38 : 42, k: 6 } : null;
   },
   // 베이스에서 공을 받는 순간: 내 몸 너머로 날아오는 공과 달려오는 주자가 한 화면에 들어오게 함
@@ -63,11 +65,11 @@ export const Fielder = {
   },
   min(g) { const q = g.body.grab?.q; return q && q[2] < 0.7 ? -1.15 : -0.62; },                     // 고개를 어디까지 숙일지: 땅볼을 집을 때만 깊이
   guides(g, M) {
-    const P = g.play, b = g.body, G = g.level < 2 ? P.guide : null; if (G && P.holder !== b) { if (G.kind === 'ball') { if (G.air) M.landing(G.q, G.t - P.t); else M.goal(G.at, 0.8); } else if (G.kind === 'base') { if (dist(BAG[G.base], b.p) > 1.4) M.beam(0, BAG[G.base]); } else M.goal(G.at, 1.1, '#ffffff'); if (P.phase === 'live' && !b.grab && !b.throwing && !P.dead && G.at) M.way(b.p, G.at, g.over_.w > 0.4 ? 0.9 : 0.5); }
+    const P = g.play, b = g.body, G = g.level < 2 ? P.guide : null; if (G && P.holder !== b) { if (G.kind === 'ball') { if (G.air) M.landing(G.q, G.t - P.t); else M.goal(G.at, 0.8); } else if (G.kind === 'base') { if (dist(BAG[G.base], b.p) > 1.4) M.beam(0, BAG[G.base]); } else M.goal(G.at, 1.1, '#ffffff'); if ((P.phase === 'live' || covering(g)) && !b.grab && !b.throwing && !P.dead && G.at) M.way(b.p, G.at, g.over_.w > 0.4 ? 0.9 : 0.5); }
     if (P.holder === g.body && P.phase === 'live') { const k = P.input.base; if (k) M.beam(1, BAG[k]); }
   },
   cue(g) {
-    const P = g.play, me = g.body, tg = tagging(me); if (P.choice) return null; if (tg) return '주자의 몸에 글러브를 대요'; const G = P.guide, k = me.throwing?.k || P.input.base; if (P.holder === me && !me.throwing && !P.options(me).length) return P.outs > P.state.outs ? '잡았어요!' : ''; if (P.holder === me && !me.throwing) return typeof k === 'number' && k ? `${jo(BASE_KO[k], '으로/로')} 던져요` : '던질 베이스를 골라요'; if (me.throwing || g.thrown) return ''; if (G?.kind === 'ball') { if (G.air) return '공이 떨어질 곳으로 달려요'; const v = P.vel(), q = P.ballAt(); return Math.hypot(v[0], v[1]) < 4 ? '공을 주우러 가요' : (me.x - q[0]) * v[0] + (me.y - q[1]) * v[1] > 0 ? '공이 오는 길 앞으로 가요' : '굴러가는 공을 쫓아가요'; } if (G?.kind === 'base') return `${jo(BASE_KO[G.base], '을/를')} 밟고 공을 받을 준비를 해요`; if (G?.kind === 'cut') return '외야에서 오는 공을 이어 받으러 가요'; return null;
+    const P = g.play, me = g.body, tg = tagging(me); if (P.choice) return null; if (tg) return '주자의 몸에 글러브를 대요'; const G = P.guide, k = me.throwing?.k || P.input.base; if (P.holder === me && !me.throwing && !P.options(me).length) return P.outs > P.state.outs ? '잡았어요!' : ''; if (P.holder === me && !me.throwing) return typeof k === 'number' && k ? `${jo(BASE_KO[k], '으로/로')} 던져요` : '던질 베이스를 골라요'; if (me.throwing || g.thrown) return ''; if (G?.kind === 'ball') { const by = dist(G.at, me.p) < 0.7; if (G.air) return by ? '좋아요! 공을 끝까지 봐요' : '공이 떨어질 곳으로 달려요'; const v = P.vel(), q = P.ballAt(); return Math.hypot(v[0], v[1]) < 4 ? '공을 주우러 가요' : (me.x - q[0]) * v[0] + (me.y - q[1]) * v[1] > 0 ? (by ? '몸을 낮추고 공을 기다려요' : '공이 오는 길 앞으로 가요') : '굴러가는 공을 쫓아가요'; } if (G?.kind === 'charge') return '번트예요! 앞으로 달려 나가요'; if (G?.kind === 'base') return covering(g) && dist(G.at, me.p) > 2 ? `주자가 뛰어요! ${jo(BASE_KO[G.base], '으로/로')} 달려요` : `${jo(BASE_KO[G.base], '을/를')} 밟고 공을 받을 준비를 해요`; if (G?.kind === 'cut') return '외야에서 오는 공을 이어 받으러 가요'; return null;
   },
   event(g, e) { const n = g.sit.user.F; if (e.k === 'throw' && e.to === n) { const q = g.play.ballAt(); g.rc = { q: [q[0], q[1]], k: e.base }; g.ch = null; } if (e.by !== n) return; if (e.k === 'choice') { g.think = 0; g.hud.pad.show(null); g.hud.buttons(this.buttons(g)); return; } if (e.k === 'catch') { g.eye.shake = 0.5; g.thrown = false; } if (e.k === 'throw') { g.sel = 0; g.relT = P0(g); g.thrown = g.play.lastPick?.k || e.base || true; g.hud.pad.select(0); } },
 };

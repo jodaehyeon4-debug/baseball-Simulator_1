@@ -59,7 +59,7 @@ export class Game {
   // ── 매 프레임 ──
   frame(dt) {
     dt = Math.min(dt, 0.05); this.clock += dt; const m = this.mode; if (m === 'idle' || this.paused) return; if (m === 'ticker') return this.tickerFrame(dt); if (m === 'replay' || m === 'result') return this.replayFrame(dt);
-    const P = this.play, cast = this.S.cast; if (m === 'verdict') { this.vt -= dt; if (this.vt <= 0) return this.endVerdict(); }
+    const P = this.play, cast = this.S.cast; if (m === 'verdict') { if (this.M && !this.next) this.prepare(); this.vt -= dt; if (this.vt <= 0) return this.endVerdict(); }
     if (m === 'set') { this.wait -= dt; if (this.wait <= 0 && !this.pitched && !(this.role?.manual ?? this.sit.user?.pitch)) { this.pitched = true; this.mode = 'live'; this.sit.start ? this.sit.start(P, this) : P.pitch({ ...this.sit.pitch, ...(this.sit.hit && !this.sit.user?.bat && !this.sit.pitch?.swing ? { swing: { clip: this.sit.swing || this.sit.clip, hit: this.sit.hit } } : {}) }); } }
     if (this.in.mode === 'aim' && this.aimN && !this.in.touch) { const c = this.onPlane(this.aimN, this.role.aimU ?? 0.3); if (c) this.role.pointer(this, 'hold', c); }
     this.intent(P); let want = 1; if (this.mode === 'live' && !(P.dead && !this.sit.user?.U) && !(P.endAt && !P.hold)) want = this.role?.pace?.(this, dt) ?? 1; if (this.asked && this.asked !== this.askT) { this.asked = null; this.hud.decide(null); } this.askT = null; this.ts = ease(this.ts, want, this.ts > want ? 16 : 7, dt);
@@ -83,7 +83,11 @@ export class Game {
       this.intro += dt; const t = this.intro, b = this.body, k = Math.sin(t * 0.25) * 0.35, near = this.sit.user.U === 0 ? 2.5 : 3.4, fy = R.facing?.(this) ?? b.yaw, yw = fy + Math.PI + 0.55 + k, p = [b.x + Math.sin(yw) * near, b.y - Math.cos(yw) * near, 1.75]; cam.position.set(p[0], p[2], -p[1]); cam.lookAt(b.x + Math.sin(fy) * 6, 1.0, -(b.y - Math.cos(fy) * 6)); cam.fov = 40; this.S.shift(this.S.w > this.S.h * 1.2 ? 0.31 : 0.12, -0.11); this.dive = 0;
     } else if (this.dive < 1 && this.last) { this.dive = Math.min(1, this.dive + dt / 0.75); const e = this.dive * this.dive * (3 - 2 * this.dive); if (!this.from) this.from = { p: this.last.p.clone(), q: this.last.q.clone(), f: this.last.f, s: [...this.S.off] }; cam.position.lerpVectors(this.from.p, cam.position, e); cam.quaternion.slerpQuaternions(this.from.q, cam.quaternion, e); cam.fov = this.from.f + (cam.fov - this.from.f) * e; this.S.shift(this.from.s[0] * (1 - e), this.from.s[1] * (1 - e)); if (e < 0.72) full = true; if (this.dive >= 1) this.from = null; }
     if (full !== this.full) { this.full = full; a.a.hideHead(!full); if (a.fp) a.fp.on = !full; } const nd = full && !brief ? E.distanceTo(cam.position) : 9, fd = Math.max(0, Math.min(1, (nd - 0.5) / 0.6)); a.a.fade(full ? (fd < 0.3 ? 0 : fd * fd * (3 - 2 * fd)) : Math.max(0, 1 - this.over_.w * 9));   // 카메라가 몸 밖에 있을 때만 머리까지 온전한 몸을 보여 줌
-    for (const o of this.S.cast.on) if (o !== a) { const d = Math.hypot(o.x - cam.position.x, o.y + cam.position.z), f = brief ? 1 : Math.max(0, Math.min(1, full ? (d - 0.55) / 0.55 : (d - 0.3) / 0.35)); o.a.fade(f < 0.34 ? 0 : f > 0.94 ? 1 : f * f * (3 - 2 * f)); }   // 카메라에 바짝 붙은 사람은 비쳐 보이게 함
+    const ex = a.x - cam.position.x, ez = -a.y - cam.position.z, el = Math.hypot(ex, ez) || 1, cl = (v) => Math.max(0, Math.min(1, v));
+    for (const o of this.S.cast.on) if (o !== a) { // 카메라에 바짝 붙은 사람, 그리고 내 등 뒤에서 볼 때 카메라와 나 사이를 가로막은 심판과 동료는 비쳐 보이게 함
+      const dx = o.x - cam.position.x, dz = -o.y - cam.position.z, d = Math.hypot(dx, dz), t = (dx * ex + dz * ez) / el, side = Math.abs(dx * ez - dz * ex) / el, open = full && !brief && o.info?.kind !== 'R' && t > 0 && t < el - 0.45 ? cl((side - 0.35) / 0.45) : 1; o.clear = (o.clear ?? 1) + (open - (o.clear ?? 1)) * (1 - Math.exp(-dt * 10));
+      const f = brief ? 1 : Math.min(o.clear, cl(full ? (d - 0.55) / 0.55 : (d - 0.3) / 0.35)); o.a.fade(f < 0.34 ? 0 : f > 0.94 ? 1 : f * f * (3 - 2 * f));
+    }
     (this.last ||= { p: new THREE.Vector3(), q: new THREE.Quaternion(), f: 50 }).p.copy(cam.position); this.last.q.copy(cam.quaternion); this.last.f = cam.fov;
   }
   // 플레이가 끝나고 심판이 판정하면 그 심판을 바라봄
@@ -109,9 +113,14 @@ export class Game {
   replayFrame(dt) {
     const D = this.dir, T = this.tape; if (!T) return; const j = D.step(dt); T.seek(D.t); if (j) { for (const a of this.S.cast.on) { a.first = true; a.seen = -1; a.gr = null; a.reach = null; } this.S.cast.clearBats(); } this.S.cast.sync(j ? 0 : D.dt, this.S.cam); D.camera(dt, this.S.cast.ballP); if (j) this.S.fx.clear(); this.S.fx.update(j ? 0 : D.dt, this.S.cast, this.S.cam); this.snd?.listen(this, D.dt, dt ? D.dt / dt : 0); this.marks.update(dt); this.hud.replayFrame(D, this); this.S.park.update?.(dt); this.focus(); this.S.render(); if (D.done && this.mode === 'replay') this.endReplay();
   }
-  endReplay() { if (this.mode !== 'replay') return; if (!this.last_) return this.more(); const r = this.series ? this.total() : this.res; if (this.series) this.onResult?.(r, this.top); this.mode = 'result'; this.dir.loop = true; if (this.dir.done) this.dir.restart(); this.hud.result(r, this.top); }
+  endReplay() { if (this.mode !== 'replay') return; if (this.after_) { const f = this.after_; this.after_ = null; return f(); } if (!this.last_) return this.more(); const r = this.series ? this.total() : this.res; if (this.series) this.onResult?.(r, this.top); this.mode = 'result'; this.dir.loop = true; if (this.dir.done) this.dir.restart(); this.hud.result(r, this.top); }
   total() { // 여러 판을 합친 결과
     const G = this.got, n = G.length, k = G.filter((r) => r.ok).length, bad = G.find((r) => !r.ok); const x = this.top.sum?.(G, this) || {}; return { ok: k / n >= 0.6, stars: k === n ? 3 : k / n >= 0.75 ? 2 : k / n >= 0.5 ? 1 : 0, title: k === n ? `${n}개를 모두 맞혔어요!` : `${n}개 가운데 ${k}개를 맞혔어요`, why: bad ? bad.why : this.top.praise || G[n - 1].why, table: G.map((r, i) => ({ name: this.all[i].short || `${i + 1}번째`, text: r.line || r.title, ok: r.ok })), ...x };
+  }
+  // 뜻밖의 오류가 났을 때: 하던 장면을 처음부터 다시 함. 같은 곳에서 또 나면 내 경기는 그 타석을 컴퓨터가 대신 치르고, 연습은 false를 돌려주어 메뉴로 돌아가게 함
+  rescue() {
+    const M = this.M, k = M ? `${M.seed}-${M.ab}-${M.n}` : this.top?.key || '', n = this.hurt?.k === k ? this.hurt.n + 1 : 1; this.hurt = { k, n }; if (this.mode === 'idle' || n > 2) return false; this.work = null; this.next = this.then = this.after_ = null; this.tv = null;
+    if (!M) { if (n > 1 || !this.top) return false; this.again(); return true; } if (n === 1 && ['set', 'live'].includes(this.mode)) { this.mineStart(this.sit); return true; } if (['set', 'live'].includes(this.mode)) M.pass = true; this.hud.clear(); this.nextStep(); return true;
   }
   quit() { this.M = null; this.mode = 'idle'; this.marks.clear(); this.marks.update(1); this.S.cast.setMe(null); this.hud.clear(); this.tape = null; }
 }

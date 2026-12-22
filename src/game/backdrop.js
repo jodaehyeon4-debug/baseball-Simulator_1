@@ -18,7 +18,7 @@ export class Backdrop {
   // 화면 한쪽을 글이 가릴 때 장면을 옆으로 밀어 둠(화면 너비·높이의 비율)
   side(x, y = 0) { this.want = [x, y]; }
   show(kind, o = {}) {
-    const g = this.g, was = this.kind; this.o = o; if (kind === 'play') { if (was !== 'play') { this.M = null; this.X = null; } } else if (was !== 'map' && was !== 'me' && was !== 'plate' || o.fresh || this.cast !== (o.half || 'top')) this.lineup(o.half || 'top');
+    const g = this.g, was = this.kind; this.o = o; if (kind === 'play') { if (was !== 'play') this.X = null; } else if (was !== 'map' && was !== 'me' && was !== 'plate' || o.fresh || this.cast !== (o.half || 'top')) this.lineup(o.half || 'top');
     this.kind = kind; this.t = 0; this.k = was && !o.cut ? 0 : 1; if (!was) this.shift = [...this.want]; g.mode = 'idle'; this.from = this.cur && { ...this.cur }; return this;
   }
   stop() { this.kind = null; this.cur = null; this.S.shift(); this.g.marks.clear(); this.g.marks.update(1); }
@@ -27,13 +27,16 @@ export class Backdrop {
   body(tag) { const P = this.g.play; return !P ? null : tag[0] === 'U' ? P.U[tag[1]] : tag === 'B' || tag[0] === 'R' ? P.runner(tag)?.b : P.F[tag]; }
 
   // ── 첫 화면: 끝없이 이어지는 경기 ──
+  // 다음에 보여 줄 타석을 고름. 오래 걸리므로 지금 장면이 나오는 동안 조금씩 셈해 둠
+  *seekG() { for (;;) { let X; for (let i = 0; i < 6; i++) { if (!this.M || this.M.done) this.M = new Match({ auto: true, level: 1 }); X = yield* this.M.stepG(); if (X.play && (X.play.batted || Math.random() < 0.45)) break; } if (X?.play) return X; } }
+  prep(ms) { if (this.ahead) return; const W = (this.W ||= this.seekG()), t = performance.now(); let x; do x = W.next(); while (!x.done && performance.now() - t < ms); if (x.done) { this.ahead = x.value; this.W = null; } }
   next() {
-    const g = this.g, S = this.S; if (!this.M || this.M.done) this.M = new Match({ auto: true, level: 1 }); let X; for (let i = 0; i < 6; i++) { X = this.M.step(); if (X.play && X.k !== 'x') { if (X.play.batted || Math.random() < 0.45) break; } if (this.M.done) this.M = new Match({ auto: true, level: 1 }); } if (!X?.play) return this.next();
+    const g = this.g, S = this.S; this.prep(1e9); const X = this.ahead; this.ahead = null;
     const P = X.play, L = P.log, at = (k) => L.find((e) => e.k === k)?.t, hit = at('hit'), rel = at('release') ?? P.tape[0].t, last = Math.max(rel, ...L.filter((e) => ['catch', 'out', 'safe', 'score', 'dead', 'land'].includes(e.k)).map((e) => e.t)), end = P.tape[P.tape.length - 1].t, ct = P.contactT || rel + 0.5; this.X = X; this.ct = ct; this.hitT = hit; X.t = Math.max(P.tape[0].t, rel - 1.7); X.t1 = Math.min(end, hit === undefined ? ct + 1.5 : last + 1.6); X.grab = L.find((e) => e.k === 'catch' && e.air);
     this.n = ((this.n ?? -1) + 1) % PITCH.length; this.shot = PITCH[this.n]; this.shotT = 0; this.tape = new Tape(P); g.play = P; g.sit = X.deal; S.cast.setMe(null); S.cast.bind(this.tape, { order: X.deal.order, cast: X.deal.cast }); S.fx.clear(); g.net(false); g.board(X.deal.state); this.cut = true; this.camK = null; this.from = null; this.k = 1; this.onPlay?.(X, this.M);
   }
   playFrame(dt) {
-    const S = this.S, g_ = this.g; if (!this.X) this.next(); const X = this.X, P = X.play, hit = this.hitT, v = X.t > this.ct - 0.16 && X.t < this.ct + 0.34 ? 0.16 : hit !== undefined && X.t > hit ? 1.15 : 0.9; X.v = X.v === undefined ? v : mix(X.v, v, 1 - Math.exp(-dt * 14)); X.t += dt * X.v; if (X.t >= X.t1) { this.next(); return this.playFrame(0); }
+    const S = this.S, g_ = this.g; if (!this.X) this.next(); this.prep(3); const X = this.X, P = X.play, hit = this.hitT, v = X.t > this.ct - 0.16 && X.t < this.ct + 0.34 ? 0.16 : hit !== undefined && X.t > hit ? 1.15 : 0.9; X.v = X.v === undefined ? v : mix(X.v, v, 1 - Math.exp(-dt * 14)); X.t += dt * X.v; if (X.t >= X.t1) { this.next(); return this.playFrame(0); }
     this.tape.seek(X.t); S.cast.sync(dt * X.v, S.cam); S.fx.update(dt * X.v, S.cast, S.cam); g_.snd?.listen(g_, dt * X.v, X.v); this.shotT += dt; const b = S.cast.ballP; let kind = 'pitch', c; if (hit !== undefined && X.t > hit + 0.30) kind = P.primary > 6 || P.dead ? 'high' : 'low'; if (X.grab && X.t > X.grab.t - 1.1) kind = 'track';
     if (kind === 'pitch') { const q = this.shot; c = { p: q.p.map((a, i) => a + q.d[i] * this.shotT), l: q.l, f: q.f, k: 6 }; }
     else if (kind === 'high') { const d = clamp(Math.hypot(b[0], b[1]) / 90, 0, 1); c = { p: [...uv(-17, 0), 11], l: [b[0] * 0.92 + 1, b[1] * 0.92 + 1, Math.max(0.5, b[2] * 0.55)], f: 48 - d * 24, k: 5 }; }

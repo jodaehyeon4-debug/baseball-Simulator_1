@@ -11,10 +11,12 @@ export function makeGame({ level = 1 } = {}) {
   const g = new Game({ stage, hud: Object.assign(hush), input }); g.level = level; return g;
 }
 const wait = (g, s) => g.think > s;
+// 베이스에서 공을 받았을 때 옳은 답: 밀려서 오는 주자(또는 돌아가야 하는 주자)면 밟기, 아니면 태그
+export function rightChoice(P) { const C = P.choice, r = P.R.find((x) => !x.out && !x.done && !x.box && (P.heading(x) === C.base || P.mustRetouch(x) && x.k === C.base)); return r && (P.forced(r) || P.mustRetouch(r)) ? 'step' : 'tag'; }
 // 사람 대신 움직이는 손. plan: 물을 때마다 차례로 고를 것
 export function bot(g, plan) {
   const P = g.play, s = g.sit, u = s.user || {}, me = g.body; g.in.vec = () => null; if (!['set', 'live'].includes(g.mode)) return; const pre = ['set', 'windup', 'flight'].includes(P.phase) && !P.batted;
-  if (u.pitch && pre) { if (s.pick) { const r = P.runner('R1'), far = !P.o.dance || r.far && Math.abs(r.v) < 0.4; if (P.phase === 'set' && g.wait <= -0.6 && far && !g.didPick) { g.didPick = 1; g.act(plan[0] || 'pick', 1); } return; } if (P.phase === 'set' && g.wait <= 0) { const t = g.sign?.to || [0.1, 0.6]; g.role.pointer(g, 'move', t); if (g.mode === 'set') g.act('down'); } else if (P.phase === 'windup' && P.t > P.relT - 0.11) g.act('up'); return; }
+  if (u.pitch && pre) { if (s.pick) { const r = P.runner('R1'), far = !P.o.dance || r.far && Math.abs(r.v) < 0.4; if (P.phase === 'set' && g.wait <= -0.6 && far && !g.didPick) { g.didPick = 1; g.act(plan[0] || 'pick', 1); } return; } if (P.phase === 'set' && g.wait <= 0 && s.eye && s.steal && g.watch !== false) { const r = P.runner('R1'); if (!g.peek) g.act('peek'); else if (r.far && Math.abs(r.v) < 0.4 && r.s > 32) g.act('pick', 1); return; } if (P.phase === 'set' && g.wait <= -(g.lag || 0) * (((P.o.seed || 1) * 7919) % 97) / 97) { const t = g.sign?.to || [0.1, 0.6]; g.role.pointer(g, 'move', t); if (g.mode === 'set') g.act('down'); } else if (P.phase === 'windup' && P.t > P.relT - 0.11) g.act('up'); return; }
   if (u.mask && pre) { if (P.phase === 'flight' && P.t > P.pitchT0 + 0.1) { if (P.recv?.dirt) g.act('block'); else g.role.pointer(g, 'move', [P.p.to[0], P.p.to[1] - 0.03]); } return; }
   if (s.third) { if (g.asking && wait(g, 0.4)) g.act(plan.length ? plan.shift() : s.c.run ? 'go' : 'stay'); return; }
   if (u.bat && !P.batted && !P.d3 && !P.awarded) {
@@ -23,7 +25,7 @@ export function bot(g, plan) {
   if (s.steal && u.R) { if (g.asking && wait(g, 0.5)) g.act(plan.length ? plan.shift() : s.move === 'home' ? 'go' : 'back'); return; }
   if (u.F && me) {
     const G = P.guide; if (G && P.holder !== me) { const d = [G.at[0] - me.x, G.at[1] - me.y], l = Math.hypot(...d), e = g.facing(), r = [-e[1], e[0]], w = [d[0] / Math.max(1, l), d[1] / Math.max(1, l)]; if (l > 0.12) g.in.vec = () => [-(w[0] * r[0] + w[1] * r[1]), w[0] * e[0] + w[1] * e[1]]; }
-    if (P.choice && wait(g, 0.3)) g.act('choose', plan.includes('s') ? 'step' : plan.includes('t') ? 'tag' : P.choice.f ? 'step' : 'tag'); else if (P.holder === me && !P.choice && g.asked && wait(g, 0.3)) { const n = plan.find((x) => /^\d$/.test(x)), o = P.options(me).filter((x) => x.m > -0.3).sort((a, b) => b.m - a.m)[0]; if (n) { plan.splice(plan.indexOf(n), 1); g.act('base', +n); } else if (o) g.act('base', o.k); }
+    if (P.choice && wait(g, 0.3)) g.act('choose', plan.includes('s') ? 'step' : plan.includes('t') ? 'tag' : rightChoice(P)); else if (P.holder === me && !P.choice && g.asked && wait(g, 0.3)) { const n = plan.find((x) => /^\d$/.test(x)), o = P.options(me).filter((x) => x.m > -0.3).sort((a, b) => b.m - a.m)[0]; if (n) { plan.splice(plan.indexOf(n), 1); g.act('base', +n); } else if (o) g.act('base', o.k); }
   }
   if ((u.R || u.bat) && g.asking && wait(g, 0.3)) g.act(plan.length ? plan.shift() : 'go'); else if (u.bat && P.d3 && !g.did3) { g.did3 = 1; g.act('go'); }
   if (u.U !== undefined && !g.call) { const a = P.asks.find((x) => !x.done); if (a && P.t - a.t > 0.2) g.act('call', a.truth); else if (s.free && P.t > (P.hitT ?? P.windT ?? 0) + 2.5) g.act('call', s.truth || (s.calls || ['out'])[0]); }
@@ -42,7 +44,7 @@ const RUN = { 'r1-ground': 'go', 'r1-fly': 'back', 'r1-liner': 'back', 'r1-two':
 // 늘 옳게 고르는 손. think: 물음이 뜬 뒤 몇 초 만에 고를지
 export function ace(g, st, think = 0.3) {
   const P = g.play, s = g.sit, u = s.user || {}, me = g.body; if (st.P !== P) { st.P = P; st.n = 0; g.didPick = g.did3 = 0; } if (!['set', 'live'].includes(g.mode)) return;
-  if (u.F && me && P.choice) { if (g.think >= think) { const C = P.choice, r = P.R.find((x) => !x.out && !x.done && !x.box && (P.heading(x) === C.base || P.mustRetouch(x) && x.k === C.base)); g.act('choose', r && (P.forced(r) || P.mustRetouch(r)) ? 'step' : 'tag'); } return; }
+  if (u.F && me && P.choice) { if (g.think >= think) g.act('choose', rightChoice(P)); return; }
   if (u.F && me && P.holder === me && (P.phase === 'live' || P.batted)) { g.in.vec = () => null; if (g.asked && g.think >= think && !me.throwing) { const L = P.options(me), n = (RIGHT[s.id] || [])[st.n], o = L.find((x) => x.k === n) || L.filter((x) => x.m > -0.5).sort((a, b) => b.m - a.m)[0]; if (o) { st.n++; g.act('base', o.k); } } return; }
   if (u.R && g.asking && !s.steal && !s.third) { if (g.think < think * (g.asking.half ? 0.6 : 1)) return; const k = g.asking.k, a = k === 'caught' ? (s.id === 'r3-tagup' ? 'go' : 'back') : k === 'hit' ? (s.c ? (s.c.stay ? 'back' : 'go') : RUN[s.id]) : s.id === 'b-first' ? (s.two ? 'go' : null) : null; if (a) g.act(a); return; }
   if (u.U !== undefined && s.free && !g.call) { const y = P.ifly ? 'infieldfly' : P.dead === 'balk' ? 'balk' : null; if (y) g.act('call', y); else if (P.t > (P.hitT ?? P.windT ?? s.wait ?? 0) + 3.4) g.act('call', 'none'); return; }

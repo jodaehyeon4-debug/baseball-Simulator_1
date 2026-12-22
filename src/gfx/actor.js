@@ -163,8 +163,9 @@ export class Actor {
     if (dt > 0) { const k = 1 - Math.exp(-dt * 7), on = this.act ? 0 : 1; t1.set((this.vx - this.lv.x) / dt, (this.vy - this.lv.y) / dt, 0).clampLength(0, 8).multiplyScalar(0.031 * on); this.lv.set(this.vx, this.vy, 0); this.lean.lerp(t1, k); }
     const [fx, fy] = this.dir(), lf = this.lean.x * fx + this.lean.y * fy, ll = -this.lean.x * fy + this.lean.y * fx, rig = this.a.rig;
     rig.quaternion.setFromAxisAngle(XA, -Math.PI / 2 + lf).premultiply(q1.setFromAxisAngle(V(0, 0, 1), -ll));
-    if (this.a.lod < 2 || Feet.all) P.p[2] -= 0.085 * ss(this.lean.length(), 0.05, 0.22); // 힘껏 나가거나 설 때는 몸을 낮춤
-    this.a.solve(); if (this.a.lod < 2 || Feet.all) this.feet.apply(this, dt); this.overlay(dt); this.a.commit();
+    const plant = this.a.lod < 2 || Feet.all; if (plant && !this.planted) { this.feet.reset(); this.lowW = dt > 0 && this.planted === false ? 0 : 1; } this.planted = plant; // 멀리 있는 동안 멈춰 둔 발의 자리는 낡았으므로 다시 가까워지면 버림
+    if (plant) { this.lowW += (1 - this.lowW) * (1 - Math.exp(-dt * 5)); P.p[2] -= 0.085 * this.lowW * ss(this.lean.length(), 0.05, 0.22); } // 힘껏 나가거나 설 때는 몸을 낮춤
+    this.a.solve(); if (plant) this.feet.apply(this, dt); this.overlay(dt); this.a.commit();
     if (cam && this.visible) this.detail(cam);
   }
   toBody(p, o = V()) { o.set(p[0], p[2], -p[1]); this.root.updateMatrixWorld(true); return this.a.rig.worldToLocal(o); }

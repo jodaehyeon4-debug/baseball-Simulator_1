@@ -5,14 +5,14 @@ import { jo } from '../why.js';
 import { sampleAt } from '../../play/physics.js';
 
 const st = (bases, outs, o = {}) => ({ bases, outs, inning: 5, half: 'top', balls: 1, strikes: 1, score: { away: 2, home: 2 }, ...o });
-const KO = { out: '아웃', safe: '세이프', strike: '스트라이크', ball: '볼', fair: '페어', foul: '파울', infieldfly: '인필드 플라이', balk: '보크', none: '문제없음' };
+export const KO = { out: '아웃', safe: '세이프', strike: '스트라이크', ball: '볼', fair: '페어', foul: '파울', infieldfly: '인필드 플라이', balk: '보크', none: '문제없음' };
 const sec = (r) => Math.abs(r.footT - r.ballT).toFixed(2) + '초';
 // 부른 판정과 실제가 같은지. T: { truth, line: 짧은 까닭, why: 풀이, race }
 export function judgeCall(P, g, T) { const a = g.call?.what || (g.sit.free ? 'none' : null), ok = a === T.truth; return { ok, stars: ok ? 3 : 0, video: !ok, head: ok ? '정확해요' : a ? `${KO[T.truth]}예요`.replace('볼예요', '볼이에요').replace('아웃예요', '아웃이에요').replace('파울예요', '파울이에요').replace('문제없음예요', '문제없어요') : '판정이 늦었어요', line: T.line, title: ok ? `${KO[T.truth]}. 정확해요` : `${jo(KO[T.truth], '이/가')} 맞아요`, why: T.why, race: T.race, answer: a, truth: T.truth }; }
 
-const GAP = [[0.15, 0.26], [0.075, 0.14], [0.035, 0.07]];                               // 난이도마다 공과 발의 차이(초)
+export const GAP = [[0.15, 0.26], [0.075, 0.14], [0.035, 0.07]];                               // 난이도마다 공과 발의 차이(초)
 const race = (P, who, base) => P.races.find((r) => r.who === who && r.base === base && r.footT);
-const baseTruth = (who, base) => (P, g) => {
+export const baseTruth = (who, base) => (P, g) => {
   const out = P.retired.includes(who), r = race(P, who, base), d = r?.ballT ? r.ballT - r.footT : null, s = P.sit?.trick || g.sit.trick, T = { truth: out ? 'out' : 'safe', race: r && r.ballT ? { who, base } : null }, nm = who === 'B' ? '타자' : BASE_KO[+who[1]] + ' 주자';
   if (s === 'drop') return { ...T, line: '공을 떨어뜨렸어요', why: '공이 먼저 왔지만 수비수가 <b>공을 떨어뜨렸어요.</b> 공을 확실하게 잡고 있어야 아웃이에요.' };
   if (s === 'off') return { ...T, line: '발이 베이스에서 떨어졌어요', why: '공은 먼저 왔지만 1루수의 발이 <b>베이스에서 떨어져 있었어요.</b> 베이스를 밟은 채 공을 잡아야 아웃이에요.' };
@@ -23,8 +23,19 @@ const baseTruth = (who, base) => (P, g) => {
 const deals = (n, f) => { const L = []; for (let i = 0, k = 0; L.length < n && k < n * 6; k++) { const d = f(i, k); if (d) { L.push(d); i++; } } return L; };
 
 // 볼·스트라이크: 존에서 떨어진 거리로 어려움을 정함
-const zoneSpot = (strike, m, r) => { const hw = 0.2159 + 0.0366, lo = ZONE.bottom - 0.0366, hi = ZONE.top + 0.0366, side = Math.floor(r() * 4), k = m[0] + (m[1] - m[0]) * r(), t = strike ? -k : k; const a = (r() - 0.5) * 0.24, b = (lo + hi) / 2 + (r() - 0.5) * 0.3; return side === 0 ? [hw + t, b] : side === 1 ? [-hw - t, b] : side === 2 ? [a, hi + t] : [a, lo - t]; };
-const TYPES = ['four', 'four', 'slider', 'curve', 'change', 'two'];
+export const zoneSpot = (strike, m, r) => { const hw = 0.2159 + 0.0366, lo = ZONE.bottom - 0.0366, hi = ZONE.top + 0.0366, side = Math.floor(r() * 4), k = m[0] + (m[1] - m[0]) * r(), t = strike ? -k : k; const a = (r() - 0.5) * 0.24, b = (lo + hi) / 2 + (r() - 0.5) * 0.3; return side === 0 ? [hw + t, b] : side === 1 ? [-hw - t, b] : side === 2 ? [a, hi + t] : [a, lo - t]; };
+export const TYPES = ['four', 'four', 'slider', 'curve', 'change', 'two'];
+
+export const WIDE = [[0.22, 0.5], [0.1, 0.24], [0.05, 0.12]];                           // 난이도마다 공이 선에서 떨어진 거리(m)
+// 파울 라인 옆에 선 1루심·3루심. side: 1(1루 쪽)·3(3루 쪽)
+export const LINE = {
+  o: (side) => (side === 3 ? { umpAt: { 3: [-0.95, 32.2] }, pos: { 5: [12.2, 29.6] } } : { umpAt: { 1: [32.2, -0.95] }, pos: { 3: [29.6, 12.2] } }),
+  look: (P, g, ball) => (P.phase !== 'live' ? [0.4, 0.4, 1.0] : g.fix ? g.fix : ball), fov: (P) => (P.phase !== 'live' ? 46 : 60),
+  slow: (P, g) => { const i = g.sit.line.side === 3 ? 1 : 0, p = P.ballAt(), L = P.ball.tr?.events, f = L?.firstLand; return P.ball.mode === 'live' && (Math.abs(p[i] - B) < 5 || (f && [f.x, f.y][i] > 30 && Math.abs(P.t - P.ball.t0 - f.t) < 0.3)); },
+  judge: (P, g) => { const L = g.sit.line, f = L.v >= 0, cm = Math.max(1, Math.round((Math.abs(L.v) + (f ? 0 : 0)) * 100)), how = L.how === 'pass' ? '베이스를 지날 때' : '땅에 떨어질 때'; if (L.how === 'bag') return judgeCall(P, g, { truth: 'fair', line: '베이스에 맞았어요', why: `공이 <b>${L.side}루 베이스에 맞았어요.</b> 베이스는 페어 지역 안에 있어서, 베이스에 맞은 공은 어디로 튀든 <b>페어</b>예요.` }); return judgeCall(P, g, { truth: f ? 'fair' : 'foul', line: `선 ${f ? '안쪽' : '바깥쪽'} ${cm}cm`, why: `공이 <b>${how}</b> 흰 선에서 ${f ? '안쪽' : '바깥쪽'}으로 ${cm}cm 떨어져 있었어요. 그래서 <b>${f ? '페어' : '파울'}</b>예요.`.replace('파울</b>예요', '파울</b>이에요') }); },
+  show(P, g) { const L = g.sit.line; g.marks.spot(L.at, 0.34, L.v >= 0 ? '#7dffb0' : '#ff8d7a'); },
+  shots(P, { hit, end }) { const L = this.line, E = P.hitTr.events, k = P.hitT + (L.how === 'pass' ? E.passedBase.t : L.how === 'bag' ? E.hitBase.t : E.firstLand.t), s3 = L.side === 3, eye = s3 ? [0.02, L.at[1] - 5.5, 0.95] : [L.at[0] - 5.5, 0.02, 0.95], look = [L.at[0], L.at[1], 0.05]; return [{ t0: Math.max(hit, k - 1.1), t1: k - 0.4, v: 1, cam: 'home' }, { t0: k - 0.4, t1: k, v: 0.3, cam: 'free', p: eye, l: look, f: 34 }, { t0: k, t1: k, hold: 2.0, freeze: true, cam: 'free', p: eye, l: look, f: 26 }]; }
+};
 
 export const UMPIRE = [
   { id: 'u1-force', role: 'U', level: 1, tag: '1루심', who: '1루 심판이 되어', title: '공이 먼저일까, 발이 먼저일까', state: st([0, 0, 0], 1), user: { U: 1 }, calls: ['out', 'safe'],
@@ -39,12 +50,9 @@ export const UMPIRE = [
     judge: (P, g) => judgeCall(P, g, baseTruth('R1', 2)(P, g)) },
   { id: 'u3-line', role: 'U', level: 1, tag: '3루심', who: '3루 심판이 되어', title: '선 안쪽일까, 바깥쪽일까', state: st([0, 0, 0], 0), user: { U: 3 }, calls: ['foul', 'fair'],
     rule: { name: '페어와 파울', text: '흰 선도 페어 지역이에요. 땅볼은 베이스를 지나는 순간의 자리로, 베이스를 넘어간 공은 처음 땅에 떨어진 자리로 정해요. 그 뒤에 어디로 굴러가든 상관없어요.' },
-    text: '3루 쪽 흰 선을 따라 공이 날아와요. <b>땅볼은 베이스를 지날 때, 뜬 공은 땅에 떨어질 때</b>의 자리를 보세요. 선에 닿으면 페어예요.', goal: '공이 흰 선 안쪽인지 바깥쪽인지 봐요', askFor: ['line'], o: { umpAt: { 3: [-0.95, 32.2] }, pos: { 5: [12.2, 29.6] } },
-    look: (P, g, ball) => (P.phase !== 'live' ? [0.4, 0.4, 1.0] : g.fix ? g.fix : ball), fov: (P) => (P.phase !== 'live' ? 46 : 60), slow: (P) => { const p = P.ballAt(), L = P.ball.tr?.events; return P.ball.mode === 'live' && (Math.abs(p[1] - B) < 5 || (L?.firstLand && L.firstLand.y > 30 && Math.abs(P.t - P.ball.t0 - L.firstLand.t) < 0.3)); },
-    rounds(s, r, lv) { const D = [[0.22, 0.5], [0.1, 0.24], [0.05, 0.12]][lv], K = shuffle([['ground', true], ['ground', false], ['fly', true], ['fly', false], r() < 0.5 ? ['bag', true] : [r() < 0.5 ? 'ground' : 'fly', r() < 0.5]], r); return deals(5, (i, k) => { const [kind, fair] = K[i], d = dealLine({ ...s, seed: s.seed + k * 53 + 5 }, { kind, fair, d: D }, r); return d && { ...d, key: s.key + i }; }); },
-    judge: (P, g) => { const L = g.sit.line, f = L.v >= 0, cm = Math.max(1, Math.round((Math.abs(L.v) + (f ? 0 : 0)) * 100)), how = L.how === 'pass' ? '베이스를 지날 때' : '땅에 떨어질 때'; if (L.how === 'bag') return judgeCall(P, g, { truth: 'fair', line: '베이스에 맞았어요', why: '공이 <b>3루 베이스에 맞았어요.</b> 베이스는 페어 지역 안에 있어서, 베이스에 맞은 공은 어디로 튀든 <b>페어</b>예요.' }); return judgeCall(P, g, { truth: f ? 'fair' : 'foul', line: `선 ${f ? '안쪽' : '바깥쪽'} ${cm}cm`, why: `공이 <b>${how}</b> 흰 선에서 ${f ? '안쪽' : '바깥쪽'}으로 ${cm}cm 떨어져 있었어요. 그래서 <b>${f ? '페어' : '파울'}</b>예요.`.replace('파울</b>예요', '파울</b>이에요') }); },
-    show(P, g) { const L = g.sit.line; g.marks.spot(L.at, 0.34, L.v >= 0 ? '#7dffb0' : '#ff8d7a'); },
-    shots(P, { hit, end }) { const L = this.line, E = P.hitTr.events, k = P.hitT + (L.how === 'pass' ? E.passedBase.t : L.how === 'bag' ? E.hitBase.t : E.firstLand.t), s3 = L.side === 3, eye = s3 ? [0.02, L.at[1] - 5.5, 0.95] : [L.at[0] - 5.5, 0.02, 0.95], look = [L.at[0], L.at[1], 0.05]; return [{ t0: Math.max(hit, k - 1.1), t1: k - 0.4, v: 1, cam: 'home' }, { t0: k - 0.4, t1: k, v: 0.3, cam: 'free', p: eye, l: look, f: 34 }, { t0: k, t1: k, hold: 2.0, freeze: true, cam: 'free', p: eye, l: look, f: 26 }]; } },
+    text: '3루 쪽 흰 선을 따라 공이 날아와요. <b>땅볼은 베이스를 지날 때, 뜬 공은 땅에 떨어질 때</b>의 자리를 보세요. 선에 닿으면 페어예요.', goal: '공이 흰 선 안쪽인지 바깥쪽인지 봐요', askFor: ['line'], o: LINE.o(3),
+    look: LINE.look, fov: LINE.fov, slow: LINE.slow, judge: LINE.judge, show: LINE.show, shots: LINE.shots,
+    rounds(s, r, lv) { const D = WIDE[lv], K = shuffle([['ground', true], ['ground', false], ['fly', true], ['fly', false], r() < 0.5 ? ['bag', true] : [r() < 0.5 ? 'ground' : 'fly', r() < 0.5]], r); return deals(5, (i, k) => { const [kind, fair] = K[i], d = dealLine({ ...s, seed: s.seed + k * 53 + 5 }, { kind, fair, d: D }, r); return d && { ...d, key: s.key + i }; }); } },
   { id: 'u0-zone', role: 'U', level: 1, tag: '주심', who: '주심이 되어', title: '스트라이크일까, 볼일까', state: st([0, 0, 0], 0, { balls: 0, strikes: 0 }), user: { U: 0 }, calls: ['strike', 'ball'], quick: 1.5, wait: 0.7,
     rule: { name: '스트라이크 존', text: '홈플레이트 위, 타자의 무릎부터 가슴 가운데까지를 지나면 스트라이크예요. 공이 조금이라도 스치면 스트라이크이고, 타자가 헛스윙하면 어디로 왔든 스트라이크예요.' },
     text: '투수가 던진 공이 <b>홈플레이트 위, 무릎과 가슴 사이</b>를 지났는지 보세요. 볼 네 개면 볼넷, 스트라이크 세 개면 삼진이에요.', goal: '공이 홈플레이트 위를 지나는지 봐요', askFor: ['pitch'],

@@ -5,6 +5,7 @@ const BASE = () => ({
   opt: { level: 1, innings: 3, sfx: 0.8, voice: 0.9, look: 'auto', sky: 'auto', backs: { pitch: true, bat: true } },
   me: { name: '', num: '', left: false, pos: 6 },
   rec: { g: 0, w: 0, l: 0, t: 0, pa: 0, ab: 0, h: 0, b2: 0, hr: 0, bb: 0, so: 0, rbi: 0, run: 0, sb: 0, outs: 0, k: 0, chance: 0, miss: 0 },
+  ump: { g: 0, n: 0, ok: 0 },                                                      // 심판으로 뛴 경기 수, 판정 수, 맞은 수
   best: {},
   fit: {},                                                                         // 이 기기에 맞는 그림 크기
 });
@@ -24,6 +25,6 @@ export class Store {
   // 상황 하나를 마침. 별은 가장 잘한 것만 남김
   done(id, r) { const D = this.d, was = this.star(id); D.n[id] = (D.n[id] || 0) + 1; D.star[id] = Math.max(was, r.stars); if (r.best && !(D.best[id]?.v >= r.best)) D.best[id] = { v: r.best }; D.last = id; this.save(); return r.stars > was; }
   sum(ids) { return ids.reduce((s, id) => s + Math.max(0, this.star(id)), 0); }
-  match(r) { const R = this.d.rec, m = r.my; R.g++; R[{ win: 'w', walkoff: 'w', lose: 'l', tie: 't' }[r.res]]++; for (const k in m) if (k in R) R[k] += m[k]; this.save(); }
+  match(r) { const R = this.d.rec, m = r.my; if (r.ump) { const U = this.d.ump; U.g++; U.n += m.n; U.ok += m.ok; return this.save(); } R.g++; R[{ win: 'w', walkoff: 'w', lose: 'l', tie: 't' }[r.res]]++; for (const k in m) if (k in R) R[k] += m[k]; this.save(); }
   wipe() { const o = this.d.opt, m = this.d.me; this.d = BASE(); this.d.opt = o; this.d.me = m; this.save(); }
 }

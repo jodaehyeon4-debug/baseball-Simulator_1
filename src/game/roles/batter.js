@@ -7,7 +7,7 @@ import { THINK, SLOW } from './think.js';
 
 const S2 = Math.SQRT1_2;
 export const WIN = 1.6;                                                           // 공을 맞힐 창: 홈플레이트 꼭짓점에서 투수 쪽으로 1.6m 앞(타자 눈에 잘 보이는 자리)
-export const SWING = [{ W: 0.085, R: 0.42, slow: 0.42 }, { W: 0.06, R: 0.30, slow: 0.6 }, { W: 0.045, R: 0.21, slow: 0.85 }];   // 난이도: 때의 폭(초), 자리의 폭(m), 공이 올 때의 느림
+export const SWING = [{ W: 0.085, R: 0.42, slow: 0.42, luck: 3 }, { W: 0.06, R: 0.30, slow: 0.6, luck: 2 }, { W: 0.045, R: 0.21, slow: 0.85, luck: 1 }];   // 난이도: 때의 폭(초), 자리의 폭(m), 공이 올 때의 느림, 잘 맞힌 공이 고를 수 있는 갈래
 // 공이 창을 지나는 때와 자리 [가로, 높이]
 export function atWindow(P, u = WIN) {
   if (P.winTr === P.pitchTr && P.win) return P.win; const tr = P.pitchTr; if (!tr) return null; let a = 0.05, b = Math.min(tr.end.t, 2); const f = (s) => { const q = sampleAt(tr, s); return (q.x + q.y) * S2 - u; }; for (let i = 0; i < 26; i++) { const m = (a + b) / 2; if (f(m) > 0) a = m; else b = m; }
@@ -24,7 +24,7 @@ export const Batter = {
   key(g, c) { if (g.sit.third && g.asking) return c === 'KeyW' || c === 'ArrowUp' || c === 'Space' ? ['go'] : c === 'KeyS' || c === 'ArrowDown' ? ['stay'] : undefined; if (!batting(g.play)) return Runner.key(g, c); if (c === 'Space' || c === 'Enter') return ['swing']; if (c === 'KeyB') return ['bunt']; },
   act(g, a) {
     const P = g.play; if (g.sit.third) { if (g.asking && (a === 'go' || a === 'stay')) { g.dec = a; g.decT = P.t; g.asking = null; g.hud.buttons(null); if (a === 'go') { if (P.d3) P.input.run = 'go'; } g.snd?.play('tick'); } return; } if (!batting(P)) return Runner.act(g, a); if (a === 'bunt') { if (P.o.derby) return; P.sqR = SWING[g.level].R; P.square(!P.sq); g.hud.buttons(this.buttons(g)); return; } if (a !== 'swing') return;
-    const S = SWING[g.level], w = atWindow(P), lead = w ? P.contactT - w.t : 0.05; if (P.sq) return; const c = P.swing({ W: S.W, R: S.R, aim: this.aimAt(g), lead, power: g.sit.power || 0, lift: g.sit.lift || 0 }); if (c) { g.swing = c; g.snd?.play('whoosh'); }
+    const S = SWING[g.level], w = atWindow(P), lead = w ? P.contactT - w.t : 0.05; if (P.sq) return; const c = P.swing({ W: S.W, R: S.R, aim: this.aimAt(g), lead, power: g.sit.power || 0, lift: g.sit.lift || 0, luck: S.luck }); if (c) { g.swing = c; g.snd?.play('whoosh'); }
   },
   // 창 위에 겨눈 곳을 홈플레이트 위 자리로 옮김. 쉬움은 저절로 맞춰 줌
   aimAt(g) { const P = g.play, w = atWindow(P), c = g.cur; if (g.level === 0 || !w || !c) return null; return [P.p.to[0] + (c[0] - w.v), P.p.to[1] + (c[1] - w.h)]; },

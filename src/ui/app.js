@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { ALL, byId, deal } from '../game/sits/index.js';
 import { COURSE, SPOTS, ROLE, spotOf, inningOf } from '../game/course.js';
 import { Match, POS } from '../game/match.js';
+import { UmpMatch } from '../game/umpmatch.js';
 import { Backdrop } from '../game/backdrop.js';
 import { nameOf, numOf, rename } from '../game/roster.js';
 import { cleanName, cleanNum } from './store.js';
@@ -12,6 +13,9 @@ const el = (h) => { const t = document.createElement('template'); t.innerHTML = 
 const CAGE = ['x-bat', 'x-derby', 'x-pitch'], LEVEL = ['쉬움', '보통', '어려움'], STEP = ['', '기본', '응용', '도전'];
 const stars = (n) => `<i class="stars" aria-label="${n < 0 ? '아직 하지 않음' : `별 ${n}개`}">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">${STAR}</span>`).join('')}</i>`;
 const seg = (id, L, v) => `<div class="seg" role="group">${L.map(([k, t]) => `<button data-set="${id}" data-v="${k}" aria-pressed="${k === v}" class="${k === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+
+// 내 경기에서만 고를 수 있는 자리: 한 경기를 심판으로 뜀
+const JUDGE = { name: '심판', text: '주심으로 볼과 스트라이크를 가리다가, 아슬아슬한 플레이가 나오면 그 베이스의 심판이 돼요.' };
 
 export class App {
   constructor({ root, game, hud, store, sound, stage }) {
@@ -50,12 +54,12 @@ export class App {
   }
   sitsAt(t) { return ALL.filter((s) => s.role !== 'X' && spotOf(s) === t).sort((a, b) => a.level - b.level); }
   drawPins() {
-    const box = this.root.querySelector('.pins'); box.innerHTML = ''; this.pins = SPOTS[this.grp].L.filter((t) => !this.mode || POS[t] && t !== '2').map((t) => { const L = this.sitsAt(t), e = el(`<button class="pin ${t === this.at ? 'on' : ''}" data-spot="${t}"><b>${ROLE[t].name}</b>${this.mode ? '' : `<i>${L.map((s) => `<u class="${this.store.star(s.id) > 0 ? 'on' : ''}"></u>`).join('')}</i>`}</button>`); box.appendChild(e); return [t, e]; });
+    const box = this.root.querySelector('.pins'); box.innerHTML = ''; this.pins = (this.mode ? [...SPOTS.field.L, 'U0'] : SPOTS[this.grp].L).map((t) => { const L = this.sitsAt(t), e = el(`<button class="pin ${t === this.at ? 'on' : ''}" data-spot="${t}"><b>${this.mode && t === 'U0' ? JUDGE.name : ROLE[t].name}</b>${this.mode ? '' : `<i>${L.map((s) => `<u class="${this.store.star(s.id) > 0 ? 'on' : ''}"></u>`).join('')}</i>`}</button>`); box.appendChild(e); return [t, e]; });
   }
   drawSpot() {
-    const t = this.at, r = ROLE[t], box = this.root.querySelector('.spot'), o = this.store.opt; this.root.querySelectorAll('.pin').forEach((e) => e.classList.toggle('on', e.dataset.spot === t));
+    const t = this.at, um = this.mode && t === 'U0', r = um ? JUDGE : ROLE[t], box = this.root.querySelector('.spot'), o = this.store.opt; this.root.querySelectorAll('.pin').forEach((e) => e.classList.toggle('on', e.dataset.spot === t));
     const head = `<div class="who"><em>${/^\d/.test(t) ? t : t[0] === 'U' ? '심' : t[0] === 'R' ? t[1] : '타'}</em><h3>${r.name}</h3></div><p>${r.text}</p>`;
-    box.innerHTML = this.mode ? `${head}<div class="set"><label>길이</label>${seg('innings', [[3, '3이닝'], [5, '5이닝']], o.innings)}</div><div class="set"><label>난이도</label>${seg('level', LEVEL.map((x, i) => [i, x]), o.level)}</div><p class="tip">내게 오는 공과 내 타석, 내 주루만 직접 해요. 나머지는 중계 화면으로 빠르게 지나가요.</p><button class="big" data-start data-first>경기 시작<kbd>Enter</kbd></button>` : `${head}<ul class="sits">${this.sitsAt(t).map((s) => this.row(s)).join('')}</ul>`;
+    box.innerHTML = this.mode ? `${head}<div class="set"><label>길이</label>${seg('innings', [[3, '3이닝'], [5, '5이닝']], o.innings)}</div><div class="set"><label>난이도</label>${seg('level', LEVEL.map((x, i) => [i, x]), o.level)}</div><p class="tip">${um ? '틀린 판정은 비디오 판독으로 바로잡아요. 판정할 일이 없는 타석은 중계 화면으로 빠르게 지나가요.' : '내게 오는 공과 내 타석, 내 주루만 직접 해요. 나머지는 중계 화면으로 빠르게 지나가요.'}</p><button class="big" data-start data-first>경기 시작<kbd>Enter</kbd></button>` : `${head}<ul class="sits">${this.sitsAt(t).map((s) => this.row(s)).join('')}</ul>`;
   }
   row(s, who = false) { return `<li><button data-sit="${s.id}">${who ? `<em>${ROLE[spotOf(s)].name}</em>` : ''}<b>${s.title}</b>${who ? '' : `<small>${STEP[s.level]}</small>`}${stars(this.store.star(s.id))}</button></li>`; }
 
@@ -69,8 +73,8 @@ export class App {
     this.html(`<section class="cage">${this.bar('타격장과 투구장')}<nav class="lineup">${CAGE.map((id, i) => { const s = byId(id); return `<button data-sit="${id}" ${i ? '' : 'data-first'}><em>${i + 1}</em><span><b>${s.who}</b><small>${['공 열 개를 마음껏 쳐요', '담장을 몇 번 넘길 수 있을까요?', '투구 폼과 구종을 골라 던져요'][i]}</small></span><i>${B[id] ? say[id](B[id]) : ''}</i></button>`; }).join('')}</nav></section>`);
   }
   s_me() {
-    const m = this.store.me, R = this.store.rec, avg = R.ab ? (R.h / R.ab).toFixed(3).replace(/^0/, '') : '-', T = [['경기', R.g, R.g ? `${R.w}승 ${R.l}패${R.t ? ` ${R.t}무` : ''}` : ''], ['타율', avg, R.ab ? `${R.ab}타수 ${R.h}안타` : ''], ['홈런', R.hr], ['타점', R.rbi], ['도루', R.sb], ['잡아낸 아웃', R.outs]]; this.sky('day'); this.back.side(0.18); this.back.show('me', { at: String(m.pos) });
-    this.html(`<section class="mypage">${this.bar('내 선수')}<form autocomplete="off"><div class="two"><label>이름<input name="name" maxlength="5" value="${m.name}" placeholder="${nameOf('home', m.pos - 1)}" enterkeyhint="done"></label><label>등번호<input name="num" maxlength="2" inputmode="numeric" value="${m.num}" placeholder="${numOf('home', m.pos - 1)}" enterkeyhint="done"></label></div><div class="set"><label>주로 뛰는 자리</label>${seg('pos', [1, 3, 4, 5, 6, 7, 8, 9].map((p) => [p, POS[p]]), m.pos)}</div><div class="set"><label>타석</label>${seg('left', [[false, '오른손 타자'], [true, '왼손 타자']], m.left)}</div><dl>${T.map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}${c ? `<small>${c}</small>` : ''}</dd></div>`).join('')}</dl><p class="tip">이름은 유니폼 등에 새겨져요. 이름과 기록은 이 기기에만 남아요.</p></form></section>`);
+    const m = this.store.me, R = this.store.rec, U = this.store.d.ump, avg = R.ab ? (R.h / R.ab).toFixed(3).replace(/^0/, '') : '-', T = [['경기', R.g, R.g ? `${R.w}승 ${R.l}패${R.t ? ` ${R.t}무` : ''}` : ''], ['타율', avg, R.ab ? `${R.ab}타수 ${R.h}안타` : ''], ['홈런', R.hr], ['타점', R.rbi], ['도루', R.sb], ['잡아낸 아웃', R.outs], ...(U.g ? [['심판', Math.round((U.ok / Math.max(1, U.n)) * 100) + '%', `${U.g}경기, 판정 ${U.n}개`]] : [])]; this.sky('day'); this.back.side(0.18); this.back.show('me', { at: String(m.pos) });
+    this.html(`<section class="mypage">${this.bar('내 선수')}<form autocomplete="off"><div class="two"><label>이름<input name="name" maxlength="5" value="${m.name}" placeholder="${nameOf('home', m.pos - 1)}" enterkeyhint="done"></label><label>등번호<input name="num" maxlength="2" inputmode="numeric" value="${m.num}" placeholder="${numOf('home', m.pos - 1)}" enterkeyhint="done"></label></div><div class="set"><label>주로 뛰는 자리</label>${seg('pos', [1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => [p, POS[p]]), m.pos)}</div><div class="set"><label>타석</label>${seg('left', [[false, '오른손 타자'], [true, '왼손 타자']], m.left)}</div><dl>${T.map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}${c ? `<small>${c}</small>` : ''}</dd></div>`).join('')}</dl><p class="tip">이름은 유니폼 등에 새겨져요. 이름과 기록은 이 기기에만 남아요.</p></form></section>`);
   }
   setRows() { const o = this.store.opt, V5 = [[0, '끔'], [0.4, '작게'], [0.8, '보통'], [1.2, '크게']]; return `<div class="set"><label>난이도</label>${seg('level', LEVEL.map((x, i) => [i, x]), o.level)}</div><div class="set"><label>효과음</label>${seg('sfx', V5, o.sfx)}</div><div class="set"><label>심판 목소리</label>${seg('voice', V5.map(([v, t]) => [v === 0.8 ? 0.9 : v, t]), o.voice)}</div><div class="set"><label>화면</label>${seg('look', [['auto', '자동'], ['low', '가볍게'], ['mid', '보통'], ['high', '곱게']], o.look)}</div><div class="set"><label>하늘</label>${seg('sky', [['auto', '자동'], ['day', '낮'], ['dusk', '노을'], ['night', '밤']], o.sky)}</div>`; }
   s_set() { this.back.side(0.19); this.back.show('play'); this.html(`<section class="setting">${this.bar('설정')}<div class="rows">${this.setRows()}<button class="plain wipe" data-wipe>별과 기록 지우기</button></div></section>`); }
@@ -83,7 +87,7 @@ export class App {
   begin(run) { if (!this.run) history.pushState({ s: this.scr, a: this.args, run: 1 }, ''); this.run = run; this.hud.blink(); this.enter(); }
   // 상황 하나. L: 이어서 할 목록
   async sit(id, L, seed) { const s = byId(id); this.begin({ id, L, from: this.run?.from || { s: this.scr, a: this.args } }); this.sky('day'); this.pick ||= {}; const m = this.store.me; if (s.opts?.some((o) => o.id === 'left') && !this.pick[id]) this.pick[id] = { left: m.left ? 1 : 0 }; this.game.load(deal(s, { seed, level: this.game.level, opt: this.pick[id] })); }
-  match() { const o = this.store.opt, m = this.store.me; this.begin({ match: true, from: this.run?.from || { s: 'match', a: { at: String(m.pos) } } }); const M = new Match({ pos: m.pos, level: o.level, left: m.left, innings: o.innings }); this.dress(); this.game.startMatch(M); }
+  match(ump = this.run ? this.run.ump : this.at === 'U0') { const o = this.store.opt, m = this.store.me; this.begin({ match: true, ump, from: this.run?.from || { s: 'match', a: { at: ump ? 'U0' : String(m.pos) } } }); const M = ump ? new UmpMatch({ level: o.level, innings: o.innings }) : new Match({ pos: m.pos, level: o.level, left: m.left, innings: o.innings }); this.dress(); this.game.startMatch(M); }
   // 경기에서 메뉴로. pop: 뒤로 가기를 눌러서 온 것이 아니면 기록을 한 칸 되돌림
   leave(pop = true) { const f = this.run?.from; this.run = null; this.closePause(); this.game.paused = false; this.game.quit(); if (pop) history.back(); else return f; }
   act(a, v) {
@@ -106,7 +110,7 @@ export class App {
   // ── 누르기 ──
   click(e) {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset, st = this.store; this.sound?.ui?.(d.back !== undefined ? 'back' : 'ok'); this.keyed = e.detail === 0;
-    if (d.go) return this.go(d.go); if (d.back !== undefined) return this.home(); if (d.spot) { this.at = d.spot; this.args.at = d.spot; history.replaceState({ s: this.scr, a: this.args }, ''); this.back.o.at = d.spot; if (this.mode) { st.set('me', { pos: +d.spot }); this.dress(); } return this.drawSpot(); }
+    if (d.go) return this.go(d.go); if (d.back !== undefined) return this.home(); if (d.spot) { this.at = d.spot; this.args.at = d.spot; history.replaceState({ s: this.scr, a: this.args }, ''); this.back.o.at = d.spot; if (this.mode && POS[d.spot]) { st.set('me', { pos: +d.spot }); this.dress(); } return this.drawSpot(); }
     if (d.tab) { this.grp = d.tab; this.at = SPOTS[d.tab].L[d.tab === 'field' ? 5 : 0]; this.args.at = this.at; this.back.o.at = this.at; this.root.querySelectorAll('.tabs button').forEach((x) => { const on = x.dataset.tab === d.tab; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); this.drawPins(); return this.drawSpot(); }
     if (d.inn !== undefined) { this.args.k = +d.inn; return this.show('course', this.args); } if (d.sit) { const L = this.scr === 'course' ? COURSE[this.k].ids : this.scr === 'cage' ? CAGE : this.sitsAt(this.at).map((s) => s.id); return this.sit(d.sit, L); } if (d.start !== undefined) return this.match();
     if (d.set) return this.setting(d.set, d.v, b); if (d.resume !== undefined) return this.resume(); if (d.again !== undefined) { this.resume(); return this.game.again(); } if (d.quit !== undefined) return this.leave();
@@ -125,6 +129,12 @@ export class App {
   }
   // 화살표로 가장 가까운 단추로 옮겨 감
   arrows(e, box) { const D = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code]; if (!D || e.target.closest?.('input')) return; e.preventDefault(); this.keyed = true; const L = [...box.querySelectorAll('button')].filter((b) => b.offsetParent), a = document.activeElement; if (!L.includes(a)) return (box.querySelector('[data-first]') || L[0])?.focus(); const c = (b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, o = c(a); let best = null, s = 1e9; for (const b of L) { if (b === a) continue; const q = c(b), dx = q[0] - o[0], dy = q[1] - o[1], f = dx * D[0] + dy * D[1], k = Math.abs(dx * D[1]) + Math.abs(dy * D[0]); if (f < 6) continue; const w = f + k * 2.2; if (w < s) { s = w; best = b; } } best?.focus(); }
+
+  // 뜻밖의 오류: 경기는 스스로 되살리고, 안 되면 첫 화면으로 데려다줌
+  trouble(e) {
+    console.error(e); if (!this.run) { if ((this.sick = (this.sick || 0) + 1) > 3) this.back.stop(); return; } try { if (this.game.rescue()) return; } catch (x) { console.error(x); }
+    this.leave(); const m = el('<p class="oops" role="alert">문제가 생겨서 이 화면으로 돌아왔어요. 기록은 그대로 있어요.</p>'); document.body.appendChild(m); setTimeout(() => m.remove(), 6000);
+  }
 
   // ── 매 프레임 ──
   frame(dt) { if (this.run) return this.game.frame(dt); this.back.frame(dt); if (this.pins) this.place(); }

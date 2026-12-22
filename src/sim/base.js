@@ -9,7 +9,7 @@ export const BAG = { 0: [0.15, 0.15], 1: [B - 0.23, 0.23], 2: [B, B], 3: [0.23, 
 const CORNER = [[0, 0], [B, 0], [B, B], [0, B], [0, 0]], DIR = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 export const NAME = { 1: '투수', 2: '포수', 3: '1루수', 4: '2루수', 5: '3루수', 6: '유격수', 7: '좌익수', 8: '중견수', 9: '우익수', B: '타자', R1: '1루 주자', R2: '2루 주자', R3: '3루 주자' };
 export const BASE_KO = { 1: '1루', 2: '2루', 3: '3루', 4: '홈' };
-export const FV = { 1: 6.2, 2: 6.0, 3: 6.5, 4: 7.0, 5: 6.7, 6: 7.1, 7: 7.4, 8: 7.8, 9: 7.4 }, ARM = { 1: 33, 2: 35, 3: 32, 4: 32, 5: 36, 6: 36, 7: 37, 8: 38, 9: 39 };
+export const FV = { 1: 6.2, 2: 6.0, 3: 6.5, 4: 7.0, 5: 6.7, 6: 7.1, 7: 7.1, 8: 7.5, 9: 7.1 }, ARM = { 1: 33, 2: 35, 3: 32, 4: 32, 5: 36, 6: 36, 7: 37, 8: 38, 9: 39 };
 export const TAU = 0.62, VR = 7.9, VB = 7.7;
 // 공을 잡은 뒤 송구 동작으로 넘어갈 수 있는 때(그 동작의 초)
 export const CUT = { Field: 0.62, FieldFH: 0.64, FieldBH: 0.62, Receive: 0.42, CatchHigh: 0.56, JumpCatch: 0.70, Dive: 1.28, Stretch: 0.70, TagLow: 0.88, TagRun: 0.42, CatchSet: 0.2, PopUp: 0.3, Block: 0.6 };
@@ -29,3 +29,5 @@ export function pathAt(s, o = 0) {
 export const fly = (w, arm) => (w / (w > 58 ? arm : clamp(w * 1.5 + 12, 15, arm))) * (1.03 + w * 0.0042);
 // 지금 빠르기 v에서 거리 D를 가는 시간
 export function runTime(D, v, vmax) { if (D <= 0) return 0; let t = D / vmax + TAU * (1 - v / vmax); for (let i = 0; i < 6; i++) { const e = Math.exp(-t / TAU), f = vmax * t - (vmax - v) * TAU * (1 - e) - D, g = vmax - (vmax - v) * e; t = Math.max(0.01, t - f / Math.max(0.5, g)); } return t; }
+// 타구의 회전(rpm, + 는 역회전): 낮게 뻗는 공은 적게, 높이 뜨는 공은 많이 돎. 땅볼은 앞으로 구름
+export const backspin = (angle) => Math.max(-1200, Math.min(2900, 92 * angle - 250));
