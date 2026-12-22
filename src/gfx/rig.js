@@ -137,7 +137,7 @@ export class Solver {
     this.pos(up, a); this.pos(end, c); ab.subVectors(c, a).normalize(); this.pos(lo, o).sub(a); o.addScaledVector(ab, -o.dot(ab)); const k = Math.max(0, 1 - o.length() / 0.09); o.y -= 0.10 * k * k; return o;
   }
   // 두 마디 IK: 위(up)·아래(lo) 뼈로 끝(end)을 target에. pole: 팔꿈치·무릎이 향할 쪽(몸 좌표 방향). w: 세기
-  ik(pose, up, upTw, lo, end, target, pole, w = 1, endRot = null) {
+  ik(pose, up, upTw, lo, end, target, pole, w = 1, endRot = null, mem = null) {
     const D = this.def;
     this.pos(up, a); this.pos(lo, b); this.pos(end, c);
     e.copy(target);
@@ -151,8 +151,8 @@ export class Solver {
     nrm.addScaledVector(ab, -nrm.dot(ab));
     if (nrm.lengthSq() < 1e-8) nrm.set(0, 1, 0).addScaledVector(ab, -ab.y);
     nrm.normalize();
-    if (w < 1 && pole) { // 약하게 걸 때는 굽는 쪽도 지금 자세에서 그만큼만 돌림(켜고 끄는 순간에 팔꿈치가 튀지 않음)
-      d.subVectors(b, a); d.addScaledVector(ab, -d.dot(ab)); if (d.lengthSq() > 1e-6) { d.normalize(); const g = Math.atan2(f0.crossVectors(d, nrm).dot(ab), d.dot(nrm)); nrm.copy(d.applyQuaternion(Q1.setFromAxisAngle(ab, g * w))); }
+    if (w < 1 && pole) { // 약하게 걸 때는 굽는 쪽도 지금 자세에서 그만큼만 돌림(켜고 끄는 순간에 팔꿈치가 튀지 않음). mem: 지난 장에 돌린 각. 반대쪽을 볼 때 왼쪽과 오른쪽을 오가며 뒤집히지 않게 이어서 셈
+      d.subVectors(b, a); d.addScaledVector(ab, -d.dot(ab)); if (d.lengthSq() > 1e-6) { d.normalize(); let g = Math.atan2(f0.crossVectors(d, nrm).dot(ab), d.dot(nrm)); if (mem) { if (mem.g !== undefined) g += 2 * Math.PI * Math.round((mem.g - g) / (2 * Math.PI)); mem.g = g; } nrm.copy(d.applyQuaternion(Q1.setFromAxisAngle(ab, g * w))); }
     }
     const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
     d.copy(a).addScaledVector(ab, x).addScaledVector(nrm, y); // 새 팔꿈치
