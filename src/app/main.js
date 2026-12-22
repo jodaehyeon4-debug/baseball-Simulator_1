@@ -91,6 +91,16 @@ function showMenu() {
     return `${head}<button class="ch ${c.ready ? '' : 'locked'} ${c.adv ? 'adv' : ''}" data-n="${c.n}" ${c.ready ? '' : 'disabled'}>
       ${MEDIA.art.has('ch' + c.n) ? `<img class="thumb" src="./assets/art/ch${c.n}.webp" alt="" loading="lazy">` : '<span class="thumb blank"></span>'}<span class="num">${chLabel(c.n)}</span><span class="t">${c.title}</span>${c.ready ? badge : '<span class="soon">준비 중</span>'}<span class="watch" data-w="${c.n}" title="규칙 영상 보기">영상</span></button>`;
   }).join('');
+  // 아직 풀지 않은 첫 장을 '이어서 하기'로 바로 열 수 있게 한다
+  const ready = CHAPTERS.filter((c) => c.ready);
+  const nextCh = ready.find((c) => !prog['ch' + c.n]);
+  const doneN = ready.filter((c) => prog['ch' + c.n]).length;
+  $('#goOn').hidden = !nextCh;
+  if (nextCh) {
+    $('#goOn').innerHTML = `<span>${doneN ? '이어서 하기' : '처음부터 시작하기'} · ${chLabel(nextCh.n)} ${nextCh.title}</span><span>${doneN}/${ready.length}장 풀었어요</span>`;
+    $('#goOn').onclick = () => openChapter(nextCh.n);
+    $(`#chapters .ch[data-n="${nextCh.n}"]`)?.classList.add('nextup');
+  }
   $('#chapters').querySelectorAll('.watch').forEach((w) => (w.onclick = (e) => { e.stopPropagation(); if (cast) openLesson(+w.dataset.w); }));
   $('#chapters').querySelectorAll('button.ch:not(.locked)').forEach((b) => (b.onclick = () => openChapter(+b.dataset.n)));
   if (cast) { cast.resetLineup(); cast.setZone(1, 0.5, false); }

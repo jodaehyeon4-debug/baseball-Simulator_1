@@ -50,6 +50,9 @@
   #menu footer { margin-top: 14px; font-size: .82rem; color: var(--muted); }
   #menu footer a { color: var(--grass); }
 
+  .go-on { width: 100%; border: 0; border-radius: 12px; background: var(--clay); color: #fff; padding: 11px 14px; text-align: left; font-weight: 700; margin: 12px 0 4px; display: flex; justify-content: space-between; gap: 10px; }
+  .go-on:hover { filter: brightness(1.07); }
+  .ch.nextup { border-color: var(--clay); box-shadow: 0 0 0 1px var(--clay); }
   /* 문제 화면 */
   #quiz { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
   #quiz > * { pointer-events: auto; }
@@ -206,9 +209,47 @@
   @media (max-width: 760px) {
     #labPanel { width: calc(100vw - 24px); max-height: 38vh; }
     #labInfo { max-height: 34vh; overflow: auto; }
-    #card { bottom: auto; top: 58px; width: calc(100vw - 128px); }   /* 오른쪽 볼카운트·주자판(#count)을 가리지 않게 */
+    #top { gap: 6px; } #top > * { white-space: nowrap; flex: none; font-size: .85rem; }
+    #top > span[style], #top .fs { display: none; }
+    #chTitle { flex: 1 1 0 !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    #progress { position: absolute; top: 46px; left: 0; padding: 8px 10px; }
+    #progress i { width: 8px; height: 8px; }
+    #card { bottom: auto; top: 90px; width: calc(100vw - 128px); }   /* 오른쪽 볼카운트·주자판(#count)을 가리지 않게 */
+    .keys, #rlPanel kbd, .rl-help kbd { display: none !important; }
+    #rlSide { width: min(250px, 54vw); } #rlPanel { padding: 9px; } #rlPanel .rl-help { font-size: .85rem; }
+    #rlPanel .pitchlist { grid-template-columns: 1fr; gap: 4px; } #rlPanel .pitchlist button { padding: 5px 8px; min-height: 34px; font-size: .88rem; } #rlPanel .pitchlist small { display: inline; margin-left: 4px; }
     #ctrl { bottom: 10px; right: 10px; left: 10px; align-items: stretch; }
-    #ctrl .row { justify-content: center; }
+    #ctrl .row { justify-content: center; max-width: none; } #ctrl button { padding: 6px 9px; font-size: .82rem; }
+  }
+  /* 넓은 화면(웨일북): 왼쪽은 놀이와 설정, 오른쪽은 장 목록을 한눈에 */
+  @media (min-width: 1000px) {
+    #menu:not([hidden]) { display: grid; grid-template-columns: 350px minmax(0, 1fr); gap: 22px; width: min(1240px, 96vw); height: min(720px, 94vh); max-height: none; overflow: hidden; padding: 20px 8px 14px 22px; }
+    .m-side, .m-main { min-height: 0; overflow: auto; }
+    .m-main { padding-right: 12px; }
+    .m-side { display: flex; flex-direction: column; }
+    .m-side > * { flex: none; }
+    #menu p.sub { margin-bottom: 6px; font-size: .92rem; }
+    #roleBtns { display: grid; grid-template-columns: repeat(5, 1fr); }
+    #roleBtns button { padding: 8px 2px; font-size: .86rem; }
+    #roleBtns button img, #roleBtns button .ico { width: 46px; height: 46px; }
+    .m-side footer { margin-top: auto; padding-top: 10px; }
+    .go-on { margin-top: 0; }
+    #chapters { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+    #chapters h3.course { margin: 6px 2px 0; }
+    .ch { padding: 9px 11px; }
+    .ch .thumb { width: calc(100% + 22px); margin: -9px -11px 4px; aspect-ratio: 16 / 9; }
+    .ch .t { font-size: .88rem; line-height: 1.3; }
+    .ch .watch { margin-top: auto; }
+  }
+
+  /* 좁은 화면: 설정과 안내는 장 목록 아래로 */
+  @media (max-width: 999px) {
+    #menu:not([hidden]) { display: flex; flex-direction: column; }
+    #menu > div { display: contents; } #menu > div > * { flex: none; }
+    .m-side .opts { order: 2; } .m-side footer { order: 3; }
+    .go-on { order: 0; }
+    .m-main > * { order: 1; }
+    #chapters { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   }
 </style>
 </head>
@@ -217,15 +258,20 @@
 <div id="loading"><div><p id="loadMsg">야구장을 짓는 중이에요…</p><div id="loadBar"><i></i></div></div></div>
 
 <section id="menu" hidden>
+  <div class="m-side">
   <h1>야구 규칙 3D · 심판이 되어 보자</h1>
   <p class="sub">3D 야구장에서 실제 장면을 보고, 심판처럼 판정하면서 규칙을 익혀요. (기준: 공식야구규칙 + KBO 리그 규정)</p>
   <div class="role-entry"><b>선수 되어 보기</b><span>내가 직접 타자·투수·포수·수비·주자가 되어 결정해요.</span>
     <div id="roleBtns"></div></div>
   <button id="openLab" class="lab-entry"><b>구종 연구실</b><span>포심·커브·슬라이더… 그립과 투구폼을 고르고, 공이 어떻게 휘는지 1/40 배속으로 봐요.</span></button>
-  <div id="chapters"></div>
   <div class="opts"><span>투수</span><div id="pHand" class="chips"></div><span>타자</span><div id="bHand" class="chips"></div></div>
   <div class="opts"><span>화질</span><div id="quality" class="chips"></div><button class="tool fs" style="background:#fff;border:1px solid var(--line)">전체 화면</button><button class="tool" id="sfxBtn" style="background:#fff;border:1px solid var(--line)">효과음</button></div>
   <footer>기본 10장 + 심화 6장 · 디테일 과정은 준비 중이에요. · <a href="./check.html">판정 엔진 점검표</a></footer>
+  </div>
+  <div class="m-main">
+    <button id="goOn" class="go-on" hidden></button>
+    <div id="chapters"></div>
+  </div>
 </section>
 
 <section id="quiz" hidden>
