@@ -1,4 +1,4 @@
-// 손으로 짠 동작을 구워 assets/pro/anim.bin에 합치기: node tools/moves/bake.mjs 캡처.bin[,순환.bin] 나갈파일 [이름…]
+// 손으로 짠 동작을 구워 assets/pro/anim.bin에 합치기: node tools/moves/bake.mjs 원본.bin[,순환.bin] 나갈파일 [이름…]. 원본은 캡처 묶음이거나 지금의 anim.bin
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { RigDef, Pose, Solver } from '../../src/gfx/rig.js';

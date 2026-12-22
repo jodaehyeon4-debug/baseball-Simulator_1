@@ -54,7 +54,7 @@ export const UMPIRE = [
     look: LINE.look, fov: LINE.fov, slow: LINE.slow, judge: LINE.judge, show: LINE.show, shots: LINE.shots,
     rounds(s, r, lv) { const D = WIDE[lv], K = shuffle([['ground', true], ['ground', false], ['fly', true], ['fly', false], r() < 0.5 ? ['bag', true] : [r() < 0.5 ? 'ground' : 'fly', r() < 0.5]], r); return deals(5, (i, k) => { const [kind, fair] = K[i], d = dealLine({ ...s, seed: s.seed + k * 53 + 5 }, { kind, fair, d: D }, r); return d && { ...d, key: s.key + i }; }); } },
   { id: 'u0-zone', role: 'U', kind: 'zone', level: 1, tag: '주심', who: '주심이 되어', title: '스트라이크일까, 볼일까', state: st([0, 0, 0], 0, { balls: 0, strikes: 0 }), user: { U: 0 }, calls: ['strike', 'ball'], quick: 1.5, wait: 0.7,
-    rule: { name: '스트라이크 존', text: '홈플레이트 위, 타자의 무릎부터 가슴 가운데까지를 지나면 스트라이크예요. 공이 조금이라도 스치면 스트라이크이고, 타자가 헛스윙하면 어디로 왔든 스트라이크예요.' },
+    rule: { name: '스트라이크 존', text: '홈플레이트 위, 타자의 무릎부터 가슴 가운데까지를 지나면 스트라이크예요. 공이 조금이라도 스치면 스트라이크이고, 타자가 헛스윙하면 어디로 왔든 스트라이크예요. KBO 리그에서는 2024년부터 기계(ABS)가 공이 지나간 자리를 재서 주심에게 알려 줘요.' },
     text: '투수가 던진 공이 <b>홈플레이트 위, 무릎과 가슴 사이</b>를 지났는지 보세요. 볼 네 개면 볼넷, 스트라이크 세 개면 삼진이에요.', goal: '공이 홈플레이트 위를 지나는지 봐요', askFor: ['pitch'],
     look: (P) => [...uv(P.phase === 'set' || P.phase === 'windup' ? 9 : 2.4, 0), P.phase === 'set' || P.phase === 'windup' ? 1.15 : 0.92], fov: () => 42,
     guides(g, M) { if (g.level === 0 || g.call) M.zone(ZONE, g.call ? 0.95 : 0.5); else M.zone(null); },
