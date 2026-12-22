@@ -78,7 +78,7 @@ export class Sound {
     else if (k === 'mitt') this.at('mitt', [e.at?.[0] ?? -0.6, e.at?.[1] ?? -0.6, e.at?.[2] ?? 0.7], { g: clamp(0.55 + (kmh - 110) / 60, 0.5, 1.2), mine: mine(2) });
     else if (k === 'catch') { const p = who(e.by), w = this.fast || 20; if (e.air) this.at('glove', p, { g: 0.95, mine: mine(e.by) }); else if (e.thrown) this.at(e.by === 2 || e.by === 3 ? 'mitt' : 'glove', p, { g: clamp(w / 32, 0.35, 1.05), mine: mine(e.by) }); else this.at('pick', p, { g: 1.1, mine: mine(e.by) }); }
     else if (k === 'drop') this.at('pick', who(e.by), { g: 0.9, k: 0.9 });
-    else if (k === 'throw') this.at('arm', who(e.by), { g: 0.9, lead: 0.05, mine: mine(e.by) });
+    else if (k === 'throw') this.at('arm', who(e.by), { g: e.soft ? 0.3 : 0.9, k: e.soft ? 0.8 : 1, lead: 0.05, mine: mine(e.by) });
     else if (k === 'slide') this.at('slide', run(e.who), { g: 1.1 });
     else if (k === 'reach') { if (/^Dive/.test(e.clip)) this.later(P, 0.44, () => this.at('dive', who(e.by), { g: 1.1, mine: mine(e.by) })); }
     else if (k === 'bag') this.at('bag', [...who(e.by).slice(0, 2), 0.1], { g: 0.9, mine: mine(e.by) });
