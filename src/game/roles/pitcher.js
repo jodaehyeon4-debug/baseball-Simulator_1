@@ -16,7 +16,7 @@ export const far = (g) => { const P = g.play, b = g.S?.cast?.ballP || P.ballAt()
 export const pitchName = (t) => NAME_[t] || PITCHES[t]?.name || t;
 
 export const Pitcher = {
-  aim: true, aimU: 0.30, pad: 'pick', padWhen: (g) => !throwing(g.play), facing: () => -Math.PI / 4, up: () => 1.2,
+  ...Fielder, aim: true, aimU: 0.30, padWhen: (g) => !throwing(g.play), facing: () => -Math.PI / 4, up: (g) => (throwing(g.play) ? 1.2 : Fielder.up(g)), min: (g) => (throwing(g.play) ? -1.28 : Fielder.min(g)),
   arms: (g) => g.sit.arms || ['four', 'slider', 'curve', 'change'],
   buttons(g) {
     const P = g.play; if (!throwing(P)) return Fielder.buttons(g); if (P.phase !== 'set') return null; if (g.sit.free) return [{ a: 'down', t: '던지기', k: 'Space', c: 'hot' }]; const L = this.arms(g).map((v, i) => ({ a: 'type', v, t: pitchName(v), k: String(i + 1), c: v === g.ptype ? 'on' : 'dim' })), T = [{ a: 'down', t: '던지기', k: 'Space', c: 'hot' }];

@@ -30,14 +30,14 @@ const HANDL = ['hand_l', 'thumb1_l', 'thumb2_l', 'thumb3_l', 'index1_l', 'index2
 
 // 부품 이름들 → 하나로 합친 지오메트리. 이름 끝에 '>'가 붙으면 오른쪽으로 뒤집은 짝
 function merge(names, lod, face, opt = {}) {
-  const key = names.join() + '|' + lod + '|' + face + '|' + (opt.hideHand ? 1 : 0) + (opt.tuck ? 'c' : '') + (opt.fp ? 'f' : '');
+  const key = names.join() + '|' + lod + '|' + face + '|' + (opt.hideHand ? 1 : 0) + (opt.tuck ? 'c' : '');
   if (DATA.cache.has(key)) return DATA.cache.get(key);
   const { buf, base, head, def } = DATA;
   const L = names.map((n) => { const m = n.endsWith('>'), k = m ? n.slice(0, -1) : n; return { k, m, e: head.parts[k].lod[lod] }; });
   const nv = L.reduce((s, x) => s + x.e.nv, 0), ni = L.reduce((s, x) => s + x.e.ni, 0);
   const P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), J = new Uint8Array(nv * 4), W = new Uint8Array(nv * 4), D = new Float32Array(nv * 3), T = new Uint8Array(nv * 4), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   const morphs = {}; let v = 0, q = 0;
-  const hideSet = new Set(HANDL.map((n) => def.ix[n])), hh = def.ix.hand_l, limb = def.names.map((n) => /arm|fore|hand|wrist|thigh|shin|knee|foot|toe/.test(n));
+  const hideSet = new Set(HANDL.map((n) => def.ix[n])), hh = def.ix.hand_l;
   for (const { k, m, e } of L) {
     const p = new Int16Array(buf, base + e.pos, e.nv * 3), n = new Int8Array(buf, base + e.nor, e.nv * 3), u = new Uint16Array(buf, base + e.uv, e.nv * 2), ji = new Uint8Array(buf, base + e.ji, e.nv * 4), jw = new Uint8Array(buf, base + e.jw, e.nv * 4), ix = new Uint16Array(buf, base + e.idx, e.ni);
     const s = m ? -1 : 1, S = 2.2 / 32767;
@@ -66,8 +66,6 @@ function merge(names, lod, face, opt = {}) {
       const back = Q.clone().invert(); // 글러브 뒤쪽 구멍으로 끊긴 손목이 보이지 않게, 자른 자리 너머의 점은 가운데로 모아 둥글게 막음
       for (let i = 0; i < e.nv; i++) if (hideSet.has(J[(v + i) * 4])) { o.set(P[(v + i) * 3] - h[hh * 3], P[(v + i) * 3 + 1] - h[hh * 3 + 1], P[(v + i) * 3 + 2] - h[hh * 3 + 2]).applyQuaternion(Q); if (o.y > 0.052) { skip[i] = 1; o.y = 0.082; o.x *= 0.15; o.z *= 0.15; o.applyQuaternion(back); for (let c = 0; c < 3; c++) P[(v + i) * 3 + c] = o.getComponent(c) + h[hh * 3 + c]; } }
     }
-    // 1인칭: 눈앞을 가리는 몸통은 빼고 팔과 다리만 남김
-    if (opt.fp && (k === 'jersey' || k === 'pants')) { skip = new Uint8Array(e.nv); for (let i = 0; i < e.nv; i++) { let w = 0; for (let c = 0; c < 4; c++) if (limb[J[(v + i) * 4 + c]]) w += W[(v + i) * 4 + c]; T[(v + i) * 4 + 1] = Math.min(255, w); if (w < 90) skip[i] = 1; } }
     for (let i = 0; i < e.ni; i += 3) {
       const a = ix[i], b = ix[i + 1], c = ix[i + 2];
       if (skip && skip[a] && skip[b] && skip[c]) continue;
@@ -133,15 +131,15 @@ export class Athlete {
   setLOD(l) {
     if (l === this.lod) return; this.lod = l;
     const O = OUTFIT[this.outfit], fp = this.noHead;
-    this.mesh.skin.geometry = merge(this.noHead ? ['arm_l', 'arm_r'] : ['head', 'arm_l', 'arm_r'], l, this.face, { hideHand: O.hideHand });
-    this.mesh.uniform.geometry = merge(fp ? ['jersey', 'pants', 'socks'] : l > 1 ? ['jersey', 'pants', 'belt'] : ['jersey', 'pants', 'belt', 'socks'], l, 0, { tuck: O.gear.includes('chest'), fp });
-    this.mesh.gear.geometry = merge(this.noHead ? O.gear.filter((n) => !/cap|helmet|umask|chest/.test(n)) : O.gear, l, 0);
+    this.mesh.skin.geometry = merge(fp ? ['arm_l', 'arm_r'] : ['head', 'arm_l', 'arm_r'], l, this.face, { hideHand: O.hideHand });
+    this.mesh.uniform.geometry = merge(l > 1 ? ['jersey', 'pants', 'belt'] : ['jersey', 'pants', 'belt', 'socks'], l, 0, { tuck: O.gear.includes('chest') }); this.mesh.uniform.visible = !fp;
+    this.mesh.gear.geometry = merge(fp ? O.gear.filter((n) => !/cap|helmet|umask|chest|shoe|leg|shin/.test(n)) : O.gear, l, 0);
     this.mesh.skin.updateMorphTargets();
   }
-  // 1인칭: 내 머리(와 모자·마스크)는 그리지 않음
+  // 1인칭: 팔과 손(글러브)만 그림. 옷과 다리는 눈에 너무 가까워 잘린 자리가 보이므로 그리지 않음
   fade(v) { v = v >= 1 ? 1.1 : v; if (v === this.fadeV) return; this.fadeV = v; for (const k in this.mats) this.mats[k].userData.u.uFade.value = v; }
   hideHead(v) {
-    if (!!this.noHead === v) return; this.noHead = v; const l = this.lod; this.lod = -1; this.setLOD(l); for (const k in this.mesh) this.mesh[k].castShadow = !v; const M = this.mats.uniform; for (const k in this.mats) this.mats[k].userData.u.uFp.value = v ? 1 : 0; M.side = v ? THREE.DoubleSide : THREE.FrontSide; M.needsUpdate = true;
+    if (!!this.noHead === v) return; this.noHead = v; const l = this.lod; this.lod = -1; this.setLOD(l); for (const k in this.mesh) this.mesh[k].castShadow = !v; for (const k in this.mats) this.mats[k].userData.u.uFp.value = v ? 1 : 0;
     // 그림자는 온전한 몸으로 드리움
     if (v && !this.shade) { SHADE ||= new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); this.shade = ['skin', 'uniform', 'gear'].map(() => { const m = new THREE.SkinnedMesh(new THREE.BufferGeometry(), SHADE); m.bindMode = THREE.DetachedBindMode; m.bindMatrix.identity(); m.bindMatrixInverse.identity(); m.skeleton = this.skel; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0.95), 2.2); m.frustumCulled = false; m.castShadow = true; return m; }); }
     if (!this.shade) return; if (!v) { for (const m of this.shade) m.removeFromParent(); return; } const O = OUTFIT[this.outfit]; [merge(['head', 'arm_l', 'arm_r'], 2, this.face, { hideHand: O.hideHand }), merge(['jersey', 'pants', 'belt'], 2, 0), merge(O.gear, 2, 0)].forEach((g, i) => { this.shade[i].geometry = g; this.shade[i].updateMorphTargets(); this.rig.add(this.shade[i]); });

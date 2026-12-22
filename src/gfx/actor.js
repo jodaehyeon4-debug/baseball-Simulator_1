@@ -140,7 +140,7 @@ export class Actor {
       c.sample(A.t, out); if (A.mirror) this.flip(out); this.mode = 'act:' + A.name; const f = FEET[A.name], k = f ? +f[Math.min(f.length - 1, Math.max(0, Math.round(A.t * 30)))] : /^Slide/.test(A.name) ? 0 : 3; this.ct = A.mirror ? (k & 1) << 1 | k >> 1 : k; return;
     }
     const v = Math.hypot(this.vx, this.vy); let m = 'base';
-    if (v > 0.35) { m = 'loco:' + this.loco(dt, out); this.upW = (this.upW || 0) + ((this.baseName === 'TrackFly' ? 1 : 0) - (this.upW || 0)) * (1 - Math.exp(-dt * 7)); if (this.upW > 0.01) { this.clips.TrackFly.sample(0.3, this.B); out.blend(this.B, this.upW, (UPPER ||= Float32Array.from(this.def.names, (n) => (/^(root|pelvis|hip|thigh|shin|foot|ball|toe)/.test(n) ? 0 : 1)))); } } // 뜬공 밑에서 자리를 고칠 때: 걸으면서도 글러브를 들고 위를 봄
+    if (v > 0.35) { m = 'loco:' + this.loco(dt, out); const U = this.baseName === 'TrackFly' ? ['TrackFly', 0.3] : this.body?.up; if (U) this.upC = U; this.upW = (this.upW || 0) + ((U ? 1 : 0) - (this.upW || 0)) * (1 - Math.exp(-dt * 7)); if (this.upW > 0.01) { this.clips[this.upC[0]].sample(this.upC[1], this.B); out.blend(this.B, this.upW, (UPPER ||= Float32Array.from(this.def.names, (n) => (/^(root|pelvis|hip|thigh|shin|foot|ball|toe)/.test(n) ? 0 : 1)))); } } // 뜬공 밑에서 자리를 고칠 때: 걸으면서도 글러브를 들고 위를 봄
     else if (this.ct = 3, HOLD[this.baseName] ||= this.baseName.startsWith('Hold_') ? [this.baseName.slice(5), 0.03, 0.02] : null) { this.bt += dt; const [n, t0, w] = HOLD[this.baseName], t = t0 + Math.sin(this.bt * 1.9) * w, a = anc(n, t0); this.clips[n].sample(t, out); out.p[0] -= a[0]; out.p[1] += a[1]; m = 'base:' + this.baseName; }
     else { this.bt += dt; const c = this.clips[this.baseName]; c.sample(c.loop ? this.bt : Math.min(this.bt, c.dur), out); m = 'base:' + this.baseName; }
     if (this.mode !== m && !this.pend) this.pend = m.startsWith('loco') && this.mode.startsWith('loco') ? 0.24 : 0.28; this.mode = m;
@@ -223,7 +223,9 @@ export class Actor {
     // 눈 깜빡임·표정
     this.blinkT -= dt; const b = this.blinkT < 0 ? Math.sin(clamp(-this.blinkT / 0.14, 0, 1) * Math.PI) : 0; if (this.blinkT < -0.14) this.blinkT = 1.6 + Math.random() * 3.6; this.a.morph('blink', b); for (const k in this.face) this.a.morph(k, this.face[k]);
   }
-  detail(cam) { const d = Math.hypot(cam.position.x - this.x, cam.position.y - 1.2, cam.position.z + this.y) * (cam.fov ? Math.tan((cam.fov * Math.PI) / 360) / 0.4 : 1), b = this.lodBias || 0, l = d + b < 7 ? 0 : d + b < 22 ? 1 : 2; this.a.setLOD(l); }
+  // 화면에 보이는 키(점 수)로 몸의 세밀함을 고름. 경계에서 오락가락하지 않게 여유를 둠
+  detail(cam) { if (this.lodBias) return this.a.setLOD(0); const V_ = Actor.view, d = Math.hypot(cam.position.x - this.x, cam.position.y - 1.2, cam.position.z + this.y), h = (V_.h * 1.85) / (2 * Math.max(0.3, d) * Math.tan((cam.fov * Math.PI) / 360)) / V_.k, l = this.a.lod, e = (x, up) => (l < up ? x * 0.88 : x * 1.1); this.a.setLOD(h > e(560, 1) ? 0 : h > e(92, 2) ? 1 : 2); }
+  static view = { h: 720, k: 1 };
   // 손·글러브의 경기장 좌표
   spot(bone, name = 'wrist') { const o = SPOT[name] || name, r = this.a.bonePoint(bone, bone.endsWith('_r') ? -o[0] : o[0], o[1], o[2], V()); return [r.x, -r.z, r.y]; }
   pocket() { return this.spot('hand_l', 'pocket'); }

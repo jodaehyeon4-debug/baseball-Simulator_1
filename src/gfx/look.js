@@ -7,8 +7,8 @@ const RECTS = 'const vec4 RC[5]=vec4[5](vec4(0.),vec4(0.,.5,.5,.5),vec4(.5,0.,.5
 
 const vHead = `
 attribute vec3 aDec; attribute vec4 aTag;
-varying vec2 vDq; varying float vLimb; flat varying float vReg; flat varying float vTag; uniform float uFlip;`;
-const vMain = `vReg=aDec.z; vTag=aTag.x; vLimb=aTag.y/255.; vDq=vec2(uFlip>.5?1.-aDec.x:aDec.x,aDec.y);`;
+varying vec2 vDq; flat varying float vReg; flat varying float vTag; uniform float uFlip;`;
+const vMain = `vReg=aDec.z; vTag=aTag.x; vDq=vec2(uFlip>.5?1.-aDec.x:aDec.x,aDec.y);`;
 
 const normalPart = `
 #ifdef USE_NORMALMAP_TANGENTSPACE
@@ -52,11 +52,10 @@ export function kitMaterial(tex, look, fine) {
   m.userData.u = u;
   return patch(m, {
     key: 'kit' + (fine ? 1 : 0), uniforms: u,
-    head: `uniform vec3 uMain,uAcc,uJer,uPan; uniform sampler2D uDecal,uWeave; uniform float uDirt,uFp,uFade; varying float vLimb; varying vec2 vDq; flat varying float vReg; flat varying float vTag;
+    head: `uniform vec3 uMain,uAcc,uJer,uPan; uniform sampler2D uDecal,uWeave; uniform float uDirt,uFp,uFade; varying vec2 vDq; flat varying float vReg; flat varying float vTag;
 ${RECTS}`,
     map: `
   ${NEAR}
-  if(uFp>.5&&vTag>.5&&vLimb<(vTag>1.5?.74:.55)) discard; // 1인칭에서는 팔다리만 남기고 몸통은 매끈하게 자름
   vec4 tc=texture2D(map,vMapUv), tn=texture2D(normalMap,vNormalMapUv);
   vec3 alb=tc.rgb; float rgh=tn.b;
   float wear=vTag>.5?1.:0.;
@@ -67,7 +66,7 @@ ${RECTS}`,
   vec4 rc=RC[int(vReg+.5)]; vec2 dq=clamp(vDq,0.,1.);
   vec4 dc=texture2D(uDecal,rc.xy+dq*rc.zw); float dk=(vReg>.5&&all(equal(dq,vDq)))?1.:0.;
   alb=mix(alb,vec3(0.),dc.a*dk)+dc.rgb*sh*1.06*dk; rgh=mix(rgh,.62,dc.a*dk);
-  diffuseColor.rgb*=alb; if(uFp>.5&&!gl_FrontFacing) diffuseColor.rgb*=.3;`,
+  diffuseColor.rgb*=alb;`,
     extraN: fine ? `if(vTag>.5){ float df=1.-smoothstep(2.5,7.,length(vViewPosition)); if(df>0.) mapN.xy+=(texture2D(uWeave,vNormalMapUv*190.).xy*2.-1.)*.30*df*(1.-dc.a*dk); }` : '',
     after: 'if(vTag>.5){ float fz=pow(1.-saturate(dot(geometryNormal,geometryViewDir)),4.); outgoingLight+=diffuseColor.rgb*reflectedLight.indirectDiffuse*fz*.35/max(diffuseColor.rgb,vec3(.05)); }',
   });
@@ -90,7 +89,7 @@ export function skinMaterial(tex, look, fine) {
     map: `
   ${NEAR}
   vec4 tc=texture2D(map,vMapUv), tn=texture2D(normalMap,vNormalMapUv);
-  vec3 alb=tc.rgb*uTone; float rgh=tn.b, t=tc.a; sssK=tn.a; float flatN=0.;
+  vec3 alb=tc.rgb*uTone; float rgh=tn.b, t=tc.a; sssK=tn.a; float flatN=0.; if(uFp>.5&&t>.04&&ign>smoothstep(.20,.36,t)) discard; // 1인칭: 위팔은 어깨로 갈수록 지워짐
   float sh=clamp(dot(tc.rgb,vec3(.4,.4,.2))*2.6,.25,1.15);
   float hand=smoothstep(uGlove-.0015,uGlove+.0015,t), slv=t>.05?1.-smoothstep(uSleeve-.0015,uSleeve+.0015,t):0., bnd=smoothstep(uBand.x-.0015,uBand.x+.0015,t)*(1.-smoothstep(uBand.y-.0015,uBand.y+.0015,t));
   float und=t<.05?smoothstep(.014,.030,t):0.;

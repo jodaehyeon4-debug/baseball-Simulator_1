@@ -6,7 +6,7 @@ import { Fielder } from './fielder.js';
 const REACH = [0.34, 0.21, 0.14], SLOW = [0.42, 0.62, 0.9], U = 0.30;             // 미트가 닿는 거리(m), 공이 올 때의 느림, 겨누는 창의 자리
 const recv = (P) => ['set', 'windup', 'flight'].includes(P.phase) && !P.batted && !P.dead && !P.kind;
 export const Catcher = {
-  aim: true, aimU: U, pad: 'pick', padWhen: (g) => !recv(g.play), facing: () => (Math.PI * 3) / 4, up: () => 1.2,
+  ...Fielder, aim: true, aimU: U, padWhen: (g) => !recv(g.play), facing: () => (Math.PI * 3) / 4, up: (g) => (recv(g.play) ? 1.2 : Fielder.up(g)), min: (g) => (recv(g.play) ? -1.28 : Fielder.min(g)),
   buttons: (g) => (recv(g.play) ? [{ a: 'block', t: '몸으로 막기', k: 'Space', c: 'hot' }] : Fielder.buttons(g)),
   key(g, c) { if (!recv(g.play)) return Fielder.key(g, c); if (c === 'Space' || c === 'KeyS') return ['block']; },
   start(g) { const P = g.play; P.input.easy = false; P.input.mittR = REACH[g.level]; g.spot ||= [0, 0.72]; if (g.in.touch) g.spot = [0, 0.72]; this.put(g); g.blocked = false; },

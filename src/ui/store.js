@@ -6,6 +6,7 @@ const BASE = () => ({
   me: { name: '', num: '', left: false, pos: 6 },
   rec: { g: 0, w: 0, l: 0, t: 0, pa: 0, ab: 0, h: 0, b2: 0, hr: 0, bb: 0, so: 0, rbi: 0, run: 0, sb: 0, outs: 0, k: 0, chance: 0, miss: 0 },
   best: {},
+  fit: {},                                                                         // 이 기기에 맞는 그림 크기
 });
 const mix = (a, b) => { for (const k in a) if (b && b[k] !== undefined) a[k] = a[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) ? (Object.keys(a[k]).length ? mix(a[k], b[k]) : { ...b[k] }) : b[k]; return a; };
 // 이름은 유니폼에 새길 수 있게 다섯 글자까지, 글자와 숫자만

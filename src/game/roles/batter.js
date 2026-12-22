@@ -35,13 +35,13 @@ export const Batter = {
     if (driving(P)) return P.t - P.hitT < 0.12 ? 0.3 : 1; if (!batting(P)) return Runner.pace(g, dt); if (P.sq) P.sqAim = this.aimAt(g); if (P.phase !== 'flight') return 1; if (P.swung && P.contact?.kind !== 'miss' && P.t > P.contactT - 0.02) return 0.25; const s = SWING[g.level].slow; return P.crossed ? 1 : s;
   },
   look(g) {
-    const P = g.play; if (g.sit.third && P.kind && g.dec !== 'go') { const b = g.S.cast.ballP; return P.t < P.contactT + 0.3 ? [...uv(2, 0.6), 0.4] : [b[0], b[1], Math.max(0.1, b[2])]; } if (driving(P)) return g.S.cast.ballP; if (!batting(P)) return P.awarded || P.d3 && !P.runner('B')?.go1 ? (P.awarded ? null : g.S.cast.ballP) : Runner.look(g); const L = P.batter.b.left ? -1 : 1; return P.crossed ? [...uv(7, 0.9 * L), 0.5] : P.sq ? [...uv(3.6, 0.8 * L), 0.42] : [...uv(5.4, 1.12 * L), 0.42];
+    const P = g.play; if (g.sit.third && P.kind && g.dec !== 'go') { const b = g.S.cast.ballP; return P.t < P.contactT + 0.06 ? [...uv(2, 0.6), 0.4] : [b[0], b[1], Math.max(0.1, b[2])]; } if (driving(P)) return g.S.cast.ballP; if (!batting(P)) return P.awarded || P.d3 && !P.runner('B')?.go1 ? (P.awarded ? null : g.S.cast.ballP) : Runner.look(g); const L = P.batter.b.left ? -1 : 1; return P.crossed ? [...uv(7, 0.9 * L), 0.5] : P.sq ? [...uv(3.6, 0.8 * L), 0.42] : [...uv(5.4, 1.12 * L), 0.42];
   },
   fov(g) { const P = g.play; if (g.sit.third && P.kind && g.dec !== 'go') return 66; if (driving(P)) { const b = g.S.cast.ballP, d = Math.hypot(b[0], b[1]); return P.t - P.hitT < 0.25 ? 56 : clamp(56 - (d - 12) * 0.42, 17, 56); } return batting(P) ? (P.sq ? 56 : 48) : P.t - P.hitT < 0.35 ? 60 : Runner.fov(g); },
   // 타석 뒤의 붙박이 카메라: 내 자세와 스윙, 공이 오는 길이 함께 보임. '내 눈'으로 바꾸면 휘두르는 순간에만 뒤로 빠짐
   camKey: (g) => (batting(g.play) || driving(g.play) ? 'bat' : 'run'),
   out(g) {
-    const P = g.play; if (g.sit.third) return null; const near = P.batted ? P.t - P.hitT < 0.75 : P.swung && P.t - (P.contactT ?? P.t) < 1.0, fly = driving(P) ? Math.max(34, Math.min(50, this.fov(g))) : 50;
+    const P = g.play; if (g.sit.third) return g.dec === 'go' && P.d3 ? Runner.out(g) : g.backs.bat && !(P.kind && P.t > P.contactT + 0.36) ? boxCam(P) : (P.kind && !g.asks_.turn && (g.asks_.turn = 1, g.over_.reset()), null); const near = P.batted ? P.t - P.hitT < 0.75 : P.swung && P.t - (P.contactT ?? P.t) < 1.0, fly = driving(P) ? Math.max(34, Math.min(50, this.fov(g))) : 50;
     if (g.backs.bat && !(P.d3 || P.awarded) || driving(P) || P.batted && !P.bunt && near) { if (!P.batted) return boxCam(P); return driving(P) || near ? boxCam(P, fly) : Runner.out(g); }
     return !P.batted && batting(P) && P.swung && !P.sq && near ? { ...boxCam(P), k: 17 } : batting(P) ? null : Runner.out(g);
   },

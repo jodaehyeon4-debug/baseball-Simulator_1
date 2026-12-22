@@ -352,11 +352,11 @@ export class Play {
   after(dt) {
     if (!this.rest) { this.rest = this.t; for (const n in this.F) { const f = this.F[n]; f.want = null; f.throwing = f.tagging = null; f.halt(); } } this.t += dt; const w = this.t - this.rest, b = this.ball;
     for (const n in this.F) {
-      const f = this.F[n], h = this.POS[n], A = f.act; if (f.grab && this.t >= f.grab.t && b.mode === 'live') { this.ball = { mode: 'held', by: f.no, t: this.t }; this.holder = f; } if (this.t >= (f.grab?.t ?? 0)) f.grab = null;
+      const f = this.F[n], h = this.POS[n], A = f.act; if (f === this.hero) { f.halt(); f.eye = null; f.step(dt, this.t); continue; } if (f.grab && this.t >= f.grab.t && b.mode === 'live') { this.ball = { mode: 'held', by: f.no, t: this.t }; this.holder = f; } if (this.t >= (f.grab?.t ?? 0)) f.grab = null;
       if (A && (A.hold && A.t >= A.dur - 0.02 || w > 1.2 && A.rate < 0.3)) f.stop(0.45); f.eye = this.holder && this.holder !== f ? [this.holder.x, this.holder.y, 1.2] : [18.4 * S2, 18.4 * S2, 1.4];
       if (!f.act) { if (f.speed < 0.3 || w > 0.8) f.base = 'Idle'; if (w > 0.75 + (n * 0.37) % 0.9 && dist(f.p, h) > 0.5) f.go(h[0], h[1], { v: n > 6 ? 3.0 : 1.9, shuffle: 1.0 }); } f.step(dt, this.t); if (n === '1') f.h = groundH(f.x, f.y);
     }
-    for (const r of this.R) this.runnerStep(r, dt); this.umpStep(dt);
+    for (const r of this.R) if (r.b === this.hero) r.b.step(dt, this.t); else this.runnerStep(r, dt); this.umpStep(dt);
   }
   run(max = 25, dt = 1 / 60) { const end = this.t + max; while (this.phase !== 'over' && this.t < end) this.step(dt); return this.result; }
 }

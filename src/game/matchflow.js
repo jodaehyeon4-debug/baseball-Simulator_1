@@ -31,7 +31,7 @@ export const MatchFlow = {
     this.fast = false; this.top = s; this.all = [s]; this.at = 0; this.balls = 0; this.got = []; this.hist = []; this.next = null; this.sit = s; this.bag = []; this.seen = []; this.log_ = []; this.hud.clear(); this.dive = 0; this.from = null; this.reset(); this.hud.wire([]); this.begin(); this.hud.turn(s, this.M);
   },
   // 내 플레이가 끝남
-  mineDone(P) { const J = this.M.after(P, this); this.wire = []; this.mode = 'verdict'; this.vt = J.why ? 4.6 : 1.9; this.hud.score(J.state0.half === J.state.half ? J.state : { ...J.state0, outs: 3, bases: [0, 0, 0], score: J.state.score }); this.hud.lesson(J); this.snd?.play(J.good === null ? 'tick' : J.good ? 'good' : 'bad'); },
+  mineDone(P) { const J = this.M.after(P, this); this.wire = []; this.mode = 'verdict'; this.vt = J.why ? 4.6 : 1.9; this.react(J.good); this.hud.score(J.state0.half === J.state.half ? J.state : { ...J.state0, outs: 3, bases: [0, 0, 0], score: J.state.score }); this.hud.lesson(J); this.snd?.play(J.good === null ? 'tick' : J.good ? 'good' : 'bad'); },
   endMatch() {
     const M = this.M, r = M.result(), B = M.best; this.mode = 'result'; this.hud.clear(); this.marks.clear(); this.S.cast.setMe(null); this.net(false); const P = B?.P || this.X?.play || this.play; this.tape = P.tape?.length ? new Tape(P) : null; if (this.tape) { this.S.cast.bind(this.tape, { order: B?.order ?? 3, cast: B?.cast }); this.dir.start(this.tape, P, this.sit, null, false); this.dir.loop = true; } this.onMatch?.(r, M); this.hud.card(r, M); this.snd?.play(r.ok ? 'win' : 'half');
   },
