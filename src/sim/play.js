@@ -20,7 +20,7 @@ export class Play {
     this.o = o = { ...o, drop: o.drop && { ...o.drop }, wild: o.wild && { ...o.wild } }; this.t = 0; this.r = rng(o.seed || 7); this.state = R.newGame(o.state || {}); this.state.bases = this.state.bases.map(Boolean); this.phase = 'set'; this.log = []; this.ev = []; this.calls = []; this.outs = this.state.outs; this.retired = []; this.result = null; this.user = o.user || {};
     const st = this.state, F = (this.F = {}), hold1 = st.bases[0] && !st.bases[1], dp = st.bases[0] && st.outs < 2, POS = { ...FIELD_POS, 1: uv(18.36, 0), 2: uv(-1.02, 0), ...(hold1 ? { 3: [26.7, 1.5] } : {}), ...(dp ? { 4: [31.0, 18.4], 6: [18.4, 31.0] } : {}), ...(o.pos || {}) };
     for (let n = 1; n <= 9; n++) { const [x, y] = POS[n]; F[n] = new Body({ x, y, vmax: FV[n] * (o.fast || 1), base: n === 2 ? 'CatchSet' : n > 6 ? 'ReadyOF' : 'Ready', left: !!o.lefty?.[n], tag: String(n), yaw: yawOf(-x, -y) }); F[n].no = n; F[n].h = groundH(x, y); F[n].arm = ARM[n] * (o.arm || 1); }
-    F[1].yaw = yawOf(...uv(-1, 0)); F[2].yaw = yawOf(...uv(1, 0));
+    F[1].yaw = yawOf(...uv(-1, 0)); F[1].base = 'Hold_' + (o.form || 'Pitch_A'); F[2].yaw = yawOf(...uv(1, 0));
     this.R = []; for (let k = 3; k >= 1; k--) if (st.bases[k - 1]) { const r = this.newRunner(k); r.lead = o.lead?.[k] ?? { 1: 3.3, 2: 4.6, 3: 2.6 }[k]; r.s = k * B + r.lead; r.aim = r.s; this.putRunner(r); r.b.yaw = yawOf(MX - r.b.x, MX - r.b.y); r.b.base = 'Lead'; this.R.push(r); }
     this.ball = { mode: 'held', by: 1, t: 0 }; this.holder = F[1]; this.fair = null; this.hitT = null; this.flyCaught = false; this.landed = false; this.touchT = null; this.dead = null; this.batRun = false; this.idle = 0; this.input = freshInput(o.input); this.kind = null; this.races = [];
     this.umps(); this.tape = o.tape === false ? null : [];
@@ -80,10 +80,10 @@ export class Play {
   // 가만히 있을 때의 자세: 공을 쥐면 던질 준비, 베이스에서는 글러브를 들고 기다림, 할 일이 없으면 편하게 섬
   stand(f) {
     if (f.act || this.phase !== 'live') return; const n = f.no, J = f.job, w = this.t - (this.hitT ?? this.t); let b = n > 6 ? 'ReadyOF' : 'Ready';
-    if (f === this.holder) b = 'Set'; else if (J?.k === 'base' && J.base && w > 0.45 && f.speed < 0.8 && dist(f.p, BAG[J.base]) < 1.4) b = 'Target'; else if (w > 0.9 && !f.grab && (J?.k === 'rest' || this.primary !== n && J?.k !== 'ball') || this.dead) b = 'Idle'; f.base = b;
+    if (f === this.holder) b = 'Set'; else if (this.ball.mode === 'live' && this.ball.batted && !this.landed && f.speed < 2.6 && (J?.k === 'ball' && J.c?.air && dist(f.p, J.c.root) < 1.6 || this.user.F === n && !this.auto && this.guide?.air && dist(f.p, this.guide.at) < 1.8)) b = 'TrackFly'; else if (J?.k === 'base' && J.base && w > 0.45 && f.speed < 0.8 && dist(f.p, BAG[J.base]) < 1.4) b = 'Target'; else if (w > 0.9 && !f.grab && (J?.k === 'rest' || this.primary !== n && J?.k !== 'ball') || this.dead) b = 'Idle'; f.base = b;
   }
   fielderThink(f, dt) {
-    const n = f.no, J = f.job, me = this.user.F === n; f.eye = this.ballAt(); if (me && !this.auto && !this.dead && n > 2 && (this.phase === 'windup' || this.phase === 'flight') && this.R.some((r) => r.steal && r.aim > r.k * B + 6)) { this.userField(f, dt); return; } if (this.phase !== 'live' || this.t < (f.readyAt || 0) || this.dead) return; if (f.act?.hold && !f.throwing && f.act.t >= f.act.dur - 0.02) f.stop(0.35); if (f.grab || f.throwing || f.busy(0.02) && f !== this.holder) return;
+    const n = f.no, J = f.job, me = this.user.F === n; f.eye = f !== this.holder ? this.ballAt() : this.phase === 'live' || this.dead ? null : [0, 0]; if (me && !this.auto && !this.dead && n > 2 && (this.phase === 'windup' || this.phase === 'flight') && this.R.some((r) => r.steal && r.aim > r.k * B + 6)) { this.userField(f, dt); return; } if (this.phase !== 'live' || this.t < (f.readyAt || 0) || this.dead) return; if (f.act?.hold && !f.throwing && f.act.t >= f.act.dur - 0.02) f.stop(0.35); if (f.grab || f.throwing || f.busy(0.02) && f !== this.holder) return;
     if (f === this.holder) return this.holdThink(f, dt, me);
     if (me && !this.auto) { this.userField(f, dt); return; } if (!J) return;
     if (J.k === 'ball') {

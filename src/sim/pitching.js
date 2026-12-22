@@ -26,10 +26,10 @@ export const foulHit = (r) => (r() < 0.55 ? { speed: 27 + r() * 9, angle: 38 + r
 export const Pitching = {
   // p: { type, to: [가로(1루 쪽 +), 높이], form, kmh, left, swing: { clip, hit } | { clip, miss: true }, hbp, pass: { dx, sp }, steal: [1, 2], jump }
   pitch(p = {}) {
-    const P = PITCHES[p.type || 'four'], b = this.F[1], form = p.form || 'Pitch_A', m = MOVE[form]; this.p = { type: 'four', to: [0, 0.8], form, ...p }; this.phase = 'windup'; b.left = !!p.left;
+    const P = PITCHES[p.type || 'four'], b = this.F[1], form = p.form || this.o.form || 'Pitch_A', m = MOVE[form]; this.p = { type: 'four', to: [0, 0.8], form, ...p }; this.phase = 'windup'; b.left = !!p.left;
     b.play(form, { hold: true, keep: false, blend: 0.3 }); b.vx = b.vy = 0; this.windT = this.t; this.relT = this.t + m.release;
     const from = b.at(m.hand), to = [...uv(p.u ?? 0.30, this.p.to[0]), this.p.to[1]], kmh = p.kmh || P.kmh, a = aimWithSpin(from, to, (kmh / 3.6) * 1.045, spinFor(this.p.type, p.left)); this.pt = { from, to, ...a, kmh }; this.contactT = this.relT + a.T;
-    const w = MOVE[p.swing?.clip || this.swingClip]; if (this.batter && w && !p.hbp) this.swingT = this.contactT - w.contact + (p.swing?.off || 0); this.loaded = false; this.swung = false; this.crossed = false;
+    const w = MOVE[p.swing?.clip || this.swingClip]; this.swingT = this.batter && w && !p.hbp && !this.sq ? this.contactT - w.contact + (p.swing?.off || 0) : undefined; this.loaded = !!this.sq; this.swung = false; this.crossed = false;
     this.cov = { 1: 3, 2: p.cover2 || (this.batter?.b.left ? 6 : 4), 3: 5, 4: 1 }; this.primary = 2;
     for (const k of p.steal || []) { const r = this.runner('R' + k); if (r) { r.goAt = this.t + (p.jump ?? 0.22); r.steal = true; } }
     this.say('pitch', { type: this.p.type }); return this;
@@ -70,10 +70,11 @@ export const Pitching = {
     this.batStep(); const c = this.F[2];
     for (const r of this.R) if (r.goAt && this.t >= r.goAt && r.aim < (r.k + 1) * B) { r.goAt = 0; r.aim = (r.k + 1) * B; this.say('steal', { who: r.id }); const f = this.F[this.cov?.[r.k + 1]]; if (f) f.coverAt = this.t + 0.38; }
     if (this.phase === 'windup' || this.phase === 'flight') for (const n in this.F) { const f = this.F[n]; if (f.coverAt && this.t >= f.coverAt && this.user.F !== f.no) { const k = [1, 2, 3].find((q) => this.cov[q] === f.no); if (k) { const s = this.spotFor(k, f); f.go(s[0], s[1], { shuffle: 1.2 }); } } }
+    if (this.sq && this.batter.b.act) { const a = this.batter.b.act, w = MOVE.Bunt.contact; a.rate = a.t >= w - 0.2 && (this.phase !== 'flight' || this.t < this.contactT - 0.2) ? 0 : 1; }                    // 번트 자세로 방망이를 댄 채 공을 기다림
     if (this.phase !== 'flight') return;
     if (c.shiftTo) { const k = 1 - Math.exp(-dt * 9); c.x += (c.shiftTo[0] - c.x) * k; c.y += (c.shiftTo[1] - c.y) * k; }
     if (this.p.hbp && !this.hbpGo && this.t >= this.contactT - 0.16) { this.hbpGo = true; this.batter.b.play('HitBy', { blend: 0.12 }); }
-    if (this.sq && this.batter.b.act) { const a = this.batter.b.act, w = MOVE.Bunt.contact; a.rate = a.t >= w - 0.2 && this.t < this.contactT - 0.2 ? 0 : 1; if (this.t >= this.contactT && !this.crossed && !this.swung) this.buntStep(this.sqAim ?? null); }
+    if (this.sq && this.t >= this.contactT && !this.crossed && !this.swung) this.buntStep(this.sqAim ?? null);
     if (this.t >= this.contactT && !this.crossed) {
       this.crossed = true; const H = this.contact?.hit || (!this.contact && this.p.swing?.hit); if (H) { this.batted = true; return this.hit(H, this.pt.to); }
       if (this.p.hbp) return this.hitBatter(); this.truth = this.judgePitch(); this.onPlate?.(this);
