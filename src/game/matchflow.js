@@ -38,6 +38,6 @@ export const MatchFlow = {
   },
   tellMine(J) { this.mode = 'verdict'; this.vt = J.why ? 4.6 : 1.9; J.show?.(this.play, this); this.react(J.good); this.hud.score(J.state0.half === J.state.half ? J.state : { ...J.state0, outs: 3, bases: [0, 0, 0], score: J.state.score }); this.hud.lesson(J); this.snd?.play(J.good === null ? 'tick' : J.good ? 'good' : 'bad'); },
   endMatch() {
-    const M = this.M, r = M.result(), B = M.best; this.mode = 'result'; this.hud.clear(); this.marks.clear(); this.S.cast.setMe(null); this.net(false); const P = B?.P || this.X?.play || this.play; this.tape = P.tape?.length ? new Tape(P) : null; if (this.tape) { this.S.cast.bind(this.tape, { order: B?.order ?? 3, cast: B?.cast }); this.dir.start(this.tape, P, this.sit, null, false); this.dir.loop = true; } this.onMatch?.(r, M); this.hud.card(r, M); this.snd?.play(r.ok ? 'win' : 'half');
+    const M = this.M, r = M.result(), B = M.best; this.mode = 'result'; this.hud.clear(); this.marks.clear(); this.S.cast.setMe(null); this.net(false); const P = B?.P || this.X?.play || this.play; this.tape = P.tape?.length ? new Tape(P) : null; if (this.tape) { this.S.cast.bind(this.tape, { order: B?.order ?? 3, cast: B?.cast }); this.dir.start(this.tape, P, P === this.play ? this.sit : null, null, false); this.dir.loop = true; } this.onMatch?.(r, M); this.hud.card(r, M); this.snd?.play(r.ok ? 'win' : 'half');
   },
 };
