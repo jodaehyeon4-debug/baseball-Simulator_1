@@ -121,6 +121,7 @@ export class Athlete {
     this.lod = -1; this.setLOD(0); this.solve();
   }
   setOutfit(o) { this.outfit = o; const l = this.lod; this.lod = -1; this.setLOD(l); this.mats.skin.userData.u.uGlove.value = OUTFIT[o].batGloves ? 0.715 : 2; }
+  setLeft(l) { this.left = l; this.rig.scale.x = l ? -this.scale : this.scale; for (const k of ['uniform', 'gear']) this.mats[k].userData.u.uFlip.value = l ? 1 : 0; }
   setLOD(l) {
     if (l === this.lod) return; this.lod = l;
     const O = OUTFIT[this.outfit];

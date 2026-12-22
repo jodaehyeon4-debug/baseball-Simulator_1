@@ -80,13 +80,14 @@ export class Pose {
     return this;
   }
   mirror() {
-    const { pair, n } = this.def, s = Float32Array.from(this.q);
+    const { pair, n } = this.def, s = (MT ||= new Float32Array(n * 4)); s.set(this.q);
     for (let i = 0; i < n; i++) { const o = i * 4, j = pair[i] * 4; this.q[o] = s[j]; this.q[o + 1] = -s[j + 1]; this.q[o + 2] = -s[j + 2]; this.q[o + 3] = s[j + 3]; }
     this.p[0] = -this.p[0];
     return this;
   }
 }
 
+let MT = null;
 const T1 = new Float32Array(4), T2 = new Float32Array(4);
 const V = () => new THREE.Vector3();
 const a = V(), b = V(), c = V(), d = V(), e = V(), ab = V(), nrm = V(), M3 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion();

@@ -1,7 +1,8 @@
 // 손으로 짠 동작을 구워 assets/pro/anim.bin에 합치기: node tools/moves/bake.mjs 캡처.bin[,순환.bin] 나갈파일 [이름…]
 import fs from 'node:fs';
-import { RigDef, Pose } from '../../src/gfx/rig.js';
-import { Rigger, KeyMove, bake, GRIP } from '../../src/gfx/control.js';
+import * as THREE from 'three';
+import { RigDef, Pose, Solver } from '../../src/gfx/rig.js';
+import { Rigger, KeyMove, bake, GRIP, SPOT } from '../../src/gfx/control.js';
 import { MOVES } from './moves.mjs';
 import { read, write, quant } from './pack.mjs';
 const [, , src, out, ...only] = process.argv;
@@ -21,4 +22,17 @@ for (const [name, m] of Object.entries(MOVES)) {
   const mv = new KeyMove(rg, m.k, { loop: !!m.loop }), c = bake(mv); keys += c.t.length; n++;
   clips[name] = quant(c, { ...(m.loop ? { loop: 1 } : {}), ev: m.ev || {}, ...(m.move ? { move: m.move } : {}) });
 }
+// 사건 순간의 글러브 주머니·공 쥔 손·방망이 자리(몸 기준 [왼쪽, 앞, 위])를 표로 뽑아 시뮬레이터가 자리를 맞추게 함
+const info = {}, S2 = new Solver(def), P2 = new Pose(def), V = (x, y, z) => new THREE.Vector3(x, y, z), I = def.ix;
+const at = (c, t) => { const nb4 = def.n * 4; let i = 0; while (i < c.T.length - 2 && c.T[i + 1] <= t) i++; const f = Math.max(0, Math.min(1, (t - c.T[i]) / (c.T[i + 1] - c.T[i]))); for (let j = 0; j < nb4; j += 4) { let d = 0; for (let k = 0; k < 4; k++) d += c.Q[i * nb4 + j + k] * c.Q[(i + 1) * nb4 + j + k]; const g = d < 0 ? -f : f, q = [0, 1, 2, 3].map((k) => c.Q[i * nb4 + j + k] * (1 - f) + c.Q[(i + 1) * nb4 + j + k] * g), l = Math.hypot(...q); q.forEach((v, k) => { P2.q[j + k] = v / l; }); } for (let k = 0; k < 3; k++) P2.p[k] = c.P[i * 3 + k] * (1 - f) + c.P[(i + 1) * 3 + k] * f; S2.fk(P2); };
+const spot = (bone, o) => { const v = V(...o).applyQuaternion(S2.quat(I[bone], new THREE.Quaternion())).add(S2.pos(I[bone], V())); return [v.x, -v.y, v.z].map((x) => +x.toFixed(3)); };
+for (const [name, c] of Object.entries(clips)) {
+  const o = { dur: +(c.T.at(-1) - c.T[0]).toFixed(3) }; for (const [k, v] of Object.entries(c.ev || {})) o[k] = v; if (c.move) o.move = c.move; if (c.speed) o.speed = c.speed;
+  if (o.catch !== undefined) { at(c, o.catch); o.glove = spot('hand_l', SPOT.pocket); }
+  if (o.tag !== undefined) { at(c, o.tag); o.tagAt = spot('hand_l', SPOT.pocket); }
+  if (o.release !== undefined) { at(c, o.release); o.hand = spot('hand_r', [0, 0.115, 0.045]); }
+  if (o.contact !== undefined && name.startsWith('Swing')) { at(c, o.contact); const g = (24 * Math.PI) / 180, d = [-Math.cos(g), Math.sin(g), 0], k = [0, 0.082, 0.03]; o.knob = spot('hand_l', k.map((v, i) => v - d[i] * 0.075)); o.bat = spot('hand_l', k.map((v, i) => v + d[i] * (0.70 - 0.075))); }
+  info[name] = o;
+}
+fs.writeFileSync(new URL('../../src/gfx/moveinfo.js', import.meta.url), '// tools/moves/bake.mjs가 만든 표(손대지 말 것): 길이·사건 시각(초)과 그 순간 글러브·손·방망이 자리 [왼쪽, 앞, 위] m\nexport const MOVE = ' + JSON.stringify(info).replace(/\},"/g, '},\n  "').replace('{"', '{\n  "').replace(/\}\}$/, '},\n}') + ';\n');
 console.log(n, '동작', keys, '열쇠', (performance.now() - t0).toFixed(0), 'ms', write(out, bones, parent, clips), 'bytes');
