@@ -7,6 +7,7 @@ import { Match } from '../game/match.js';
 import { Hud } from './hud.js';
 import { Store } from './store.js';
 import { App } from './app.js';
+import { Sound } from '../game/sound.js';
 
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), test = q.has('test'), load = $('load'), canvas = $('view');
 // 불러온 만큼 주자가 베이스를 돎
@@ -15,11 +16,11 @@ const fail = (e) => { console.error(e); load.querySelector('p').innerHTML = '야
 
 async function start() {
   const store = new Store(), look = store.opt.look, quality = q.has('q') ? +q.get('q') : look === 'low' ? 0 : look === 'high' ? 2 : 1;
-  const stage = await Stage.create({ canvas, quality, time: q.get('time') || 'day', preserve: test, onProgress: step }), hud = new Hud($('hud')), input = new Input(canvas), game = new Game({ stage, hud, input });
-  const app = new App({ root: $('menu'), game, hud, store, stage }), fit = () => { stage.size(innerWidth, innerHeight, Math.min(devicePixelRatio, +(q.get('dpr') || 1.25))); hud.size(innerWidth, innerHeight); }; addEventListener('resize', fit); fit(); if (q.has('lv')) game.level = +q.get('lv');
+  const stage = await Stage.create({ canvas, quality, time: q.get('time') || 'day', preserve: test, onProgress: step }), hud = new Hud($('hud')), input = new Input(canvas), sound = new Sound(), game = new Game({ stage, hud, input, sound });
+  const app = new App({ root: $('menu'), game, hud, store, sound, stage }), fit = () => { stage.size(innerWidth, innerHeight, Math.min(devicePixelRatio, +(q.get('dpr') || 1.25))); hud.size(innerWidth, innerHeight); }; addEventListener('resize', fit); fit(); if (q.has('lv')) game.level = +q.get('lv');
   // 주소로 바로 들어가기: ?s=상황 이름, ?match=수비 번호
   const seed = q.has('seed') ? +q.get('seed') : undefined; if (q.has('match')) { app.run = { match: true, from: { s: 'home', a: {} } }; app.enter(); game.startMatch(new Match({ pos: +q.get('match') || 6, level: game.level, seed })); } else if (q.has('s')) { const s = ALL.find((x) => x.id === q.get('s')) || ALL[0]; app.scr = 'home'; app.run = { id: s.id, L: [s.id], from: { s: 'home', a: {} } }; app.enter(); game.load(deal(s, { seed, level: game.level })); } else app.show(q.get('go') || 'home');
-  if (test) { Object.assign(window, { game, stage, hud, app, store, SITS: ALL }); document.body.classList.add('test'); load.remove(); window.ready = true; return; }
+  if (test) { Object.assign(window, { game, stage, hud, app, store, sound, SITS: ALL }); document.body.classList.add('test'); load.remove(); window.ready = true; return; }
   let last = performance.now(); const loop = (t) => { const dt = (t - last) / 1000; last = t; app.frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop); requestAnimationFrame(() => requestAnimationFrame(() => { load.classList.add('done'); setTimeout(() => load.remove(), 600); }));
 }
 start().catch(fail);

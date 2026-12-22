@@ -18,7 +18,7 @@ const w0 = (P) => P.t - (P.hitT ?? P.t);
 export class Play {
   constructor(o = {}) {
     this.o = o = { ...o, drop: o.drop && { ...o.drop }, wild: o.wild && { ...o.wild } }; this.t = 0; this.r = rng(o.seed || 7); this.state = R.newGame(o.state || {}); this.state.bases = this.state.bases.map(Boolean); this.phase = 'set'; this.log = []; this.ev = []; this.calls = []; this.outs = this.state.outs; this.retired = []; this.result = null; this.user = o.user || {};
-    const st = this.state, F = (this.F = {}), hold1 = st.bases[0] && !st.bases[1], dp = st.bases[0] && st.outs < 2, POS = { ...FIELD_POS, 1: uv(18.36, 0), 2: uv(-1.02, 0), ...(hold1 ? { 3: [26.7, 1.5] } : {}), ...(dp ? { 4: [31.0, 18.4], 6: [18.4, 31.0] } : {}), ...(o.pos || {}) };
+    const st = this.state, F = (this.F = {}), hold1 = st.bases[0] && !st.bases[1], dp = st.bases[0] && st.outs < 2, POS = { ...FIELD_POS, 1: uv(18.36, 0), 2: uv(-1.02, 0), ...(hold1 ? { 3: [26.7, 1.5] } : {}), ...(dp ? { 4: [31.0, 18.4], 6: [18.4, 31.0] } : {}), ...(o.pos || {}) }; this.POS = POS;
     for (let n = 1; n <= 9; n++) { const [x, y] = POS[n]; F[n] = new Body({ x, y, vmax: FV[n] * (o.fast || 1), base: n === 2 ? 'CatchSet' : n > 6 ? 'ReadyOF' : 'Ready', left: !!o.lefty?.[n], tag: String(n), yaw: yawOf(-x, -y) }); F[n].no = n; F[n].h = groundH(x, y); F[n].arm = ARM[n] * (o.arm || 1); }
     F[1].yaw = yawOf(...uv(-1, 0)); F[1].base = 'Hold_' + (o.form || 'Pitch_A'); F[2].yaw = yawOf(...uv(1, 0));
     this.R = []; for (let k = 3; k >= 1; k--) if (st.bases[k - 1]) { const r = this.newRunner(k); r.lead = o.lead?.[k] ?? { 1: 3.3, 2: 4.6, 3: 2.6 }[k]; r.s = k * B + r.lead; r.aim = r.s; this.putRunner(r); r.b.yaw = yawOf(MX - r.b.x, MX - r.b.y); r.b.base = 'Lead'; this.R.push(r); }
@@ -27,7 +27,7 @@ export class Play {
   }
   newRunner(k) { const id = k ? 'R' + k : 'B', b = new Body({ base: k ? 'Idle' : 'Swing', tag: id, outfit: 'runner' }), r = { id, k, b, s: k * B, v: 0, vmax: this.o.speed?.[id] || (k ? VR : VB), aim: k * B, o: 0, oT: 0, touched: k, out: false, done: false, off: null, sl: null, lead: 0, think: 0 }; if (k) { this.putRunner(r); b.yaw = yawOf(...[MX - b.x, MX - b.y]); } return r; }
   runner(id) { return this.R.find((r) => r.id === id); }
-  say(k, o = {}) { const e = { t: this.t, k, ...o }; this.log.push(e); this.officiate(e); this.onEvent?.(e); return e; }
+  say(k, o = {}) { const e = { t: this.t, k, ...o }; if (this.rest) return e; this.log.push(e); this.officiate(e); this.onEvent?.(e); return e; }
 
   setBatter(left = false, clip = 'Swing_A') { // 타석: 방망이 가운데가 홈플레이트 위 공 자리에 오도록 섬
     const r = this.newRunner(0), b = r.b, m = MOVE[clip]; b.left = left; b.outfit = 'batter'; b.base = 'Stance_' + clip.slice(6); b.yaw = yawOf(...uv(0, left ? -1 : 1)); const q = b.rootFor([m.bat[0], m.bat[1]], uv(0.30, left ? 0.02 : -0.02), b.yaw); b.x = q[0]; b.y = q[1]; b.home = q; r.box = true; this.R.push(r); this.batter = r; this.swingClip = clip; const u = this.U[0], q0 = uv(-2.35, left ? 0.30 : -0.30); u.x = q0[0]; u.y = q0[1]; return r;
@@ -347,6 +347,16 @@ export class Play {
     this.ballStep(); this.chase(dt);
     for (const n in F) { const f = F[n]; if (f.throwing && this.t >= f.throwing.t) this.release(f); this.recvStep(f); if (f.grab && this.t >= f.grab.t && this.ball.mode === 'live' && !this.dead) this.secure(f, f.grab); this.tagStep(f); this.fielderThink(f, dt); this.stand(f); if (n === '1' && f.act?.hold && f.act.name.startsWith('Pitch') && f.act.t >= f.act.dur - 0.01) { f.stop(0.5); f.base = 'Ready'; } f.step(dt, this.t); if (n === '1') f.h = f.act?.name.startsWith('Pitch') ? f.h : groundH(f.x, f.y); }
     for (const r of this.R) this.runnerStep(r, dt); this.settle(dt); this.umpStep(dt); if (this.tape && (this.tape.length === 0 || this.t - this.tape[this.tape.length - 1].t > 0.0155)) { this.tape.push(tapeFrame(this)); if (this.phase === 'set' && this.tape.length > 40) this.tape.shift(); }
+  }
+  // 플레이가 끝난 뒤: 달리던 몸은 천천히 멈추고 수비는 제자리로 걸어간다. 기록에는 남기지 않음
+  after(dt) {
+    if (!this.rest) { this.rest = this.t; for (const n in this.F) { const f = this.F[n]; f.want = null; f.throwing = f.tagging = null; f.halt(); } } this.t += dt; const w = this.t - this.rest, b = this.ball;
+    for (const n in this.F) {
+      const f = this.F[n], h = this.POS[n], A = f.act; if (f.grab && this.t >= f.grab.t && b.mode === 'live') { this.ball = { mode: 'held', by: f.no, t: this.t }; this.holder = f; } if (this.t >= (f.grab?.t ?? 0)) f.grab = null;
+      if (A && (A.hold && A.t >= A.dur - 0.02 || w > 1.2 && A.rate < 0.3)) f.stop(0.45); f.eye = this.holder && this.holder !== f ? [this.holder.x, this.holder.y, 1.2] : [18.4 * S2, 18.4 * S2, 1.4];
+      if (!f.act) { if (f.speed < 0.3 || w > 0.8) f.base = 'Idle'; if (w > 0.75 + (n * 0.37) % 0.9 && dist(f.p, h) > 0.5) f.go(h[0], h[1], { v: n > 6 ? 3.0 : 1.9, shuffle: 1.0 }); } f.step(dt, this.t); if (n === '1') f.h = groundH(f.x, f.y);
+    }
+    for (const r of this.R) this.runnerStep(r, dt); this.umpStep(dt);
   }
   run(max = 25, dt = 1 / 60) { const end = this.t + max; while (this.phase !== 'over' && this.t < end) this.step(dt); return this.result; }
 }

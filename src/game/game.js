@@ -34,7 +34,7 @@ export class Game {
   }
   board(st) { const a = this.S.cast, nm = (t) => a.of(t)?.o?.name || ''; this.S.park.board?.draw({ inning: st.inning, top: st.half === 'top', score: [st.score.away, st.score.home], lines: this.sit.lines || [[0, st.score.away], [st.score.home, 0]], hits: this.sit.hits || [st.score.away + 3, st.score.home + 2], b: st.balls, s: st.strikes, o: st.outs, bases: st.bases.map(Boolean), pitcher: nm('1'), batter: nm('B'), msg: '' }); }
   callList() { return this.role?.calls?.(this)?.map((v, i, L) => ({ v, ...CALLS[v], k: Umpire.keyName(L.length, i) })) || null; }
-  begin() { const s = this.sit; this.mode = 'set'; this.wait = s.wait ?? (this.at ? 0.8 : 1.1); this.role?.start?.(this); this.hud.play(this); this.hud.prompt(this.role?.hello?.(this) || s.cue || s.goal, s.tag); if (this.at === 0) this.dive = this.dive || 0; else this.dive = 1; this.eye.fresh = this.at > 0; this.snd?.play('ready'); }
+  begin() { const s = this.sit; this.mode = 'set'; this.wait = s.wait ?? (this.at ? 0.8 : 1.1); this.role?.start?.(this); this.hud.play(this); this.hud.prompt(this.role?.hello?.(this) || s.cue || s.goal, s.tag); if (this.at === 0) this.dive = this.dive || 0; else this.dive = 1; this.eye.fresh = this.at > 0; if (!this.at) this.snd?.play('ready'); }
   again() { this.bag = []; this.log_ = []; this.seen = []; this.at = 0; this.got = []; this.hist = []; this.next = null; if (!this.series) this.all = this.all.slice(0, 1); this.sit = this.all[0]; this.reset(); this.hud.clear(); this.marks.clear(); this.dive = 1; this.from = null; this.begin(); this.eye.fresh = true; }
   more() { this.at++; this.sit = this.all[this.at]; this.hud.blink(); this.hud.clear(); this.marks.clear(); this.marks.update(1); this.reset(); this.begin(); }
   // 겨누기: 화면의 손가락·마우스 자리 → 홈플레이트 앞에 세운 창 위의 자리 [가로, 높이]
@@ -58,8 +58,8 @@ export class Game {
     if (m === 'set') { this.wait -= dt; if (this.wait <= 0 && !this.pitched && !(this.role?.manual ?? this.sit.user?.pitch)) { this.pitched = true; this.mode = 'live'; this.sit.start ? this.sit.start(P, this) : P.pitch({ ...this.sit.pitch, ...(this.sit.hit && !this.sit.user?.bat && !this.sit.pitch?.swing ? { swing: { clip: this.sit.swing || this.sit.clip, hit: this.sit.hit } } : {}) }); } }
     if (this.in.mode === 'aim' && this.aimN && !this.in.touch) { const c = this.onPlane(this.aimN, this.role.aimU ?? 0.3); if (c) this.role.pointer(this, 'hold', c); }
     this.intent(P); let want = 1; if (this.mode === 'live' && !(P.dead && !this.sit.user?.U) && !(P.endAt && !P.hold)) want = this.role?.pace?.(this, dt) ?? 1; if (this.asked && this.asked !== this.askT) { this.asked = null; this.hud.decide(null); } this.askT = null; this.ts = ease(this.ts, want, this.ts > want ? 16 : 7, dt);
-    const sdt = dt * this.ts; if (P.phase !== 'over') { const n = m === 'brief' ? 1 : Math.max(1, Math.ceil(sdt / (1 / 60))); for (let i = 0; i < n; i++) P.step(sdt / n); }
-    cast.sync(sdt, this.S.cam); this.camera(dt, sdt, m === 'brief'); this.S.fx.update(sdt, cast, this.S.cam); this.guides(P); this.marks.update(dt); this.hud.frame(this, dt); this.snd?.listen?.(this, dt); this.sit.frame?.(P, this, dt);
+    const sdt = dt * this.ts; if (P.phase !== 'over') { const n = m === 'brief' ? 1 : Math.max(1, Math.ceil(sdt / (1 / 60))); for (let i = 0; i < n; i++) P.step(sdt / n); } else P.after(Math.min(sdt, 1 / 30));
+    cast.sync(sdt, this.S.cam); this.camera(dt, sdt, m === 'brief'); this.S.fx.update(sdt, cast, this.S.cam); this.guides(P); this.marks.update(dt); this.hud.frame(this, dt); this.snd?.listen(this, sdt, this.ts); this.sit.frame?.(P, this, dt);
     this.S.park.update?.(dt); this.focus(); this.S.render(); if (this.mode === 'live' && P.phase === 'over') { this.over += dt; if (this.over > (this.sit.quick ? 0 : 0.35)) this.finish(); }
   }
   // 느린 순간: 물음과 남은 시간을 화면에 띄우고, 시간의 빠르기를 돌려줌
@@ -79,7 +79,7 @@ export class Game {
   // 플레이가 끝나고 심판이 판정하면 그 심판을 바라봄
   calling(P) { const c = this.callU, u = c && P.U[c.u]; return u && this.sit.user?.U === undefined && !this.asked && !this.sit.quick && P.t - c.t < 1.3 && (P.endAt || P.dead) ? [u.x, u.y, 1.25] : null; }
   guides(P) { const M = this.marks; M.landing(null); M.goal(null); for (let i = 0; i < 4; i++) M.beam(i, null); if (this.mode === 'brief' || this.mode === 'verdict') return; if (!P.dead || this.sit.user?.U !== undefined) this.role?.guides?.(this, M); }
-  event(e) { if (e.k === 'call' && e.clip) this.callU = { u: e.u, t: this.play.t }; this.snd?.event?.(e, this); this.hud.event(e, this); this.sit.on?.(e, this.play, this); if (e.k === 'hit') this.eye.shake = this.sit.user?.R === 'B' ? 1.2 : 0.2; this.role?.event?.(this, e); }
+  event(e) { if (e.k === 'call' && e.clip) this.callU = { u: e.u, t: this.play.t }; this.hud.event(e, this); this.sit.on?.(e, this.play, this); if (e.k === 'hit') this.eye.shake = this.sit.user?.R === 'B' ? 1.2 : 0.2; this.role?.event?.(this, e); }
 
   // ── 끝: 다시 보기와 풀이 ──
   finish() {
@@ -90,7 +90,7 @@ export class Game {
   get last_() { return this.at >= this.all.length - 1; }
   endVerdict() { if (this.mode !== 'verdict') return; if (this.M && !this.next) return this.nextStep(); if (this.next) { this.all = [...this.all.slice(0, this.at + 1), this.next]; this.next = null; return this.more(); } if (!this.last_) return this.more(); this.mode = 'replay'; this.S.cast.setMe(null); this.net(false); this.marks.clear(); this.tape = new Tape(this.play); this.S.cast.bind(this.tape, { order: this.sit.order ?? 3 }); this.dir.start(this.tape, this.play, this.sit, this.res, true); this.endReplay(); }
   replayFrame(dt) {
-    const D = this.dir, T = this.tape; if (!T) return; const j = D.step(dt); T.seek(D.t); if (j) { for (const a of this.S.cast.on) { a.first = true; a.seen = -1; a.gr = null; a.reach = null; } this.S.cast.clearBats(); } this.S.cast.sync(j ? 0 : D.dt, this.S.cam); D.camera(dt, this.S.cast.ballP); if (j) this.S.fx.clear(); this.S.fx.update(j ? 0 : D.dt, this.S.cast, this.S.cam); this.marks.update(dt); this.hud.replayFrame(D, this); this.S.park.update?.(dt); this.focus(); this.S.render(); if (D.done && this.mode === 'replay') this.endReplay();
+    const D = this.dir, T = this.tape; if (!T) return; const j = D.step(dt); T.seek(D.t); if (j) { for (const a of this.S.cast.on) { a.first = true; a.seen = -1; a.gr = null; a.reach = null; } this.S.cast.clearBats(); } this.S.cast.sync(j ? 0 : D.dt, this.S.cam); D.camera(dt, this.S.cast.ballP); if (j) this.S.fx.clear(); this.S.fx.update(j ? 0 : D.dt, this.S.cast, this.S.cam); this.snd?.listen(this, D.dt, dt ? D.dt / dt : 0); this.marks.update(dt); this.hud.replayFrame(D, this); this.S.park.update?.(dt); this.focus(); this.S.render(); if (D.done && this.mode === 'replay') this.endReplay();
   }
   endReplay() { if (this.mode !== 'replay') return; if (!this.last_) return this.more(); const r = this.series ? this.total() : this.res; if (this.series) this.onResult?.(r, this.top); this.mode = 'result'; this.dir.loop = true; if (this.dir.done) this.dir.restart(); this.hud.result(r, this.top); }
   total() { // 여러 판을 합친 결과
