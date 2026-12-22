@@ -6,15 +6,19 @@ import { THINK } from './think.js';
 const MOUND = uv(18.2, 0), HOME = [0.4, 0.4, 1.0];
 export const Fielder = {
   pad: 'pick', move: true,
-  buttons: () => [{ a: 'dive', t: '다이빙', k: 'Space', c: 'dim' }],
-  key(g, c) { const n = { Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Numpad1: 1, Numpad2: 2, Numpad3: 3, Numpad4: 4, KeyH: 4 }[c]; if (n) return ['base', n]; if (c === 'Space') return ['dive']; },
+  buttons: (g) => (g.play.choice ? [{ a: 'choose', v: 'step', t: '베이스만 밟기', k: 'Q' }, { a: 'choose', v: 'tag', t: '주자 태그하기', k: 'E', c: 'hot' }] : [{ a: 'dive', t: '다이빙', k: 'Space', c: 'dim' }]),
+  key(g, c) { if (g.play.choice) return c === 'KeyQ' ? ['choose', 'step'] : c === 'KeyE' ? ['choose', 'tag'] : null; const n = { Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Numpad1: 1, Numpad2: 2, Numpad3: 3, Numpad4: 4, KeyH: 4 }[c]; if (n) return ['base', n]; if (c === 'Space') return ['dive']; },
   act(g, a, v) {
     const P = g.play, I = P.input; if (a === 'base') { if (P.holder === g.body && P.phase === 'set') return; I.base = I.base === v ? 0 : v; g.sel = I.base; g.hud.pad.select(I.base); g.snd?.play('tick'); }
+    else if (a === 'choose') { P.choose(v); g.asked = null; g.think = 0; g.hud.buttons(this.buttons(g)); g.hud.pad.show('pick'); g.hud.decide(null); g.snd?.play('tick'); }
     else if (a === 'dive') { I.dive = true; setTimeout(() => (I.dive = false), 350); }
   },
-  pace(g, dt) { const P = g.play, b = g.body, lim = THINK[g.level]; if (P.holder === b && !b.throwing && !P.input.base && P.options(b).some((o) => o.m > -0.5) && g.think < lim) return g.ask('어디로 던질까요?', lim, dt, 0.14); return 1; },
+  pace(g, dt) {
+    const P = g.play, b = g.body, lim = THINK[g.level]; if (P.choice) { if (g.think >= lim) { this.act(g, 'choose', 'step'); return 1; } return g.ask(g.sit.choiceQ || '공을 받았어요! 어떻게 할까요?', lim, dt, 0.05); }
+    if (P.holder === b && !b.throwing && !P.input.base && P.options(b).some((o) => o.m > -0.5) && g.think < lim) return g.ask('어디로 던질까요?', lim, dt, 0.14); return 1;
+  },
   look(g) {
-    const P = g.play, b = g.body, ball = g.S.cast.ballP || P.ballAt(), gb = b.grab; if (gb && gb.t - P.t < 0.5) { g.keep = 0.42; return gb.t - P.t < 0.34 ? gb.q : ball; } if (g.keep > 0 && P.holder === b) return ball;
+    const P = g.play, b = g.body, ball = g.S.cast.ballP || P.ballAt(), gb = b.grab; if (P.choice) { const r = P.R.filter((x) => !x.out && !x.done && !x.box).sort((x, y) => Math.abs(P.choice.base * 27.43 - x.s) - Math.abs(P.choice.base * 27.43 - y.s))[0]; if (r) return [r.b.x, r.b.y, 0.9]; } if (gb && gb.t - P.t < 0.5) { g.keep = 0.42; return gb.t - P.t < 0.34 ? gb.q : ball; } if (g.keep > 0 && P.holder === b) return ball;
     if (P.phase !== 'live') return g.sit.user.F === 2 ? [MOUND[0], MOUND[1], 1.6] : HOME; if (P.holder !== b) return ball; const k = b.throwing?.k || P.input.base; if (typeof k === 'number' && k) return [BAG[k][0], BAG[k][1], 1.1];
     const L = P.options(b).sort((x, y) => y.m - x.m).slice(0, 2).map((o) => BAG[o.k]); if (!L.length) return [18, 18, 1.2]; const dx = L.reduce((s, q) => s + (q[0] - b.x) / (dist(q, b.p) || 1), 0), dy = L.reduce((s, q) => s + (q[1] - b.y) / (dist(q, b.p) || 1), 0); return [b.x + dx * 12, b.y + dy * 12, 0.9];
   },
@@ -28,5 +32,5 @@ export const Fielder = {
   cue(g) {
     const P = g.play, me = g.body, G = P.guide, k = me.throwing?.k || P.input.base; if (P.holder === me && !me.throwing) return typeof k === 'number' && k ? `${BASE_KO[k]}로 던져요` : '던질 베이스를 골라요'; if (me.throwing || g.thrown) return ''; if (G?.kind === 'ball') return G.air ? '공이 떨어질 곳으로 달려요' : '공이 오는 길 앞으로 가요'; if (G?.kind === 'base') return `${BASE_KO[G.base]}를 밟고 공을 받을 준비를 해요`; if (G?.kind === 'cut') return '외야에서 오는 공을 이어 받으러 가요'; return null;
   },
-  event(g, e) { const n = g.sit.user.F; if (e.by !== n) return; if (e.k === 'catch') { g.eye.shake = 0.5; g.thrown = false; } if (e.k === 'throw') { g.sel = 0; g.thrown = true; g.hud.pad.select(0); } },
+  event(g, e) { const n = g.sit.user.F; if (e.by !== n) return; if (e.k === 'choice') { g.think = 0; g.hud.buttons(this.buttons(g)); g.hud.pad.show(null); return; } if (e.k === 'catch') { g.eye.shake = 0.5; g.thrown = false; } if (e.k === 'throw') { g.sel = 0; g.thrown = true; g.hud.pad.select(0); } },
 };

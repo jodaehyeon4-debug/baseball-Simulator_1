@@ -4,6 +4,10 @@ import { outWhy, safeWhy, jo } from './why.js';
 import { BASE_KO, NAME } from '../sim/base.js';
 
 const N = ['', '원', '투', '쓰리'];
+// 타자만 잡고 앞 주자는 살려 보냈나
+export const onlyB = (P) => P.retired.length === 1 && P.retired[0] === 'B' && P.R.some((r) => r.k);
+export const outOf = (P, id) => P.retired.includes(id);
+export const firstCatch = (P) => P.log.find((e) => e.k === 'catch')?.by;
 // 수비: say = { dp, best, ok, wrong, slow, none, miss } 가운데 있는 것만 바꿔 씀
 export function judgeField(P, g, { say = {}, want } = {}) {
   const s = g.sit, me = s.user.F, made = outsOf(P), runs = P.result?.runs || 0, G = (g.ghost ||= {})[s.key] || (g.ghost = { [s.key]: ghost(s) })[s.key], gm = outsOf(G), gr = G.result?.runs || 0, got = P.log.some((e) => e.k === 'catch' && e.by === me), pick = P.lastPick, outs = P.log.filter((e) => e.k === 'out'), mine = P.log.find((e) => e.k === 'throw' && e.by === me); const touch = (f) => (typeof f === 'function' ? f(P, { made, runs, pick, G }) : f);

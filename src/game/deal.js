@@ -33,12 +33,14 @@ export function ghost(s, { force = null, tape = false } = {}) {
 export const outsOf = (p) => p.outs - p.state.outs;
 
 // 사람이 이렇게 누르면 어떻게 되나: 진짜 판과 똑같이 투구부터 굴려 봄. plan = [[때, 누르는 것]], 때 = 맞은 뒤 몇 초(숫자) 또는 'caught'(뜬공이 잡힌 직후)
-export function trial(s, plan = [], assist = 1) {
+export function trial(s, plan = [], assist = 1, wait = 0) {
   const p = newPlay(s, { tape: false, input: { assist } }), L = [...plan]; let c = null; p.onEvent = (e) => { if (e.k === 'catch' && e.air) c = p.t; };
-  p.pitch({ ...s.pitch, ...(s.hit ? { swing: { clip: s.clip, hit: s.hit } } : {}) });
+  for (let i = 0; i < wait; i++) p.step(1 / 60); p.pitch({ ...s.pitch, ...(s.hit ? { swing: { clip: s.clip, hit: s.hit } } : {}) });
   for (let i = 0; i < 2000 && p.phase !== 'over'; i++) { p.step(1 / 60); if (!L.length) continue; const [w, a] = L[0], T = w === 'caught' ? (c === null ? null : c + 0.3) : p.hitT === null ? null : p.hitT + w; if (T !== null && p.t >= T) { L.shift(); p.input.run = a; } } return p;
 }
 export const isOut = (p, who) => p.retired.includes(who);
+// 그 베이스에서 공을 받은 때부터 주자의 발이 닿을 때까지 남는 시간(초). 공이 오지 않았으면 null
+export function margin(p, who, base) { const r = p.races.find((e) => e.who === who && e.base === base), c = p.log.filter((e) => e.k === 'catch' && e.base === base && e.thrown).pop(); return r && c ? r.footT - c.t : null; }
 // 바라는 결과가 나오는 타구를 여러 선수에게서 차례로 찾음. ok(sit) → 참이면 고름
 export function dealWith(s, { to, tries = 40, ok, q = s, ...x }, r) {
   for (const n of to) for (let i = 0; i < tries; i++) { const hit = dealHit(q, { to: n, tries: 3, strict: true, ...x }, r); if (!hit) continue; const t = { ...s, hit }; if (ok(t)) return hit; } return null;

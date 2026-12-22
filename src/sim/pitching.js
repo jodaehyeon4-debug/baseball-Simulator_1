@@ -16,9 +16,12 @@ export function batContact({ e, W = 0.06, R: rad = 0.23, aim = null, at, left = 
   if (bunt) { if (miss > Math.max(0.2, rad * 0.9)) return { kind: 'miss', why: 'aim' }; const f = miss > Math.max(0.12, rad * 0.55); return { kind: f ? 'foul' : 'fair', hit: { speed: 9 + r() * 4, angle: f ? 48 : -18 + r() * 8, spray: f ? -40 : 18 + r() * 54, rpm: 600 } }; }
   if (Math.abs(t) > 1) return { kind: 'miss', why: t < 0 ? 'early' : 'late' }; if (miss > rad) return { kind: 'miss', why: dz < -0.1 ? 'under' : dz > 0.1 ? 'over' : 'aim' };
   const q = clamp(1 - t * t * 0.55 - (miss / rad) ** 2 * 0.75, 0, 1), spray = 45 - t * 52 * pull + gauss(r) * 7, angle = clamp(13 + lift - dz * 210 * Math.min(1, 0.23 / rad) + (at[1] - 0.78) * 20 + gauss(r) * 5, -40, 78), speed = clamp(21 + q * 22 + power + gauss(r) * 2, 13, 50);
-  if (q < 0.22) return { kind: 'foul', why: Math.abs(t) > 0.7 ? (t < 0 ? 'early' : 'late') : 'aim', hit: { speed: 26 + r() * 8, angle: 35 + r() * 35, spray: r() < 0.5 ? 118 + r() * 30 : -28 - r() * 30, rpm: 2600 } };
+  if (q < 0.22) return { kind: 'foul', why: Math.abs(t) > 0.7 ? (t < 0 ? 'early' : 'late') : 'aim', hit: foulHit(r) };
   return { kind: spray < -1 || spray > 91 ? 'foul' : 'fair', why: t < -0.7 ? 'early' : t > 0.7 ? 'late' : null, q, hit: { speed, angle, spray, rpm: angle > 0 ? 1500 + angle * 16 : -900 } };
 }
+
+// 뒤나 옆으로 튀는 파울 타구
+export const foulHit = (r) => (r() < 0.55 ? { speed: 27 + r() * 9, angle: 38 + r() * 34, spray: r() < 0.5 ? 122 + r() * 50 : -32 - r() * 50, rpm: 2600 } : { speed: 24 + r() * 12, angle: -14 + r() * 40, spray: r() < 0.5 ? 98 + r() * 22 : -8 - r() * 22, rpm: 400 });
 
 export const Pitching = {
   // p: { type, to: [가로(1루 쪽 +), 높이], form, kmh, left, swing: { clip, hit } | { clip, miss: true }, hbp, pass: { dx, sp }, steal: [1, 2], jump }

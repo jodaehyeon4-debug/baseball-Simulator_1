@@ -49,6 +49,7 @@ export class Cast {
     for (const [b, a] of this.map) {
       if (a.info.r && b.outfit && a.a.outfit !== b.outfit) { if (a.a.outfit === 'batter' && a.body && dt > 0) this.dropBat(a, b.p); a.a.setOutfit(b.outfit); }
       a.follow(b, dt); const g = b.grab; if (g && a.gr !== g && g.t - P.t < 0.30) { a.gr = g; a.glove(g.q, { lead: Math.max(0.05, g.t - P.t), hold: 0.05, out: 0.28, max: g.run ? 0.95 : 0.5 }); }
+      if (b.show && !g) { if (!a.reach?.keep) { a.glove(() => a.body.show || a.showAt, { lead: 0.25, hold: 1e9, max: 0.55 }); a.reach.keep = true; } a.showAt = b.show; } else if (a.reach?.keep) { a.reach.keep = false; a.reach.hold = Math.max(0, a.reach.t); }   // 포수가 미트를 대고 있을 때
       a.update(dt, cam);
     }
     this.ballP = this.ballPos(); const m = this.props.ball, p = this.ballP; m.position.set(p[0], p[2], -p[1]); m.visible = P.ball.mode !== 'gone';

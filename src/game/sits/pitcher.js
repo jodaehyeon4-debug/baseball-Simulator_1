@@ -1,7 +1,7 @@
 // 투수가 되어: 볼카운트를 앞서 가며 타자를 잡고, 주자를 묶어 두고, 1루를 커버한다.
 import { BASE_KO, NAME } from '../../sim/base.js';
 import { dealWith, trial, isOut, shuffle } from '../deal.js';
-import { judgeField } from '../judge.js';
+import { judgeField, onlyB, firstCatch } from '../judge.js';
 import { RULE } from './infield.js';
 import { jo } from '../why.js';
 
@@ -40,9 +40,10 @@ export const PITCHER = [
     judge(P) { const o = P.log.find((e) => e.k === 'out' && e.who === 'B'), got = P.log.some((e) => e.k === 'catch' && e.by === 1 && e.thrown), x = { race: P.races.find((r) => r.who === 'B' && r.base === 1 && r.ballT) ? { who: 'B', base: 1 } : null }; return o ? R_(3, '1루 커버 성공!', '1루수가 자리를 비운 사이 <b>투수가 1루를 밟고 공을 받아서</b> 타자를 잡았어요. 투수도 공을 던지고 나면 수비수예요.', x) : got ? R_(1, '조금 늦었어요', '공은 받았지만 타자의 발이 먼저였어요. 공이 오른쪽으로 가는 것을 보면 <b>망설이지 말고 바로</b> 뛰어요.', x) : R_(0, '1루에 아무도 없었어요', '1루수가 공을 잡았지만 던질 곳이 없었어요. 오른쪽 땅볼이면 <b>투수가 1루로</b> 달려가야 해요.', x); } },
   { id: 'p-come', role: 'P', level: 2, tag: '투수', who: '투수가 되어', title: '나에게 온 땅볼', state: st([1, 0, 0], 1), user: { F: 1 }, rule: RULE.force,
     text: '던진 공을 타자가 받아쳐서 <b>나에게 바로 굴러와요.</b> 1루에 주자가 있고 원아웃이에요. 어디로 던지면 가장 좋을까요?', goal: '공을 잡으면 어디로 던질지 미리 생각해요',
-    deal: (s, r) => ({ hit: dealWith(s, { to: [1], kind: 'ground', slack: [0, 2], ok: (t) => { const p = trial({ ...t, user: undefined }); return p.outs - p.state.outs >= 2; } }, r) }), judge: (P, g) => judgeField(P, g, { say: { dp: { title: '투수가 시작한 병살!' }, ok: { title: (p, x) => (x.pick?.k === 1 ? '타자는 잡았지만 주자가 2루에 갔어요' : '앞 주자를 잡았어요') } } }) },
+    deal: (s, r) => ({ hit: dealWith(s, { to: [1], kind: 'ground', slack: [0, 2], ok: (t) => [0, 7, 10].every((w) => { const p = trial({ ...t, user: undefined }, [], 1, w); return p.outs - p.state.outs >= 2 && firstCatch(p) === 1; }) }, r) }), judge: (P, g) => judgeField(P, g, { say: { dp: { title: '투수가 시작한 병살!' }, ok: { title: (p) => (onlyB(p) ? '타자는 잡았지만 주자가 2루에 갔어요' : '앞 주자를 잡았어요'), why: (p) => (onlyB(p) ? '타자는 1루에서 아웃이에요. 하지만 <b>2루로 먼저 던지면</b> 1루 주자를 잡고 타자까지 노릴 수 있어요.' : null) } } }) },
   { id: 'p-bunt', role: 'P', level: 3, tag: '투수', who: '투수가 되어', title: '번트를 막아라', state: st([1, 1, 0], 0), user: { F: 1 }, rule: RULE.force,
     text: '노아웃에 1·2루예요. 타자가 <b>번트로 주자를 보내려고</b> 해요. 공을 잡으면 3루로 던져 앞 주자를 잡을지, 1루로 던져 확실한 아웃을 잡을지 정해요.', goal: '번트가 나오면 앞으로 달려 나가요', clip: 'Swing_A', bunt: true,
-    deal: (s, r) => ({ hit: dealWith(s, { to: [1], kind: 'bunt', slack: [-0.4, 3], ok: (t) => { const p = trial({ ...t, user: undefined }); return p.outs - p.state.outs >= 1; } }, r) }), judge: (P, g) => judgeField(P, g, { say: { best: { title: '번트를 막아 냈어요' }, ok: { title: '아웃 하나를 잡았어요' } } }) },
+    deal: (s, r) => ({ hit: dealWith(s, { to: [1], kind: 'bunt', slack: [-0.4, 3], ok: (t) => [0, 7].every((w) => { const p = trial({ ...t, user: undefined }, [], 1, w); return isOut(p, 'R2') && firstCatch(p) === 1; }) }, r) }),
+    judge(P, g) { const r = judgeField(P, g, {}); if (isOut(P, 'R2') || P.retired.length > 1) return { ...r, ok: true, stars: 3, title: '번트를 막아 냈어요!', why: '주자가 1·2루라서 2루 주자는 <b>3루로 꼭 가야</b> 했어요. 3루를 밟고 공을 받기만 해도 포스 아웃이에요. 앞 주자가 잡혀서 번트는 실패예요.' }; if (isOut(P, 'R1')) return { ...r, ok: true, stars: 2, title: '1루 주자를 잡았어요', why: '2루에서 포스 아웃을 잡았지만 <b>앞 주자는 3루까지</b> 갔어요. 시간이 되면 3루로 던지는 것이 가장 좋아요.' }; if (isOut(P, 'B')) return { ...r, ok: true, stars: 2, title: '확실한 아웃 하나', why: '타자는 잡았지만 주자들이 2루와 3루로 갔어요. 공격 팀이 바라던 <b>희생번트</b>가 된 셈이에요. 공을 빨리 잡았다면 3루에서 앞 주자를 잡을 수 있어요.' }; return { ...r, ok: false }; } },
 ];
 export { shuffle, BASE_KO };

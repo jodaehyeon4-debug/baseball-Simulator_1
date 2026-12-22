@@ -10,7 +10,7 @@ export const Control = {
   get meR() { return this.user.R ? this.runner(this.user.R) : null; },
   // 지금 내가 가야 할 곳(안내 표시와 도와주기에 씀)
   guideFor(f) {
-    const J = f.job, b = this.ball; if (this.phase !== 'live' || this.dead) return null;
+    const J = f.job, b = this.ball; if (this.dead) return null; if (this.phase !== 'live') { const r = this.R.find((x) => x.steal && !x.out && x.aim > x.k * B + 6), k = r && r.k + 1; if (!k || this.cov?.[k] !== f.no) return null; const [x, y] = this.spotFor(k, f); return { kind: 'base', base: k, at: [x, y] }; }    // 도루하면 공이 오기 전에 베이스로 감
     if (f === this.holder) return null;
     if (b.mode === 'live' && !b.thrown) {
       const mine = J?.k === 'ball' || this.primary === f.no; if ((f.gT = (f.gT || 0) - 1) <= 0) { f.gT = 5; f.gC = this.intercept(f, { late: -0.05 }); if (!f.gC) f.gC = this.intercept(f, { late: -0.8 }); }

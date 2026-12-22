@@ -11,9 +11,10 @@ import { Runner } from './roles/runner.js';
 import { Umpire, CALLS } from './roles/umpire.js';
 import { Batter } from './roles/batter.js';
 import { Pitcher } from './roles/pitcher.js';
+import { Catcher } from './roles/catcher.js';
 
 const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-dt * k)), V = new THREE.Vector3();
-const roleOf = (u) => (u?.U !== undefined ? Umpire : u?.bat ? Batter : u?.pitch ? Pitcher : u?.R ? Runner : u?.F ? Fielder : null);
+const roleOf = (u) => (u?.U !== undefined ? Umpire : u?.bat ? Batter : u?.pitch ? Pitcher : u?.mask ? Catcher : u?.R ? Runner : u?.F ? Fielder : null);
 
 export class Game {
   constructor({ stage, hud, input, sound }) {
@@ -32,7 +33,7 @@ export class Game {
   }
   board(st) { const a = this.S.cast, nm = (t) => a.of(t)?.o?.name || ''; this.S.park.board?.draw({ inning: st.inning, top: st.half === 'top', score: [st.score.away, st.score.home], lines: this.sit.lines || [[0, st.score.away], [st.score.home, 0]], hits: [st.score.away + 3, st.score.home + 2], b: st.balls, s: st.strikes, o: st.outs, bases: st.bases.map(Boolean), pitcher: nm('1'), batter: nm('B'), msg: '' }); }
   callList() { return this.role?.calls?.(this)?.map((v, i, L) => ({ v, ...CALLS[v], k: Umpire.keyName(L.length, i) })) || null; }
-  begin() { const s = this.sit; this.mode = 'set'; this.wait = s.wait ?? (this.at ? 0.8 : 1.1); this.role?.start?.(this); this.hud.play(this); this.hud.prompt(s.cue || s.goal, s.tag); if (this.at === 0) this.dive = this.dive || 0; else this.dive = 1; this.eye.fresh = this.at > 0; this.snd?.play('ready'); }
+  begin() { const s = this.sit; this.mode = 'set'; this.wait = s.wait ?? (this.at ? 0.8 : 1.1); this.role?.start?.(this); this.hud.play(this); this.hud.prompt(this.role?.hello?.(this) || s.cue || s.goal, s.tag); if (this.at === 0) this.dive = this.dive || 0; else this.dive = 1; this.eye.fresh = this.at > 0; this.snd?.play('ready'); }
   again() { this.at = 0; this.got = []; this.hist = []; this.next = null; if (!this.series) this.all = this.all.slice(0, 1); this.sit = this.all[0]; this.reset(); this.hud.clear(); this.marks.clear(); this.dive = 1; this.from = null; this.begin(); this.eye.fresh = true; }
   more() { this.at++; this.sit = this.all[this.at]; this.hud.blink(); this.hud.clear(); this.marks.clear(); this.marks.update(1); this.reset(); this.begin(); }
   // 겨누기: 화면의 손가락·마우스 자리 → 홈플레이트 앞에 세운 창 위의 자리 [가로, 높이]
@@ -78,7 +79,7 @@ export class Game {
 
   // ── 끝: 다시 보기와 풀이 ──
   finish() {
-    const P = this.play, s = this.sit, n = s.flow?.(P, this); this.marks.clear(); if (n) { this.hist.push({ P, res: P.result }); this.next = { ...this.top, ...n, seed: this.top.seed + this.at + 1, key: this.top.key + '-' + (this.at + 1) }; this.mode = 'verdict'; this.vt = n.pause ?? 1.2; this.hud.between(P, n, this); (s.show || this.role?.show)?.call(this.role, P, this, n); this.tv = n.tv === false ? null : this.role?.tv; if (this.tv) { this.S.cast.setMe(null); this.net(false); this.dir.cut = true; } return; } this.res = s.judge ? s.judge(P, this) : { ok: true, stars: 3, title: '끝', why: '' }; this.got.push(this.res); this.hud.tally(this); this.snd?.play(this.res.ok ? 'good' : 'bad'); if (!this.series) this.onResult?.(this.res, this.top);
+    const P = this.play, s = this.sit, n = s.flow?.(P, this); this.marks.clear(); if (n) { this.hist.push({ P, res: P.result }); this.next = { ...this.top, ...n, seed: this.top.seed + this.at + 1, key: this.top.key + '-' + (this.at + 1) }; this.mode = 'verdict'; this.vt = n.pause ?? 1.2; this.hud.between(P, n, this); (s.show || this.role?.show)?.call(this.role, P, this, n); this.tv = n.tv === false || P.batted && P.dead !== 'foul' ? null : this.role?.tv; if (this.tv) { this.S.cast.setMe(null); this.net(false); this.dir.cut = true; } return; } this.res = s.judge ? s.judge(P, this) : { ok: true, stars: 3, title: '끝', why: '' }; this.got.push(this.res); this.hud.tally(this); this.snd?.play(this.res.ok ? 'good' : 'bad'); if (!this.series) this.onResult?.(this.res, this.top);
     if (s.quick) { this.mode = 'verdict'; this.vt = this.res.ok ? s.quick : s.quick + 0.9; this.hud.verdict(this.res); s.show?.(P, this, this.res); return; }
     this.mode = 'replay'; this.marks.update(1); this.hud.clear(true); this.S.cast.setMe(null); this.net(false); this.tape = new Tape(P); this.S.cast.bind(this.tape, { order: s.order ?? 3 }); this.dir.start(this.tape, P, s, this.res, this.series); this.hud.replay(this.res, this); s.show?.(P, this, this.res);
   }

@@ -56,9 +56,12 @@ export class Play {
     }
     return jump || dive;
   }
-  assign() { // 누가 잡고 누가 어느 베이스를 지키나
+  // 사람이 맡은 수비수가 한참 가만히 서 있나(그러면 그 선수는 빼고 할 일을 나눔)
+  idleMe() { const p = this.user.F && !this.auto ? this.F[this.user.F] : null; if (!p || this.hitT === null) return 0; if (p.speed > 1.2 || p.gC && dist(p.p, p.gC.root) < 1.7 || this.ball.mode !== 'live') this.movedT = this.t; return p.speed <= 1.2 && this.t - Math.max(this.movedT ?? 0, this.hitT) > 2.0 ? p.no : 0; }
+  assign(skip = this.idleMe()) { // 누가 잡고 누가 어느 베이스를 지키나
     const F = this.F, tr = this.ball.tr, land = tr.events.firstLand, far = land ? Math.hypot(land.x, land.y) : 99, end = tr.end, side = (land && far > 30 ? land.x - land.y : end.x - end.y) > 0; let P = null; const L = [];
-    for (let n = 1; n <= 9; n++) { const c = this.intercept(F[n]); if (!c) continue; let cost = c.t - this.t; if (n === 1) cost += 0.3; if (n === 2) cost += Math.hypot(c.q[0], c.q[1]) < 14 ? 0.25 : 3; if (c.dive) cost += 0.8; if (n < 7 && c.air && Math.hypot(...c.q) > 48) cost += 0.7; if (n >= 7 && c.air) cost -= 0.35; L.push([cost, n, c]); }
+    // 뜬공은 가까운 선수가, 비슷하면 앞으로 달려오는 외야수나 유격수가 잡음
+    for (let n = 1; n <= 9; n++) { const c = n === skip ? null : this.intercept(F[n]); if (!c) continue; let cost = c.t - this.t; if (n === 1) cost += 0.3; if (n === 2) cost += Math.hypot(c.q[0], c.q[1]) < 14 ? 0.25 : 3; if (c.dive) cost += 0.8; if (n < 7 && c.air && Math.hypot(...c.q) > 48) cost += 0.7; if (c.air) cost += dist(c.root, F[n].p) * 0.05 - (n >= 7 ? 0.35 : n === 6 ? 0.1 : 0); L.push([cost, n, c]); }
     L.sort((a, b) => a[0] - b[0]); if (this.o.by) { const i = L.findIndex((l) => l[1] === this.o.by); if (i > 0) L.unshift(...L.splice(i, 1)); } if (!L.length) return; P = L[0][1]; this.primary = P; const out = P > 6, J = (n, j) => { if (n !== P) F[n].job = j; }, cov = {};
     F[P].job = { k: 'ball', c: L[0][2] }; this.catchPlan = L[0][2];
     cov[1] = P === 3 ? 1 : 3; cov[2] = P === 6 || (P !== 4 && (out ? !side : side) && P !== 5 && !(P === 1 && !side)) ? 4 : 6; if (P === 4) cov[2] = 6; if (P === 5 || P === 1 || P === 2) cov[2] = side ? 6 : 4; if (out) cov[2] = side ? 6 : 4;
@@ -67,9 +70,14 @@ export class Play {
     const cut = out ? (cov[2] === 6 ? 4 : 6) : null; this.cut = cut; if (cut) J(cut, { k: 'cut' });
     for (let n = 1; n <= 9; n++) if (n !== P && (!F[n].job || (F[n].job.k === 'ball'))) F[n].job = { k: n > 6 ? 'back' : n === 1 ? 'pback' : 'back2' };
   }
+  chase(dt) { // 맡은 선수가 공을 놓쳤거나 더 빨리 잡을 선수가 있으면 할 일을 다시 나눔
+    const b = this.ball, p = this.F[this.primary]; if (this.phase !== 'live' || this.dead || b.mode !== 'live' || b.pitched || (b.thrown && !b.wild) || !p || (this.chT = (this.chT || 0) - dt) > 0) return; this.chT = 0.2; if (p.grab || this.t < (p.readyAt || 0) || p.act && !p.act.keep && p.act.t < p.act.dur - 0.1) return;
+    const idle = this.idleMe(); if (idle === p.no) { this.assign(idle); this.runnersThink(false); return; }                                    // 사람이 가만히 있으면 다른 선수가 대신 주우러 감
+    const c = this.intercept(p, { late: -0.05 }); if (c && c.t - this.t < 1.1) return; let q = null; for (const n in this.F) if (+n !== p.no && +n !== idle) { const x = this.intercept(this.F[n]); if (x && (!q || x.t < q.t)) q = x; } if (q && (!c || c.t > q.t + 0.7)) { this.assign(); this.runnersThink(false); }
+  }
   busyBase(k) { return this.R.some((r) => !r.out && !r.done && this.onBase(r) === k); }
   fielderThink(f, dt) {
-    const n = f.no, J = f.job, me = this.user.F === n; f.eye = this.ballAt(); if (this.phase !== 'live' || this.t < (f.readyAt || 0) || this.dead) return; if (f.act?.hold && !f.throwing && f.act.t >= f.act.dur - 0.02) f.stop(0.35); if (f.grab || f.throwing || f.busy(0.02) && f !== this.holder) return;
+    const n = f.no, J = f.job, me = this.user.F === n; f.eye = this.ballAt(); if (me && !this.auto && !this.dead && n > 2 && (this.phase === 'windup' || this.phase === 'flight') && this.R.some((r) => r.steal && r.aim > r.k * B + 6)) { this.userField(f, dt); return; } if (this.phase !== 'live' || this.t < (f.readyAt || 0) || this.dead) return; if (f.act?.hold && !f.throwing && f.act.t >= f.act.dur - 0.02) f.stop(0.35); if (f.grab || f.throwing || f.busy(0.02) && f !== this.holder) return;
     if (f === this.holder) return this.holdThink(f, dt, me);
     if (me && !this.auto) { this.userField(f, dt); return; } if (!J) return;
     if (J.k === 'ball') {
@@ -113,7 +121,14 @@ export class Play {
       this.say('catch', { by: f.no, air: true, fair: this.fair }); this.out('B', 'fly', f.no, 0, { at: [f.x, f.y] }); }
     else this.say('catch', { by: f.no, air: false, thrown: !!was.thrown, base: g.base, at: g.q });
     f.stepped = 0; if (this.fair === 'foul' && !this.flyCaught) return this.kill('foul');
+    if (g.base && this.o.choice && this.user.F === f.no && !this.auto && this.R.some((r) => !r.out && !r.done && !r.box && (this.heading(r) === g.base || this.mustRetouch(r) && r.k === g.base))) { this.choice = { t: this.t, base: g.base, tag: !!g.tag, f, yaw: g.plan?.tagYaw, by: was.by?.no }; if (f.act) f.act.rate = 0; this.say('choice', { by: f.no, base: g.base }); return; }
     if (g.plan?.tagYaw !== undefined) f.face = g.plan.tagYaw; if (g.base) this.baseTouched(f, g.base); for (const r of this.R) r.think = 0; this.runnersThink(false);
+  }
+  // 사람이 베이스에서 공을 받은 순간: 베이스만 밟을지('step') 주자를 태그할지('tag') 고름
+  choose(kind) {
+    const C = this.choice, f = C?.f; if (!C) return; this.choice = null; if (f !== this.holder) return; this.chose = kind; this.say('choose', { by: f.no, base: C.base, what: kind }); for (const r of this.R) r.think = 0;
+    if (kind === 'tag') { const L = this.R.filter((r) => !r.out && !r.done && !r.box).sort((a, b) => Math.abs(C.base * B - a.s) - Math.abs(C.base * B - b.s))[0], y = C.yaw ?? (L ? yawOf(L.b.x - f.x, L.b.y - f.y) - Math.atan2(MOVE.TagLow.tagAt[0], MOVE.TagLow.tagAt[1]) * (f.left ? -1 : 1) : f.yaw); const from = this.F[C.by] || f, p = this.recvSpot(C.base, f, true, from === f ? this.F[1] : from); f.play('TagLow', { from: MOVE.TagLow.catch, blend: 0.14, root: C.tag ? null : { x: p.root[0], y: p.root[1], yaw: p.tagYaw ?? y, t1: this.t + 0.27 } }); f.face = C.tag ? y : p.tagYaw ?? y; }
+    else { if (f.act) { f.act.rate = 1; if (f.act.name === 'TagLow') f.stop(0.3); } this.baseTouched(f, C.base); } this.runnersThink(false);
   }
   // ── 공을 가진 수비수 ──
   options(f, prep = this.prepOf(f)) { // 베이스마다 아웃이 될 여유(초)
@@ -129,10 +144,10 @@ export class Play {
     return best;
   }
   holdThink(f, dt, me) {
-    if (this.outs >= 3 || this.dead) return; const cut = CUT[f.act?.name] ?? 0; if (f.act && f.act.t < cut - 0.18) return;
+    if (this.outs >= 3 || this.dead || this.choice) return; const cut = CUT[f.act?.name] ?? 0; if (f.act && f.act.t < cut - 0.18) return;
     // 가까이 온 주자는 태그
     const near = this.R.filter((r) => !r.out && !r.done && !r.box && this.onBase(r) === null && !(r.id === 'B' && r.touched >= 1 && r.over)).map((r) => [dist(r.b.p, f.p), r]).sort((a, b) => a[0] - b[0])[0];
-    if (near && near[0] < 1.55 && !this.o.noTag && !(f.act && f.act.name.startsWith('Tag')) && (!f.act || f.act.t >= cut)) { const r = near[1]; f.play('TagRun', { blend: 0.12, keep: true }); f.yaw = yawOf(r.b.x - f.x, r.b.y - f.y); f.tagging = { t: this.t + 0.18, r }; this.say('tagtry', { by: f.no, who: r.id }); return; }
+    if (near && near[0] < 1.55 && !this.o.noTag && !(me && !this.auto && this.o.choice && this.chose !== 'tag') && !(f.act && f.act.name.startsWith('Tag')) && (!f.act || f.act.t >= cut)) { const r = near[1]; f.play('TagRun', { blend: 0.12, keep: true }); f.yaw = yawOf(r.b.x - f.x, r.b.y - f.y); f.tagging = { t: this.t + 0.18, r }; this.say('tagtry', { by: f.no, who: r.id }); return; }
     if (me && !this.auto) return this.userHold(f, dt);
     if (this.t < f.gotT + 0.10) return; if (!f.plan || (f.re2 = (f.re2 || 0) - dt) <= 0) { f.re2 = 0.15; f.plan = this.decide(f); } const p = f.plan;
     if (!p) { this.carry(f); return; }
@@ -140,8 +155,11 @@ export class Play {
     // 여유가 있으면 서두르지 않고 한두 걸음 디디며 던짐. 상황에서 정한 머뭇거림(o.delay)도 여기서
     const lazy = f.no === (this.o.delayBy || f.no) && this.o.delay !== undefined ? this.o.delay : p.how === 'throw' && !p.tag && (p.k === 1 || this.outs === 2) ? clamp(p.m - 0.55, 0, 0.62) : 0;
     if (lazy > 0.1 && f.gather === undefined) f.gather = this.t + lazy; if (f.gather !== undefined && this.t < f.gather) { const b = BAG[p.k], w = dist(b, f.p) || 1, y = yawOf(b[0] - f.x, b[1] - f.y); if (f.act && f.act.t >= cut + 0.04) f.stop(0.26); if (!f.act) f.go(f.x + (b[0] - f.x) / w * 3, f.y + (b[1] - f.y) / w * 3, { v: 2.5, face: y, shuffle: 9 }); return; }
+    if (!this.ready(p.k)) { const b = BAG[p.k]; if (f.act && f.act.t >= cut + 0.04) f.stop(0.26); if (!f.act) f.go(f.x + (b[0] - f.x) * 0.1, f.y + (b[1] - f.y) * 0.1, { v: 1.6, face: yawOf(b[0] - f.x, b[1] - f.y), shuffle: 9 }); return; }
     this.throwTo(f, p.k, p.tag);
   }
+  // 받을 사람이 사람(조종하는 선수)이면 베이스 가까이 왔을 때만 던짐
+  ready(k) { const c = this.F[this.cov?.[k]]; if (!c || this.user.F !== c.no || this.auto) return true; const b = BAG[k], d = dist(c.p, b); return d < 2.6 || d < 6.5 && ((b[0] - c.x) * c.vx + (b[1] - c.y) * c.vy) / d > 3; }
   carry(f) { // 더 할 일이 없으면 공을 들고 가운데로
     if (f.act && f.act.t < f.act.dur - 0.02) return; if (f.no > 6 && dist(f.p, BAG[2]) > 24) { const c = this.F[this.cut || 6]; if (c && !c.grab) { this.throwTo(f, 'c', false); return; } } f.go(MX, MX, { v: 2.2 });
   }
@@ -167,6 +185,7 @@ export class Play {
   // 던져진 공을 받는 쪽: 때맞춰 받는 동작 시작
   recvStep(f) { const g = f.grab; if (!g || !g.sure || g.go) return; const m = MOVE[g.clip], w = g.t - this.t; if (w > m.catch) return; g.go = true; const p = g.plan; f.halt(); f.play(g.clip, { from: Math.max(0, m.catch - w), blend: 0.18, root: { x: p.root[0], y: p.root[1], yaw: p.yaw, t1: this.t + Math.max(0.05, w - 0.02) } }); }
   baseTouched(f, k) { // 공을 가진 채 베이스를 밟음(또는 밟고 공을 받음)
+    if (this.user.F === f.no && !this.auto && this.input.base === k) this.input.base = 0;                                 // 밟았으니 다음에 던질 곳을 다시 고르게 함
     for (const r of this.R) {
       if (r.done && k === 4 || !r.out && r.touched === k) { const x = this.races.find((q) => q.who === r.id && q.base === k); if (x && !x.ballT && !x.out && this.t - x.footT < 2.5) { x.ballT = this.t; x.by = f.no; } }
       if (r.out || r.done) continue; const est = () => this.t + this.footIn(r, k);
@@ -207,13 +226,16 @@ export class Play {
     if (this.o.react?.[r.id] && this.batted && this.t < this.hitT + this.o.react[r.id]) return;                            // 사람이 알아보고 움직이는 데 걸리는 시간만큼 늦게 출발
     const c = this.catchPlan, b = this.ball, fly = b.batted && !this.landed && c?.air && !this.flyCaught, outs = this.outs, base = Math.max(r.touched, r.k), at = (k) => k * B; if (this.pick && b.mode !== 'gone') { if (this.t >= (r.reactAt || 0) && r.touched === r.k && !r.sl) r.aim = at(r.k); return; } if (r.steal && !b.batted && r.touched === r.k) { r.aim = at(r.k + 1); return; } if (this.ifly && !this.landed && !this.flyCaught) { r.aim = at(r.k) + 1.2; return; } const dst = c ? Math.hypot(c.q[0], c.q[1]) : 0; if (r.sl) return;
     if (this.fair === 'foul') { r.aim = at(r.k); return; }
+    if (this.o.dash === r.id && !this.flyCaught && this.batted && !this.landed) { r.aim = at(r.k + 1); return; }                                        // 뜬공인데도 안타인 줄 알고 냅다 뛰는 주자
     if (this.flyCaught) { // 잡힌 뜬공: 돌아가거나, 밟고 있었다면 달릴지 정함
       if (r.k === 0) return; if (!r.retouched) { r.aim = at(r.k); return; } if (r.touched === r.k && r.s <= at(r.k) + 0.6 && r.k + 1 < ahead + (ahead === 9 ? 0 : 0) && this.outs < 3) { const m = this.room(r, r.k + 1); if (m > (r.k === 3 ? -0.05 : 0.35)) r.aim = at(r.k + 1); } return; }
+    if (r.id === 'B' && this.o.send?.B && this.batRun && !(fly && c && c.slack > 0) && r.touched < 2) { r.through = false; r.round = true; r.aim = at(this.o.send.B); return; }
     if (r.id === 'B') { if (r.touched < 1) { const m = this.primary > 6 && !fly ? this.room(r, 2) : -1; r.through = !(this.primary > 6); if (!r.through) { r.aim = m > 0.35 ? at(2) : at(1); r.round = true; } else r.aim = B + 5; return; } }
     else if (fly) { if (outs >= 2) { r.aim = at(Math.min(4, r.k + 1)); if (r.s > at(r.k) + 15) r.aim = at(Math.min(4, r.k + 2)); return; } const deep = dst > (r.k === 3 ? 62 : r.k === 2 ? 82 : 100); r.aim = deep ? at(r.k) : at(r.k) + clamp(dst * 0.11, 2.5, 9.5); r.tagup = deep; return; }
     else if (this.forced(r)) { if (r.aim < at(r.k + 1)) r.aim = at(r.k + 1); if (this.primary <= 6 && r.touched === r.k) return; }
     else if (r.touched === r.k && r.s < at(r.k) + 14) { // 밀리지 않는 주자: 갈까 말까
       const m = this.room(r, r.k + 1), inf = this.primary <= 6, go = this.o.brave?.[r.id] ? true : outs === 2 ? inf ? (r.k === 3 ? m > -0.6 : m > 0) : true : inf ? (r.k === 3 ? m > 0.15 : r.k === 2 ? (c && c.q[0] > c.q[1] ? m > -0.1 : m > 0.5) : m > 0.2) : true; r.aim = go && r.k + 1 < ahead + (r.k + 1 === 4 ? 9 : 0) ? at(r.k + 1) : at(r.k) + (this.ball.mode === 'held' ? 0 : 2.8); if (!go) return; }
+    if (this.o.send?.[r.id] && this.batted && !(fly && !this.landed)) { r.aim = at(this.o.send[r.id]); return; }                 // 주루 코치가 끝까지 돌리는 주자
     // 다음 베이스까지 더 갈까(외야로 빠진 공)
     const next = Math.ceil((r.s + 0.5) / B); if (r.id === 'B' && r.through) return;
     if (r.aim >= at(next) - 0.1 && at(next) - r.s < 9 && next < 4) { const m = this.room(r, next + 1); r.aim = m > (outs === 2 ? 0.2 : 0.4) && (next + 1 < ahead || next + 1 === 4) ? at(next + 1) : at(next); }
@@ -287,7 +309,7 @@ export class Play {
   kill(why) { if (this.dead) return; this.dead = why; this.endAt = this.t + (why === 'foul' ? 1.2 : 2.2); this.say('dead', { why }); if (why === 'home_run' || why === 'ground_rule_double') for (const r of this.R) if (!r.out && !r.done) { r.jog = 0.62; r.aim = why === 'home_run' ? 4 * B : Math.min(4, r.k + 2) * B; r.through = false; } if (why === 'foul') for (const r of this.R) { if (r.id !== 'B') { r.aim = r.k * B; r.jog = 0.4; } else r.v = 0; } }
   settle(dt) { // 플레이가 끝났나
     if (this.phase === 'over' || this.hold > this.t) return; if (this.endAt && this.t >= this.endAt) return this.finish(); if (this.dead || this.phase !== 'live') return;
-    const h = this.holder, act = this.R.some((r) => !r.out && !r.done && !r.box && (Math.abs(r.v) > 0.9 || (this.onBase(r) === null && !r.over) || this.mustRetouch(r))); if (h && !act && !h.throwing) { this.idle += dt; if (this.idle > 0.9) this.finish(); } else this.idle = 0; if (this.t - (this.hitT ?? 0) > 22) this.finish();
+    const h = this.holder, act = this.R.some((r) => !r.out && !r.done && !r.box && (Math.abs(r.v) > 0.9 && !(r.over && r.touched === 1 && this.t - (r.overT ??= this.t) > 0.8) || (this.onBase(r) === null && !r.over) || this.mustRetouch(r))); if (h && !act && !h.throwing) { this.idle += dt; if (this.idle > 0.9) this.finish(); } else this.idle = 0; if (this.t - (this.hitT ?? 0) > 22) this.finish();
   }
   finish() {
     if (this.phase === 'over') return; this.phase = 'over'; const st = this.state; let res; if (!this.batted || this.dead === 'balk') { res = this.dead === 'balk' ? R.balk(st) : this.pitchResult(); this.result = res; this.say('end', { runs: res.runs, outs: this.outs }); this.onEnd?.(res); return; }
@@ -301,7 +323,7 @@ export class Play {
   step(dt) {
     if (this.phase === 'over') return; this.t += dt; const F = this.F;
     this.runTodo(); this.pitchStep(dt);
-    this.ballStep();
+    this.ballStep(); this.chase(dt);
     for (const n in F) { const f = F[n]; if (f.throwing && this.t >= f.throwing.t) this.release(f); this.recvStep(f); if (f.grab && this.t >= f.grab.t && this.ball.mode === 'live' && !this.dead) this.secure(f, f.grab); this.tagStep(f); this.fielderThink(f, dt); f.step(dt, this.t); if (n === '1') f.h = f.act?.name.startsWith('Pitch') ? f.h : groundH(f.x, f.y); }
     for (const r of this.R) this.runnerStep(r, dt); this.settle(dt); this.umpStep(dt); if (this.tape && (this.tape.length === 0 || this.t - this.tape[this.tape.length - 1].t > 0.0155)) { this.tape.push(tapeFrame(this)); if (this.phase === 'set' && this.tape.length > 40) this.tape.shift(); }
   }
