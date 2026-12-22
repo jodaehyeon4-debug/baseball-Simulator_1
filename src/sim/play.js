@@ -269,7 +269,7 @@ export class Play {
   slidAt(S, t) { const u = clamp(t / S.T, 0, 1); return S.s0 + (S.s1 - S.s0) * (1.72 * u - 0.72 * u * u); }
   slide(r, k, head = false) {
     const g = head ? -1 : 1, s1 = k * B - g * (EDGE[k] + (head ? 2.22 : k === 4 ? 0.32 : 0.64)), w = Math.abs(s1 - r.s), S = (r.sl = { t: 0, tc: 0, s0: r.s, s1, k, head, T: head ? 0.64 + Math.max(0, w - 0.7) * 0.12 : clamp((1.72 * w) / Math.max(4, Math.abs(r.v)), 0.45, 0.72) });
-    for (; S.tc < S.T; S.tc += 0.01) if ((this.slidAt(S, S.tc) + g * this.tip({ t: S.tc, head }) - k * B) * g >= -EDGE[k]) break; r.b.play(head ? 'SlideHead' : 'Slide', { blend: head ? 0.16 : 0.14, hold: true, keep: true }); this.say('slide', { who: r.id, base: k, head });
+    for (; S.tc < S.T; S.tc += 0.01) if ((this.slidAt(S, S.tc) + g * this.tip({ t: S.tc, head }) - k * B) * g >= -EDGE[k]) break; const y = yawOf(r.d[0] * g, r.d[1] * g); r.b.play(head ? 'SlideHead' : 'Slide', { blend: (head ? 0.16 : 0.14) + Math.min(0.1, Math.abs(wrap(y - r.b.yaw)) * 0.05), hold: true, keep: true, yaw: y }); this.say('slide', { who: r.id, base: k, head });
   }
   // 베이스 하나를 더 노릴 여유(초): 공이 그 베이스에 닿는 시각 − 주자가 닿는 시각
   room(r, k) {
@@ -335,7 +335,7 @@ export class Play {
     if (r.line && r.s > B) oT += (INTO[1] - oT) * (r.over ? 1 : 1 - ss(r.s, B, B + 3)); else { oT += (INTO[leg + 1] - oT) * ss(q, B - 5.5, B - 0.8); if (leg > 0) oT += (INTO[leg] - oT) * (1 - ss(q, 0.7, 3.2)); } r.o += clamp(oT - r.o, -3.4 * dt, 3.4 * dt);
     // 발이 베이스를 밟을 때까지 남은 거리: 화면의 선수가 보폭을 맞춤
     b.mark = r.sl ? null : sg > 0 && r.v > 1 && r.aim > (leg + 1) * B - 0.3 && r.s < (leg + 1) * B - RC[leg + 1] ? { d: (leg + 1) * B - RC[leg + 1] - r.s, k: leg + 1 } : sg < 0 && r.v < -1 && last && next > 0 && r.s > next * B + EDGE[next] + 0.18 && !r.line ? { d: r.s - next * B - EDGE[next] - 0.18, k: -next } : null;
-    if (!slid) this.putRunner(r, dt); if (!r.sl) { const vv = Math.abs(r.v); if (vv > 2.6 || (vv > 0.7 && r.k === 0)) b.turn(yawOf(r.d[0] * r.v, r.d[1] * r.v), dt, 10); else { const e = this.ballAt(); b.turn(yawOf(e[0] - b.x, e[1] - b.y), dt, 5); } b.base = this.onBase(r) ? (r.tagup ? 'TagUp' : 'Idle') : 'Lead'; const V = [b.vx, b.vy]; if (b.act) b.step(dt, this.t); b.vx = V[0]; b.vy = V[1]; if (r.dustT && this.t > r.dustT && !b.act && Math.hypot(...V) < 0.2 && b.base === 'Idle') { r.dustT = 0; b.play('Dust', { blend: 0.35, keep: true }); } }
+    if (!slid) this.putRunner(r, dt); if (!r.sl) { const vv = Math.abs(r.v); if (vv > 2.6 || vv > 0.7 && (r.k === 0 || Math.abs(d) > 2 && !D)) b.turn(yawOf(r.d[0] * r.v, r.d[1] * r.v), dt, vv > 2.6 ? 10 : 7); else { const e = this.ballAt(); b.turn(yawOf(e[0] - b.x, e[1] - b.y), dt, 5); } b.base = this.onBase(r) ? (r.tagup ? 'TagUp' : 'Idle') : 'Lead'; const V = [b.vx, b.vy]; if (b.act) b.step(dt, this.t); b.vx = V[0]; b.vy = V[1]; if (r.dustT && this.t > r.dustT && !b.act && Math.hypot(...V) < 0.2 && b.base === 'Idle') { r.dustT = 0; b.play('Dust', { blend: 0.35, keep: true }); } }
     // 베이스 닿음
     for (let k = r.touched + 1; k <= 4; k++) { if ((r.sl ? r.sl.k === k && !r.sl.head && r.sl.t >= r.sl.tc : r.s >= k * B - RC[k]) && this.batRunOK(r, k)) { const fc = this.forced(r); r.touched = k; if (r.miss === k) { r.missed = k; continue; } this.race(r, k, { footT: this.t, out: false, slide: !!r.sl, forced: fc }); if (k === 4) { r.done = true; r.free = !r.sl; this.ev.push({ t: this.t, type: 'score', who: r.k || 'B' }); this.say('score', { who: r.id, close: this.close(r, 4) }); if (!r.sl) r.v = 0; } else { this.ev.push({ t: this.t, type: 'reach', who: r.k || 'B', base: k }); this.say('safe', { who: r.id, base: k, forced: r.k === 0 ? k === 1 : false, close: this.close(r, k) }); } } else break; }
     if (this.flyCaught && r.k && !r.retouched && this.onBag(r, r.k)) { r.retouched = true; this.say('retouch', { who: r.id, base: r.k }); r.think = 0; }
@@ -344,7 +344,7 @@ export class Play {
     if (r.over && Math.abs(r.s - B) < 0.3) r.over = false, r.jog = 1;
   }
   slideStep(r, dt) {
-    const b = r.b, S = r.sl, s0 = r.s; S.t += dt; if (!S.up) { r.s = this.slidAt(S, S.t); r.v = (r.s - s0) / Math.max(dt, 1e-4); } this.putRunner(r, dt); const p0 = [b.x, b.y, b.vx, b.vy]; b.step(dt, this.t); [b.x, b.y, b.vx, b.vy] = p0;
+    const b = r.b, S = r.sl, s0 = r.s; S.t += dt; if (!S.up) { r.s = this.slidAt(S, S.t); r.v = (r.s - s0) / Math.max(dt, 1e-4); } this.putRunner(r, dt); const p0 = [b.x, b.y, b.vx, b.vy, b.yaw]; b.step(dt, this.t); [b.x, b.y, b.vx, b.vy, b.yaw] = p0;
     if (S.t >= S.T && !S.up) { S.up = true; r.v = 0; r.s = S.s1; b.play(S.head ? 'RiseHead' : 'SlideUp', { blend: S.head ? 0.14 : 0.2, keep: true, hold: true }); }
     if (S.up && !b.busy(0.03)) { r.sl = null; r.v = 0; const p = b.at([0, MOVE[b.act.name].move[1]]); b.act = null; b.slide = null; b.n++; b.outBlend = 0.25; b.x = p[0]; b.y = p[1]; if (!r.out && !r.done) { this.shift(r, S.head ? S.k * B + REST[S.k] : S.k * B - (S.k === 2 ? 0 : 0.2)); r.set = S.k; r.dustT = this.t + 0.9; } }
   }
