@@ -11,7 +11,7 @@ export const P_RULE = {
   pick: { name: '견제와 보크', text: '투수는 주자가 멀리 나와 있으면 베이스로 공을 던져 잡을 수 있어요. 이것이 견제예요. 하지만 1루나 3루로 던지는 척만 하고 던지지 않으면 보크가 되어 주자가 한 베이스씩 나아가요.' },
   cover: { name: '1루 커버', text: '1루수가 공을 잡으러 나가면 1루가 비어요. 그때는 투수가 달려가 1루를 밟고 공을 받아야 해요. 오른쪽으로 땅볼이 가면 투수는 무조건 1루로 뛰어요.' },
 };
-const wayOf = (P) => { const h = P.h, by = P.touchBy; return h.angle > 20 ? '뜬공' : h.angle > 6 ? '직선타' : '땅볼'; };
+const wayOf = (P) => { const a = P.h.angle, B = P.runner('B'); return a > 20 ? '뜬공' : P.flyCaught || a > 6 && !B?.out ? '직선타' : '땅볼'; };          // 낮은 공이라도 땅에 닿기 전에 잡으면 직선타, 떠서 갔어도 땅에 닿은 뒤 잡아 1루로 던지면 땅볼
 // 타자 하나하나가 어떻게 끝났는지. 끝나지 않았으면 null
 export function batterEnd(P) {
   const a = P.state, B = P.runner('B'), n = P.outs - a.outs; if (P.dead === 'home_run') return { t: '홈런', s: '공이 담장을 넘어갔어요', bad: true }; if (P.dead === 'ground_rule_double') return { t: '인정 2루타', s: '공이 튀어서 담장을 넘었어요', bad: true }; if (P.dead === 'hbp') return { t: '몸에 맞는 공', s: '타자가 1루로 걸어 나가요', bad: true }; if (P.kind === 'ball' && a.balls === 3) return { t: '볼넷', s: '볼 네 개라서 1루로 걸어 나가요', bad: true };

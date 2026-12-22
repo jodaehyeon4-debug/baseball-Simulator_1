@@ -153,6 +153,9 @@ export class App {
     const a = q('.bar'), b = q('.spot'); if (a && b) { o.boxK = k; o.box = [a.offsetTop + a.offsetHeight + 38, b.offsetTop - 12]; }
   }
   place() {
-    const cam = this.stage.cam, W = this.stage.w, H = this.stage.h; for (const [t, e] of this.pins) { const b = this.back.body(t); if (!b) { e.hidden = true; continue; } V.set(b.x, (b.h || 0) + (t === '2' ? 1.5 : 2.15), -b.y).project(cam); const x = (V.x * 0.5 + 0.5) * W, y = (0.5 - V.y * 0.5) * H; e.style.transform = `translate(${x.toFixed(1)}px,${Math.max(112, y).toFixed(1)}px) translate(${e.classList.contains('l') ? 'calc(-100% - 1px)' : e.classList.contains('r') ? '1px' : '-50%'},-100%)`; }
+    const cam = this.stage.cam, W = this.stage.w, H = this.stage.h, L = [];
+    for (const [t, e] of this.pins) { const b = this.back.body(t); if (!b) { e.hidden = true; continue; } if (!e.wh || e.wh[2] !== W) e.wh = [e.offsetWidth, e.offsetHeight, W]; V.set(b.x, (b.h || 0) + (t === '2' ? 1.5 : 2.15), -b.y).project(cam); const w = e.wh[0]; L.push({ e, w, h: e.wh[1], x: (V.x * 0.5 + 0.5) * W + (e.classList.contains('l') ? -w / 2 - 1 : e.classList.contains('r') ? w / 2 + 1 : 0), y: Math.max(112, (0.5 - V.y * 0.5) * H) }); }
+    for (let n = 0; n < 4; n++) for (const p of L) for (const q of L) { const dx = q.x - p.x, o = (p.w + q.w) / 2 + 2 - Math.abs(dx); if (p === q || dx < 0 || o <= 0 || Math.abs(q.y - p.y) > (p.h + q.h) / 2) continue; p.x -= o / 2; q.x += o / 2; }          // 좁은 화면에서 이름표가 겹치면 옆으로 벌림
+    for (const p of L) p.e.style.transform = `translate(${(p.x - p.w / 2).toFixed(1)}px,${(p.y - p.h).toFixed(1)}px)`;
   }
 }

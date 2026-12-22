@@ -24,7 +24,7 @@ export class Cast {
   }
   attach(b, a, info) { if (a.held) a.held.visible = false; this.map.set(b, a); this.on.push(a); a.info = info; a.show(true); a.body = null; a.seen = -1; a.gr = null; a.stop(0); a.first = true; if (info.r) a.a.setOutfit(info.r.id === 'B' && info.r.box ? 'batter' : 'runner'); if (info.kind === 'F' || info.kind === 'U') a.look(() => this.ballP); else a.look(() => (a.body.speed > 3 ? null : this.ballP)); return a; }
   of(tag) { for (const [b, a] of this.map) if (b.tag === tag) return a; return null; }
-  setMe(tag) { for (const a of this.on) a.a.fade(1); if (this.me) { this.me.a.hideHead(false); this.me.a.fade(1); this.me.lodBias = 0; this.me.fp = null; } this.me = tag ? this.of(tag) : null; if (this.me) { this.me.a.hideHead(true); this.me.lodBias = -99; this.me.look(null); this.me.fp = { w: 0, yaw: this.me.yaw, on: true }; } return this.me; }
+  setMe(tag) { for (const a of this.on) { a.a.fade(1); a.clear = 1; } if (this.me) { this.me.a.hideHead(false); this.me.a.fade(1); this.me.lodBias = 0; this.me.fp = null; } this.me = tag ? this.of(tag) : null; if (this.me) { this.me.a.hideHead(true); this.me.lodBias = -99; this.me.look(null); this.me.fp = { w: 0, yaw: this.me.yaw, on: true }; } return this.me; }
   clearBats() { for (const b of this.bats) b.m.visible = false; }
   dropBat(a, at) { // 놓은 방망이가 바닥에 떨어짐
     let b = this.bats.find((x) => !x.m.visible); if (!b) { const src = new Actor({ clips: this.clips, outfit: 'batter', team: TEAMS.home }); b = { m: this.batMesh(src) }; src.dispose(); this.bats.push(b); this.scene.add(b.m); } b.m.visible = true; b.t = 0; const p = a.spot('hand_r', [0, 0.08, 0.03]); b.p = [p[0], p[1], p[2]]; b.v = [a.body.vx * 0.5 - 0.4, a.body.vy * 0.5 + 0.2, 0.6]; b.r = [0.4, a.yaw + 0.6, 0.2]; b.w = [2.2, 3.0, 1.0];
@@ -56,7 +56,7 @@ export class Cast {
       if (b.show && !g) { if (!a.reach?.keep) { a.glove(() => a.body.show || a.showAt, { lead: 0.25, hold: 1e9, max: 0.55 }); a.reach.keep = true; } a.showAt = b.show; } else if (a.reach?.keep) { a.reach.keep = false; a.reach.hold = Math.max(0, a.reach.t); }   // 포수가 미트를 대고 있을 때
       a.update(dt, cam); if (bunt || a.held?.visible) { if (!bunt && b.outfit !== 'batter' && dt > 0) this.dropBat(a, b.p); this.holdBat(a, bunt); }
     }
-    this.ballP = this.ballPos(); const m = this.props.ball, p = this.ballP; m.position.set(p[0], p[2], -p[1]); m.visible = P.ball.mode !== 'gone';
+    this.ballP = this.ballPos(); const m = this.props.ball, p = this.ballP; m.position.set(p[0], p[2], -p[1]); m.visible = P.ball.mode !== 'gone' && !(P.ball.mode === 'held' && this.map.get(P.holder)?.clear < 0.4);       // 비쳐 보이는 사람이 쥔 공은 함께 감춤
     if (P.ball.mode === 'live' && dt > 0) { const s = P.ball.spin || [40, 60, 10], w = Math.hypot(...s), k = P.ball.pitched || P.ball.thrown ? 1 : 0.6; this.q.setFromAxisAngle(this.v.set(s[0] / w, s[2] / w, -s[1] / w), Math.min(w * dt * k, 1.1)); m.quaternion.premultiply(this.q); } this.bat(dt);
   }
 }

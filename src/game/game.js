@@ -84,10 +84,10 @@ export class Game {
     } else if (this.dive < 1 && this.last) { this.dive = Math.min(1, this.dive + dt / 0.75); const e = this.dive * this.dive * (3 - 2 * this.dive); if (!this.from) this.from = { p: this.last.p.clone(), q: this.last.q.clone(), f: this.last.f, s: [...this.S.off] }; cam.position.lerpVectors(this.from.p, cam.position, e); cam.quaternion.slerp(this.from.q, 1 - e); cam.fov = this.from.f + (cam.fov - this.from.f) * e; this.S.shift(this.from.s[0] * (1 - e), this.from.s[1] * (1 - e)); if (e < 0.72) full = true; if (this.dive >= 1) this.from = null; }
     if (full !== this.full) { this.full = full; a.a.hideHead(!full); if (a.fp) a.fp.on = !full; } const nd = full && !brief ? E.distanceTo(cam.position) : 9, fd = Math.max(0, Math.min(1, (nd - 0.5) / 0.6)); a.a.fade(full ? (fd < 0.3 ? 0 : fd * fd * (3 - 2 * fd)) : Math.max(0, 1 - this.over_.w * 9));   // 카메라가 몸 밖에 있을 때만 머리까지 온전한 몸을 보여 줌
     const ex = a.x - cam.position.x, ez = -a.y - cam.position.z, el = Math.hypot(ex, ez) || 1, cl = (v) => Math.max(0, Math.min(1, v));
-    const W = brief ? null : R.sight?.(this), wx = W ? W.at[0] - cam.position.x : 0, wz = W ? -W.at[1] - cam.position.z : 0, wl = Math.hypot(wx, wz) || 1;
+    const W = brief ? null : R.sight?.(this), wx = W ? W.at[0] - cam.position.x : 0, wz = W ? -W.at[1] - cam.position.z : 0, wl = Math.hypot(wx, wz) || 1, rush = this.body.speed > 2.5 ? 1.25 : 0.7;      // 내가 달릴 때는 카메라가 사람들 사이를 지나가므로 더 멀리서부터 비침
     for (const o of this.S.cast.on) if (o !== a) { // 카메라에 바짝 붙은 사람, 내 등 뒤에서 볼 때 카메라와 나 사이를 가로막은 심판과 동료, 심판의 눈과 베이스 사이를 지나가는 사람은 비쳐 보이게 함
       const dx = o.x - cam.position.x, dz = -o.y - cam.position.z, d = Math.hypot(dx, dz), t = (dx * ex + dz * ez) / el, side = Math.abs(dx * ez - dz * ex) / el, w = W && !W.keep(o.body) ? (dx * wx + dz * wz) / wl : -1, open = full && !brief && !this.over_.o?.see && o.info?.kind !== 'R' && t > 0 && t < el - 0.45 ? cl((side - 0.35) / 0.45) : w > 0 && w < wl - 0.8 ? cl((Math.abs(dx * wz - dz * wx) / wl - 0.4) / 0.5) : 1; o.clear = (o.clear ?? 1) + (open - (o.clear ?? 1)) * (1 - Math.exp(-dt * 10));
-      const f = brief ? 1 : Math.min(o.clear, cl(full ? (d - 0.45) / 0.45 : (d - 0.3) / 0.35)); o.a.fade(f < 0.34 ? 0 : f > 0.94 ? 1 : f * f * (3 - 2 * f));
+      const f = brief ? 1 : Math.min(o.clear, cl(full ? (d - rush) / 0.55 : (d - 0.3) / 0.35)); o.a.fade(f < 0.34 ? 0 : f > 0.94 ? 1 : f * f * (3 - 2 * f));
     }
     (this.last ||= { p: new THREE.Vector3(), q: new THREE.Quaternion(), f: 50 }).p.copy(cam.position); this.last.q.copy(cam.quaternion); this.last.f = cam.fov;
   }

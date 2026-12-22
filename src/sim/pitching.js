@@ -105,7 +105,14 @@ export const Pitching = {
     if (!this.loaded) { if (this.t >= this.swingT) { this.loaded = true; b.play(clip, { from: Math.max(0, this.t - this.swingT), blend: 0.25, keep: true, hold: true }); } return; }
     if (this.swung || this.took || !b.act) return;
     if (sw && !sw.user) { if (b.act.t >= w.launch) { this.swung = true; this.say('swing', { kind: sw.hit ? 'fair' : 'miss' }); } }
-    else if (b.act.t >= w.contact - 0.22) { b.act.rate = 0; if (this.t > this.contactT + (this.user.R === 'B' ? 0.03 : -0.05)) { this.took = true; b.play('Take_' + clip.slice(6), { blend: 0.4 }); b.base = 'Rest'; } }           // 참음: 다리를 디딘 채 멈췄다가 앞발을 거두고 방망이를 내림
+    else if (b.act.t >= w.contact - 0.22) { b.act.rate = 0; if (this.t > this.contactT + (this.user.R === 'B' ? 0.03 : -0.05) && !this.R.some((q) => q.steal)) this.take(); }           // 참음: 다리를 디딘 채 멈췄다가 앞발을 거두고 방망이를 내림
+  },
+  take() { this.took = true; const r = this.batter; r.b.play('Take_' + (this.p.swing?.clip || this.swingClip).slice(6), { blend: 0.4 }); r.b.base = 'Rest'; },
+  // 치지 않은 공에서 플레이가 벌어졌을 때(도루, 빠진 공): 타자는 포수의 송구가 떠날 때까지 가만히 서 있다가 방망이를 내리고, 홈에서 물러나 길을 내어 줌
+  boxStep() {
+    const r = this.batter, b = r?.b; if (!r?.box || !this.noBat || this.pick || this.phase !== 'live' || this.swung || this.sq || this.swingT === undefined) return;
+    if (!this.took) { if (this.loaded && b.act && (this.ball.thrown && this.t > this.ball.t0 + 0.08 || this.t > this.hitT + 1.0)) this.take(); return; }
+    if (r.back || this.user.R === 'B' || b.act && b.act.t < 0.75) return; r.back = true; if (b.act) b.stop(0.4); const home = this.R.some((q) => q.k === 3 && !q.out && q.aim > 3 * B + 5), u = (b.x + b.y) * S2, v = (b.x - b.y) * S2; b.go(...uv(u - (home ? 0.9 : 0.1), v + Math.sign(v) * (home ? 2.4 : 0.8)), { v: home ? 2.6 : 1.5, shuffle: 1.0 });
   },
   bodySide() { return this.batter?.b.left ? 1 : -1; },                                                                                              // 타자의 몸이 있는 쪽(1루 쪽이 +)
   judgePitch() { // 공이 스트라이크 존을 지났나

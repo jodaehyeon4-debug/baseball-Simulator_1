@@ -82,8 +82,9 @@ export class Play {
   // 가만히 있을 때의 자세: 공을 쥐면 던질 준비, 베이스에서는 글러브를 들고 기다림, 할 일이 없으면 편하게 섬
   stand(f) {
     if (f.act || this.phase !== 'live') return; const n = f.no, J = f.job, w = this.t - (this.hitT ?? this.t); let b = n > 6 ? 'ReadyOF' : 'Ready';
-    if (f === this.holder) b = 'Set'; else if (this.ball.mode === 'live' && this.ball.batted && !this.landed && f.speed < 2.6 && (J?.k === 'ball' && J.c?.air && dist(f.p, J.c.root) < 1.6 || this.user.F === n && !this.auto && this.guide?.air && dist(f.p, this.guide.at) < 1.8)) b = 'TrackFly'; else if (J?.k === 'base' && J.base && w > 0.45 && f.speed < 0.8 && dist(f.p, BAG[J.base]) < 1.4) b = 'Target'; else if (w > 0.9 && !f.grab && (J?.k === 'rest' || this.primary !== n && J?.k !== 'ball') || this.dead) b = 'Idle'; f.base = b;
+    if (f === this.holder) b = 'Set'; else if (this.ball.mode === 'live' && this.ball.batted && !this.landed && f.speed < 2.6 && (J?.k === 'ball' && J.c?.air && dist(f.p, J.c.root) < 1.6 || this.user.F === n && !this.auto && this.guide?.air && dist(f.p, this.guide.at) < 1.8)) b = 'TrackFly'; else if (J?.k === 'base' && J.base && w > 0.45 && f.speed < 0.8 && dist(f.p, BAG[J.base]) < 1.4 && this.due(J.base)) b = 'Target'; else if (w > 0.9 && !f.grab && (J?.k === 'rest' || this.primary !== n && J?.k !== 'ball') || this.dead) b = 'Idle'; f.base = b;
   }
+  due(k) { const h = this.holder?.throwing; return this.ball.thrown && this.ball.k === k || h?.k === k || this.R.some((r) => !r.out && !r.done && !r.box && (this.heading(r) === k && r.touched < k && k * B - r.s < 40 || this.mustRetouch(r) && r.k === k)); }        // 그 베이스로 공이 올 만한 일이 있나
   fielderThink(f, dt) {
     const n = f.no, J = f.job, me = this.user.F === n; f.eye = f !== this.holder ? this.ballAt() : this.phase === 'live' || this.dead ? null : [0, 0]; if (me && !this.auto && !this.dead && n > 2 && (this.phase === 'windup' || this.phase === 'flight') && (this.sq && (n === 3 || n === 5) || this.R.some((r) => r.steal && r.aim > r.k * B + 6))) { this.userField(f, dt); return; } if (this.phase !== 'live' || this.t < (f.readyAt || 0) || this.dead) return; if (f.act?.hold && !f.throwing && f.act.t >= f.act.dur - 0.02) f.stop(0.35); if (f.grab || f.throwing || f.busy(0.02) && f !== this.holder) return;
     if (f === this.holder) return this.holdThink(f, dt, me);
@@ -410,7 +411,7 @@ export class Play {
   // ── 한 걸음 ──
   step(dt) {
     if (this.phase === 'over') return; this.t += dt; const F = this.F;
-    this.runTodo(); this.pitchStep(dt);
+    this.runTodo(); this.pitchStep(dt); this.boxStep();
     this.ballStep(); this.chase(dt);
     for (const n in F) { const f = F[n]; if (f.throwing && this.t >= f.throwing.t) this.release(f); this.recvStep(f); if (f.grab && this.t >= f.grab.t && this.ball.mode === 'live' && !this.dead) this.secure(f, f.grab); this.tagStep(f); this.fielderThink(f, dt); this.stand(f); this.markBag(f); if (n === '1' && f.act?.hold && f.act.name.startsWith('Pitch') && f.act.t >= f.act.dur - 0.01) { f.stop(0.5); f.base = 'Ready'; } f.step(dt, this.t); if (n === '1') f.h = f.act?.name.startsWith('Pitch') ? f.h : groundH(f.x, f.y); }
     for (const r of this.R) this.runnerStep(r, dt); this.settle(dt); this.umpStep(dt); this.makeWay(dt); if (this.tape && (this.tape.length === 0 || this.t - this.tape[this.tape.length - 1].t > 0.0155)) { this.tape.push(tapeFrame(this)); if (this.phase === 'set' && this.tape.length > 40) this.tape.shift(); }
