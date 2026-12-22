@@ -123,6 +123,11 @@ export class Athlete {
     }
     this.lod = -1; this.setLOD(0); this.solve();
   }
+  dress({ team = {}, tone = '#ffffff', sleeve = 0, scale = this.scale, face = this.face, decal = null }) {
+    const set = (u, c) => u.value.set(c); for (const k of ['uniform', 'gear']) { const u = this.mats[k].userData.u; set(u.uMain, team.main); set(u.uAcc, team.accent); set(u.uJer, team.jersey); set(u.uPan, team.pants); u.uDecal.value = decal; }
+    const s = this.mats.skin.userData.u; set(s.uTone, tone); set(s.uUnder, team.main); set(s.uGc, team.main); set(s.uBc, team.accent); s.uSleeve.value = sleeve;
+    this.scale = scale; this.rig.scale.set(this.left ? -scale : scale, scale, scale); if (face !== this.face) { this.face = face; const l = this.lod; this.lod = -1; this.setLOD(l); }
+  }
   setOutfit(o) { this.outfit = o; const l = this.lod; this.lod = -1; this.setLOD(l); this.mats.skin.userData.u.uGlove.value = OUTFIT[o].batGloves ? 0.715 : 2; }
   setLeft(l) { this.left = l; this.rig.scale.x = l ? -this.scale : this.scale; for (const k of ['uniform', 'gear']) this.mats[k].userData.u.uFlip.value = l ? 1 : 0; }
   setLOD(l) {

@@ -220,6 +220,8 @@ export class Actor {
   handBall() { return this.spot('hand_r', [0, 0.112, 0.042]); }
   setLeft(l) { if (l === this.left) return; this.left = l; this.a.setLeft(l); this.first = true; }
   show(v) { this.visible = v; this.root.visible = v; return this; }
+  // 옷 갈아입기: 같은 몸에 다른 팀·이름·번호·피부·키를 입힘(선수 모델을 새로 만들지 않아 메모리를 아낌)
+  dress(o) { Object.assign(this.o, o); this.decal = drawDecal(this.o.team, { name: this.o.name || '', num: this.o.num ?? '' }, this.decal); this.a.dress({ ...this.o, decal: this.decal }); return this; }
   dispose() { this.a.dispose(); this.decal?.dispose(); }
 }
 export { MOVE, GRIP, wrap };

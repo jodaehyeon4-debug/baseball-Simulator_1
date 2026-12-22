@@ -3,28 +3,24 @@ import * as THREE from 'three';
 import { Actor } from './actor.js';
 import { TEAMS } from './teams.js';
 import { MOVE } from './moveinfo.js';
+import { nameOf, numOf } from '../game/roster.js';
 
-// 가상 선수 명단(등번호·이름·얼굴·피부·키)
-const NM = { home: ['한도윤', '서강민', '오태양', '문시우', '배준서', '윤하람', '임지호', '노은찬', '강이든', '정서준', '류건우', '조하진'], away: ['백무진', '구본승', '남도현', '차은율', '마재윤', '천유찬', '도시현', '표건호', '엄태산', '하승우', '반지훈', '용석민'] };
-const NO = { home: [21, 27, 52, 4, 5, 7, 33, 8, 51, 10, 25, 13], away: [11, 22, 36, 2, 16, 6, 24, 17, 9, 47, 29, 3] };
 const TONE = ['#ffffff', '#f3ddcb', '#e2bfa4', '#fff4ea', '#ecd0b8'];
-export const nameOf = (team, i) => NM[team][i % 12], numOf = (team, i) => NO[team][i % 12];
 const OUT = { 1: 'pitcher', 2: 'catcher', 3: 'first' };
 
 export class Cast {
   constructor({ scene, clips, props, decal = 1 }) { this.scene = scene; this.clips = clips; this.props = props; this.pool = new Map(); this.on = []; this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.me = null; this.bats = []; }
-  // 팀·역할·번호에 맞는 선수 하나(한 번 만든 것은 다시 씀)
-  actor(team, outfit, i) {
-    const k = `${team}:${i}:${outfit === 'batter' ? 'runner' : outfit}`; let a = this.pool.get(k); if (a) return a; const h = (i * 7 + (team === 'home' ? 0 : 5)) % 11;
-    a = new Actor({ clips: this.clips, outfit, team: TEAMS[team], name: team === 'ump' ? '' : nameOf(team, i), num: team === 'ump' ? [12, 34, 5, 41][i] : numOf(team, i), face: (i + (team === 'away' ? 2 : 0)) % 4, tone: TONE[(i * 3 + (team === 'away' ? 1 : 0)) % 5], scale: 0.975 + h * 0.0055, sleeve: i % 3 === 1 ? 0.6 : 0 });
-    this.pool.set(k, a); this.scene.add(a.root); a.show(false); return a;
+  // 자리(slot)마다 선수 모델 하나를 두고, 누가 서는지에 따라 옷만 갈아입힘. i: 명단의 번호
+  actor(slot, team, outfit, i) {
+    const h = (i * 7 + (team === 'home' ? 0 : 5)) % 11, who = `${team}:${i}`, look = { team: TEAMS[team], name: team === 'ump' ? '' : nameOf(team, i), num: team === 'ump' ? [12, 34, 5, 41][i] : numOf(team, i), tone: TONE[(i * 3 + (team === 'away' ? 1 : 0)) % 5], scale: 0.975 + h * 0.0055, sleeve: i % 3 === 1 ? 0.6 : 0 };
+    let a = this.pool.get(slot); if (!a) { a = new Actor({ clips: this.clips, outfit, face: +slot.slice(1) % 2, ...look }); a.who = who; this.pool.set(slot, a); this.scene.add(a.root); a.show(false); } else if (a.who !== who) { a.dress(look); a.who = who; } return a;
   }
-  // o: { order: 타순 번호(타자), me: 1인칭으로 볼 몸 }
+  // o: { order: 타자의 번호, cast: { B, R1, R2, R3 } 명단의 번호 }
   bind(play, o = {}) {
     for (const a of this.on) { a.show(false); a.a.hideHead(false); a.look(null); a.glove(null); } this.on = []; this.play = play; this.map = new Map(); this.o = o; const def = play.state.half === 'top' ? 'home' : 'away', off = def === 'home' ? 'away' : 'home'; this.def = def; this.off = off;
-    for (const n in play.F) this.attach(play.F[n], this.actor(def, OUT[n] || 'fielder', +n - 1), { kind: 'F', no: +n });
-    const ord = o.order ?? 3; for (const r of play.R) this.attach(r.b, this.actor(off, r.id === 'B' ? 'batter' : 'runner', (ord + 9 - r.k + (r.k ? 0 : 9)) % 9), { kind: 'R', r });
-    for (const k in play.U) this.attach(play.U[k], this.actor('ump', play.U[k].outfit, +k), { kind: 'U', k: +k }); this.clearBats(); return this;
+    for (const n in play.F) this.attach(play.F[n], this.actor('F' + n, def, OUT[n] || 'fielder', +n - 1), { kind: 'F', no: +n });
+    const ord = o.order ?? 3; for (const r of play.R) this.attach(r.b, this.actor('R' + r.k, off, r.id === 'B' ? 'batter' : 'runner', o.cast?.[r.id] ?? (ord + 9 - r.k) % 9), { kind: 'R', r });
+    for (const k in play.U) this.attach(play.U[k], this.actor('U' + k, 'ump', play.U[k].outfit, +k), { kind: 'U', k: +k }); this.clearBats(); return this;
   }
   attach(b, a, info) { if (a.held) a.held.visible = false; this.map.set(b, a); this.on.push(a); a.info = info; a.show(true); a.body = null; a.seen = -1; a.gr = null; a.stop(0); a.first = true; if (info.r) a.a.setOutfit(info.r.id === 'B' && info.r.box ? 'batter' : 'runner'); if (info.kind === 'F' || info.kind === 'U') a.look(() => this.ballP); else a.look(() => (a.body.speed > 3 ? null : this.ballP)); return a; }
   of(tag) { for (const [b, a] of this.map) if (b.tag === tag) return a; return null; }

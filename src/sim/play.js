@@ -228,9 +228,12 @@ export class Play {
   }
   runnersThink(first, thrown) {
     if (this.phase !== 'live' || this.dead) return; const L = this.R.filter((r) => !r.out && !r.done && !r.box).sort((a, b) => b.s - a.s); let ahead = 9;
-    for (const r of L) { if (this.user.R === r.id && !this.auto) { ahead = Math.max(r.touched, Math.ceil(r.aim / B - 0.05)); continue; } this.think(r, ahead); ahead = r.through ? 2 : Math.ceil(r.aim / B - 0.05); }
+    for (const r of L) { if (!(this.user.R === r.id && !this.auto)) this.think(r, ahead); ahead = Math.max(r.touched, this.goal(r)); }
   }
-  think(r, ahead) {
+  goal(r) { return r.through ? 1 : Math.round(r.aim / B - 0.1); }                                        // 그 주자가 차지하려는 베이스(리드하느라 조금 나온 것은 치지 않음)
+  aheadOf(r) { const q = this.R.filter((x) => x !== r && !x.out && !x.done && !x.box && (x.k > r.k || x.s > r.s + 0.1)).sort((a, c) => a.s - c.s)[0]; return q ? { q, k: Math.max(q.touched, this.goal(q)) } : null; }
+  think(r, ahead) { this.plan_(r, ahead); if (ahead < 9 && !this.forced(r) && !r.sl && this.goal(r) >= ahead && ahead > r.touched) r.aim = Math.max(r.touched, ahead - 1, 1) * B; }   // 앞 주자가 있는 베이스로는 가지 않음
+  plan_(r, ahead) {
     if (this.o.react?.[r.id] && this.batted && this.t < this.hitT + this.o.react[r.id]) return;                            // 사람이 알아보고 움직이는 데 걸리는 시간만큼 늦게 출발
     const c = this.catchPlan, b = this.ball, fly = b.batted && !this.landed && c?.air && !this.flyCaught, outs = this.outs, base = Math.max(r.touched, r.k), at = (k) => k * B; if (this.pick && b.mode !== 'gone') { if (this.t >= (r.reactAt || 0) && r.touched === r.k && !r.sl) r.aim = at(r.k); return; } if (r.steal && !b.batted && r.touched === r.k) { r.aim = at(r.k + 1); return; } if (this.ifly && !this.landed && !this.flyCaught) { r.aim = at(r.k) + 1.2; return; } const dst = c ? Math.hypot(c.q[0], c.q[1]) : 0; if (r.sl) return;
     if (this.fair === 'foul') { r.aim = at(r.k); return; }
@@ -238,7 +241,7 @@ export class Play {
     if (this.flyCaught) { // 잡힌 뜬공: 돌아가거나, 밟고 있었다면 달릴지 정함
       if (r.k === 0) return; if (!r.retouched) { r.aim = at(r.k); return; } if (r.touched === r.k && r.s <= at(r.k) + 0.6 && r.k + 1 < ahead + (ahead === 9 ? 0 : 0) && this.outs < 3) { const m = this.room(r, r.k + 1); if (m > (r.k === 3 ? -0.05 : 0.35) || this.o.brave?.[r.id]) r.aim = at(r.k + 1); } return; }
     if (r.id === 'B' && this.o.send?.B && this.batRun && !(fly && c && c.slack > 0) && r.touched < 2) { r.through = false; r.round = true; r.aim = at(this.o.send.B); return; }
-    if (r.id === 'B') { if (r.touched < 1) { const m = this.primary > 6 && !fly ? this.room(r, 2) : -1; r.through = !(this.primary > 6); if (!r.through) { r.aim = m > 0.35 ? at(2) : at(1); r.round = true; } else r.aim = B + 5; return; } }
+    if (r.id === 'B') { if (r.touched < 1) { const m = this.primary > 6 && !fly ? this.room(r, 2) : -1; r.through = !(this.primary > 6); if (!r.through) { r.aim = m > 0.35 && ahead > 2 ? at(2) : at(1); r.round = true; } else r.aim = B + 5; return; } }
     else if (fly) { if (outs >= 2) { r.aim = at(Math.min(4, r.k + 1)); if (r.s > at(r.k) + 15) r.aim = at(Math.min(4, r.k + 2)); return; } const deep = dst > (r.k === 3 ? 62 : r.k === 2 ? 82 : 100); r.aim = deep ? at(r.k) : at(r.k) + clamp(dst * 0.11, 2.5, 9.5); r.tagup = deep; return; }
     else if (this.forced(r)) { if (r.aim < at(r.k + 1)) r.aim = at(r.k + 1); if (this.primary <= 6 && r.touched === r.k) return; }
     else if (r.touched === r.k && r.s < at(r.k) + 14) { // 밀리지 않는 주자: 갈까 말까
@@ -255,7 +258,7 @@ export class Play {
     if (r.out || r.done) return this.runnerOff(r, dt);
     if (r.box) { b.step(dt, this.t); return; } if (r.id === 'B' && this.t < r.goT) { b.step(dt, this.t); return; }
     if (r.id === 'B' && !r.off) { b.stop(0.28); b.outfit = 'runner'; r.s = 0; r.off = [b.x, b.y]; b.base = 'Idle'; this.say('batdrop', { at: [b.x, b.y] }); }
-    if (this.user.R === r.id && !this.auto && !this.dead && !r.walkTo) this.userRun(r, dt); else if (this.phase === 'live' && !this.dead && !r.walkTo && (r.think -= dt) <= 0) { r.think = 0.1; const ah = this.R.filter((q) => !q.out && !q.done && !q.box && q.s > r.s + 0.1).sort((a, c) => a.s - c.s)[0]; this.think(r, ah ? Math.ceil(ah.aim / B - 0.05) : 9); }
+    if (this.user.R === r.id && !this.auto && !this.dead && !r.walkTo) this.userRun(r, dt); else if (this.phase === 'live' && !this.dead && !r.walkTo && (r.think -= dt) <= 0) { r.think = 0.1; this.think(r, this.aheadOf(r)?.k ?? 9); }
     const s0 = r.s; let d = r.aim - r.s; const sg = Math.sign(d) || 1, next = sg > 0 ? Math.round(r.aim / B) : Math.round(r.aim / B), last = Math.abs(r.aim - next * B) < 0.2;
     if (r.sl) { // 슬라이딩: 고르게 느려져 베이스에 닿음
       this.slideStep(r, dt);
@@ -332,6 +335,7 @@ export class Play {
     if (this.phase === 'over') return; this.phase = 'over'; const st = this.state; let res; if (this.o.derby && this.batted) { this.result = { state: st, runs: 0, call: 'derby' }; this.say('end', { runs: 0, outs: this.outs }); this.onEnd?.(this.result); return; } if (!this.batted || this.dead === 'balk') { res = this.dead === 'balk' ? R.balk(st) : this.pitchResult(); this.result = res; this.say('end', { runs: res.runs, outs: this.outs }); this.onEnd?.(res); return; }
     if (this.dead === 'home_run') res = { ...R.homeRun(st), call: 'home_run' }; else if (this.dead === 'ground_rule_double') res = { ...R.groundRuleDouble(st), call: this.dead }; else if (this.dead === 'foul') res = { ...R.applyPitch(st, this.bunt ? 'foul_bunt' : 'foul'), runs: 0, call: 'foul' }; else if (this.dead === 'runnerhit') { const b2 = [...st.bases]; b2[this.hitWho - 1] = false; const s2 = { ...st, bases: b2, outs: st.outs + 1, score: { ...st.score } }; res = s2.outs >= 3 ? { state: R.endHalfIfNeeded(s2), runs: 0, call: 'runnerhit' } : { ...R.awardForced(s2), call: 'runnerhit' }; }
     else { // 마지막에 있던 베이스
+      for (const r of [...this.R].sort((a, b) => a.k - b.k)) if (!r.out && !r.done && r.touched && this.R.some((q) => q !== r && q.k > r.k && !q.out && !q.done && q.touched === r.touched)) this.out(r.id, 'tag', this.holder?.no || 0, r.touched, { two: true });      // 한 베이스에 둘이 서면 뒤 주자가 아웃
       for (const r of this.R) if (!r.out && !r.done && r.touched > r.k) this.ev.push({ t: this.t, type: 'reach', who: r.k || 'B', base: r.touched }); res = { ...R.resolvePlay(st, this.ev), call: 'play' }; }
     this.result = res; this.say('end', { runs: res.runs, outs: this.outs }); this.onEnd?.(res);
   }

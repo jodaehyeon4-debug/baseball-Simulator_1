@@ -40,6 +40,7 @@ export class Director {
     const c = this.shot, cam = this.S.cam; if (!c) return; const b = ball || [B / 2, B / 2, 1];
     if (c.cam === 'base') { const [p, f] = BASE_CAM[c.base] || BASE_CAM[1], g = BAG[c.base]; this.set(cam, p, [g[0], g[1], 0.85], f, dt, 3); }
     else if (c.cam === 'high') { const d = clamp(Math.hypot(b[0], b[1]) / 90, 0, 1); this.set(cam, [...uv(-19, 0), 13], [b[0] * 0.92 + 1, b[1] * 0.92 + 1, Math.max(0.5, b[2] * 0.55)], 46 - d * 24, dt, 5); }
+    else if (c.cam === 'cf') this.set(cam, [...uv(112, -10.5), 9.0], [...uv(9.2, -0.1), 0.72], 4.3, dt, 5);                    // 중계 화면: 외야 가운데에서 투수의 등과 타자를 함께 봄
     else if (c.cam === 'plate') this.set(cam, [...uv(5.4, 2.6), 1.25], [...uv(0, 0), 0.95], 36, dt, 4);
     else if (c.cam === 'track') { const a = this.S.cast.of(c.tag); const x = a ? a.x : b[0], y = a ? a.y : b[1], d = Math.hypot(x, y) || 1, s = [y / d, -x / d]; this.set(cam, [x - (x / d) * 9 + s[0] * 5, y - (y / d) * 9 + s[1] * 5, 2.0], [x, y, 1.35], 32, dt, 5); }
     else if (c.cam === 'free' && c.p) this.set(cam, c.p, c.l === 'ball' ? b : c.l, c.f || 36, dt, 5);

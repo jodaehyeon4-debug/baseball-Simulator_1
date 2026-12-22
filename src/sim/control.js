@@ -56,6 +56,8 @@ export const Control = {
     if (I.run === 'go') { r.through = false; r.over = false; r.jog = 1; r.aim = Math.min(4, r.aim > s + 0.5 && r.aim >= fwd * B - 0.1 && fwd * B - s < 11 ? fwd + 1 : fwd) * B; I.run = null; r.goT0 = this.t; this.say('usergo', { base: Math.round(r.aim / B), at: s }); }
     else if (I.run === 'back') { r.through = false; r.aim = Math.max(r.k === 0 ? 1 : 0, back) * B; if (r.k && s <= r.k * B + 0.45) r.aim = r.k * B; I.run = null; this.say('userback', { base: Math.round(r.aim / B), at: s }); }
     else if (I.run === 'stop') { const d = (r.v * Math.abs(r.v)) / (2 * 5.8); r.aim = r.s + d; r.through = false; I.run = null; }
+    { // 앞 주자가 서 있는 베이스로 달려가면 그 앞에서 돌아섬(한 베이스에는 한 명만)
+      const a = this.aheadOf(r), k = this.goal(r); if (a && k >= a.k && a.k > r.k && !this.forced(r) && Math.abs(a.q.v) < 1.5 && Math.abs(a.q.s - a.k * B) < 5 && a.k * B - r.s < 6.5) { r.aim = (a.k - 1) * B; this.say('occupied', { who: r.id, base: a.k }); } }
     r.wantSlide = I.slide === null ? undefined : I.slide || undefined;
   },
 };

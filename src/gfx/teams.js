@@ -9,8 +9,9 @@ export const TEAMS = {
 
 function fitText(g, s, font, size, max) { g.font = font.replace('$', size); const w = g.measureText(s).width; if (w > max) { g.font = font.replace('$', Math.floor((size * max) / w)); } }
 
-export function drawDecal(team, { name = '', num = '', noFront = false } = {}) {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
+// into: 다시 칠할 텍스처(있으면 새로 만들지 않고 그 위에 그림)
+export function drawDecal(team, { name = '', num = '', noFront = false } = {}, into = null) {
+  const c = into ? into.image : document.createElement('canvas'); if (into) c.getContext('2d').reset(); else { c.width = 1024; c.height = 512; } const g = c.getContext('2d');
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   if (team.id !== 'ump') {
     // 가슴 글씨(필기체 + 꼬리)
@@ -40,5 +41,5 @@ export function drawDecal(team, { name = '', num = '', noFront = false } = {}) {
   g.fillStyle = team.main; g.fill(); g.lineWidth = 8; g.strokeStyle = team.id === 'ump' ? '#c8ccd2' : team.accent; g.stroke();
   g.fillStyle = '#fff'; g.font = '30px "Black Han Sans", sans-serif'; g.fillText(team.id === 'ump' ? '심판' : '야구', 0, -22); g.font = '26px Graduate, serif'; g.fillText('2026', 0, 18);
   g.restore();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.premultiplyAlpha = true; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
+  if (into) { into.needsUpdate = true; return into; } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.premultiplyAlpha = true; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
 }
