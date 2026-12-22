@@ -17,7 +17,7 @@
 /* 타순표 */
 .lineup { display: flex; flex-direction: column; width: min(500px, 88vw); background: var(--ink); box-shadow: 0 0 0 1px var(--line); }
 .lineup button { position: relative; display: grid; grid-template-columns: 64px 1fr auto; align-items: center; min-height: clamp(62px, 9.9vh, 80px); text-align: left; padding-right: 20px; } .lineup button + button { box-shadow: inset 0 1px 0 var(--line); }
-.lineup em { align-self: stretch; display: grid; place-items: center; font: 700 38px/1 'Barlow Condensed'; color: var(--dim); background: rgba(244, 241, 232, .055); } .lineup span { padding: 0 14px 2px 18px; } .lineup b { display: block; font: 400 clamp(24px, 2.2vw, 30px)/1.15 'Black Han Sans'; } .lineup small { display: block; font-size: 15.5px; font-weight: 550; color: var(--dim); margin-top: 1px; } .lineup i { font: 750 17px/1 'SUIT'; font-style: normal; white-space: nowrap; }
+.lineup em { align-self: stretch; display: grid; place-items: center; font: 700 38px/1 'Barlow Condensed'; color: var(--dim); background: rgba(244, 241, 232, .055); } .lineup span { padding: 5px 14px 2px 18px; } .lineup b { display: block; font: 400 clamp(24px, 2.2vw, 30px)/1.15 'Black Han Sans'; } .lineup small { display: block; font-size: 15.5px; line-height: 1.3; font-weight: 550; color: var(--dim); margin-top: 1px; } .lineup i { font: 750 17px/1 'SUIT'; font-style: normal; white-space: nowrap; }
 .lineup button:hover, .lineup button:focus-visible { background: var(--team); color: var(--team-ink); outline: none; } .lineup button:hover em, .lineup button:focus-visible em { background: var(--team-ink); color: var(--team); } .lineup button:hover small, .lineup button:focus-visible small { color: #4a2600; }
 
 /* 첫 화면 */
