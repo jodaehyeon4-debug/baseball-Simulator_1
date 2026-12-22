@@ -1,7 +1,7 @@
 // 사람이 맡은 선수: 바깥(게임 화면)이 play.input에 적어 둔 뜻을 몸의 움직임으로 바꾼다.
 // input = { move: [경기장 x, y 방향, 길이 0~1] | null, base: 1~4 | 0, dive, assist: 0(쉬움)·1(보통)·2(어려움), run: 'go'|'back'|'stop'|null, slide }
 import { clamp, yawOf, dist, ss } from './body.js';
-import { B, BAG, CUT, TAU, runTime } from './base.js';
+import { B, BAG, STEP_AT, CUT, TAU, runTime } from './base.js';
 
 export const freshInput = (o = {}) => ({ move: null, base: 0, dive: false, assist: 1, run: null, slide: false, easy: false, ...o });
 
@@ -38,7 +38,7 @@ export const Control = {
     const I = this.input, cut = CUT[f.act?.name] ?? 0; this.guide = null; if (f.act && f.act.t < cut) return; this.holdT ??= this.t;
     if (I.base) {
       const k = I.base, d = dist(f.p, BAG[k]), c = this.F[this.cov?.[k]], o = this.options(f).find((x) => x.k === k), tag = o ? o.tag : false, self = !c || c === f || c.job?.k === 'ball', foot = self || (!tag && (d < 1.6 || (o && o.how === 'foot' && d < 6))); this.lastPick = { t: this.t, k, tag, m: o ? o.m : null, how: foot ? 'foot' : 'throw' };
-      if (foot) { if (f.act) f.stop(0.2); f.want = null; if (tag && o && dist(o.r.b.p, f.p) < 9) f.go(o.r.b.x, o.r.b.y, { near: 0.1 }); else f.go(BAG[k][0], BAG[k][1], { near: 0.05 }); if (d < 0.42 && f.stepped !== k) { f.stepped = k; this.baseTouched(f, k); I.base = 0; } return; }
+      if (foot) { if (f.act) f.stop(0.2); f.want = null; if (tag && o && dist(o.r.b.p, f.p) < 9) f.go(o.r.b.x, o.r.b.y, { near: 0.1 }); else f.go(...STEP_AT(k), { near: 0.05 }); if (d < 0.42 && f.stepped !== k) { f.stepped = k; this.baseTouched(f, k); I.base = 0; } return; }
       this.throwTo(f, k, tag); I.base = 0; return;
     }
     if (I.move && Math.hypot(...I.move) > 0.12) { if (f.act) f.stop(0.22); this.steer(f, null, 2); for (const k of [1, 2, 3, 4]) if (dist(f.p, BAG[k]) < 0.45 && f.stepped !== k) { f.stepped = k; this.baseTouched(f, k); } }
