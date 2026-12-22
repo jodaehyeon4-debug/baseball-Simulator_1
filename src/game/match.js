@@ -94,7 +94,7 @@ export class Match {
     } return this.sit({ hit: { speed: 34, angle: 9, spray: 60, rpm: 1500 }, user: { R: 'R' + k }, tag: `${k}루 주자`, ask: '어떻게 할까요?', goal: this.now() });
   }
   stealing(k) {
-    const r = this.r, m = r() < 0.6 ? 'home' : 'pick'; this.stole = this.at.home; return this.sit({ user: { R: 'R' + k }, tag: `${k}루 주자`, steal: true, move: m, stealTo: k + 1, wait: 1.0 + r() * 1.5, o: { lead: { [k]: k === 1 ? 4.0 : 5.4 }, speed: { ['R' + k]: 8.6 } }, pitch: { type: r() < 0.6 ? 'four' : 'slider', to: [0.05 + r() * 0.2, 0.5 + r() * 0.3] }, ask: '투수가 움직였어요! 뛸까요, 돌아갈까요?', goal: `${k + 1}루를 훔칠 기회예요. 투수를 잘 봐요`,
+    const r = this.r, m = r() < 0.6 ? 'home' : 'pick'; this.stole = this.at.home; return this.sit({ user: { R: 'R' + k }, tag: `${k}루 주자`, steal: true, move: m, stealTo: k + 1, wait: 1.0 + r() * 1.5, o: { lead: { [k]: k === 1 ? 3.5 : 6.7 }, speed: { ['R' + k]: 8.6 } }, pitch: { type: r() < 0.6 ? 'four' : 'slider', to: [0.05 + r() * 0.2, 0.5 + r() * 0.3] }, ask: '투수가 움직였어요! 뛸까요, 돌아갈까요?', goal: `${k + 1}루를 훔칠 기회예요. 투수를 잘 봐요`,
       start(P, g) { P.moveT = P.t; if (P.runner('R' + k).steal) return; if (g.sit.move === 'pick') P.pickoff(k); else P.pitch({ ...g.sit.pitch }); } });
   }
   // 수비: 나에게 오는 공, 또는 내가 베이스에서 공을 받아야 하는 공

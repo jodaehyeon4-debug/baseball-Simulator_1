@@ -25,12 +25,13 @@ export const Control = {
     const m = this.input.move, l = m ? Math.hypot(m[0], m[1]) : 0; if (l < 0.12) return false;
     let dx = m[0] / l, dy = m[1] / l, v = f.vmax * Math.min(1, 0.25 + l * 0.85); this.movedAt ??= this.t;
     if (guide && lv < 2) { const gx = guide.at[0] - f.x, gy = guide.at[1] - f.y, d = Math.hypot(gx, gy), c = d > 0.05 ? (dx * gx + dy * gy) / d : 1; if (d > 0.05 && c > 0.3) { const w = (lv === 0 ? 0.95 : 0.62) * ss(c, 0.3, 0.85); dx += (gx / d - dx) * w; dy += (gy / d - dy) * w; const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n; v = Math.min(v, Math.sqrt(2 * 6.5 * d) + 0.05); } }
+    else if (guide && guide.kind === 'ball') { const gx = guide.at[0] - f.x, gy = guide.at[1] - f.y, d = Math.hypot(gx, gy); if (d < 2.4 && d > 0.05 && (dx * gx + dy * gy) / d > 0.6) v = Math.min(v, Math.sqrt(2 * 6.5 * d) + 0.4); }      // 어려움: 방향은 스스로, 떨어질 곳 앞에서 발을 고르는 것만 도움
     const e = this.ballAt(), fy = yawOf(e[0] - f.x, e[1] - f.y), my = yawOf(dx, dy), a = Math.abs(Math.atan2(Math.sin(my - fy), Math.cos(my - fy))); f.want = [dx * v, dy * v]; f.wantYaw = v < 3.3 && a > 0.6 ? fy : my; return true;
   },
   userField(f, dt) {
     const I = this.input, lv = I.assist, G = (this.guide = this.guideFor(f)); if (f.grab) { f.want = null; return; } if (f.act && !f.act.keep) { if (f.act.t >= (CUT[f.act.name] ?? f.act.dur) - 0.02 && (I.move || G)) f.stop(0.25); else return; }
     if (!this.steer(f, G, lv)) { if (lv === 0 && G) { f.want = null; f.go(G.at[0], G.at[1], { face: G.kind === 'ball' ? G.yaw : undefined, shuffle: 1.4 }); } else { const e = this.ballAt(); f.want = [0, 0]; f.wantYaw = yawOf(e[0] - f.x, e[1] - f.y); } }
-    if (this.ball.mode === 'live' && !this.ball.thrown && !this.ball.pitched) { const ok = this.tryGrab(f, [1.15, 0.95, 0.62][lv] + (I.dive ? 1.7 : lv === 0 && G?.dive ? 1.7 : 0)); if (ok) { I.dive = false; f.want = null; } }
+    if (this.ball.mode === 'live' && !this.ball.thrown && !this.ball.pitched) { const ok = this.tryGrab(f, [1.15, 0.95, 0.72][lv] + (I.dive ? 1.7 : lv === 0 && G?.dive ? 1.7 : 0)); if (ok) { I.dive = false; f.want = null; } }
   },
   // 공을 가진 내 선수
   userHold(f, dt) {

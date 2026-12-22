@@ -1,7 +1,7 @@
 // 내가 수비수: 달려가서 잡고, 느려진 순간에 던질 베이스를 고른다.
 import { B, BAG, BASE_KO, uv } from '../../sim/base.js';
 import { clamp, dist, yawOf } from '../../sim/body.js';
-import { THINK } from './think.js';
+import { THINK, SLOW } from './think.js';
 import { jo } from '../why.js';
 import { MOVE } from '../../gfx/moveinfo.js';
 
@@ -26,9 +26,9 @@ export const Fielder = {
     else if (a === 'dive') { I.dive = true; setTimeout(() => (I.dive = false), 350); }
   },
   pace(g, dt) {
-    const P = g.play, b = g.body, lim = THINK[g.level]; if (P.choice) { if (g.think >= lim) { this.act(g, 'choose', 'step'); return 1; } return g.ask(g.sit.choiceQ || '공을 받았어요! 어떻게 할까요?', lim, dt, 0.05); }
+    const P = g.play, b = g.body, lim = THINK[g.level]; if (P.choice) { if (g.think >= lim) { this.act(g, 'choose', 'step'); return 1; } return g.ask(g.sit.choiceQ || '공을 받았어요! 어떻게 할까요?', lim, dt, SLOW.choose[g.level]); }
     if (b.throwing && b.throwing.t - P.t < 0.05 || P.t - g.relT < 0.09) return 0.3;                 // 공을 놓는 순간은 살짝 느리게: 팔이 눈앞을 지나감
-    if (P.holder === b && !b.throwing && !P.input.base && !tagging(b) && !lowering(b) && P.options(b).some((o) => o.m > -0.5) && g.think < lim) return g.ask('어디로 던질까요?', lim, dt, 0.14); return 1;
+    if (P.holder === b && !b.throwing && !P.input.base && !tagging(b) && !lowering(b) && P.options(b).some((o) => o.m > -0.5) && g.think < lim) return g.ask('어디로 던질까요?', lim, dt, SLOW.throw[g.level]); return 1;
   },
   look(g) {
     const P = g.play, b = g.body, ball = g.S.cast.ballP || P.ballAt(), gb = b.grab; if (P.choice) g.tagAt = P.choice.base; if (P.choice || tagging(b)) { const k = P.choice?.base || g.tagAt || [1, 2, 3, 4].sort((p, q) => dist(BAG[p], b.p) - dist(BAG[q], b.p))[0], r = comer(P, k); if (r) return [r.b.x, r.b.y, P.choice ? 0.9 : 0.35]; } if (gb && gb.t - P.t < 0.5) { g.keep = gb.q[2] > 1.6 ? 0.16 : 0.42; return gb.t - P.t < 0.34 ? gb.q : ball; } if (g.keep > 0 && P.holder === b && !g.asked) return ball;
@@ -67,7 +67,7 @@ export const Fielder = {
     if (P.holder === g.body && P.phase === 'live') { const k = P.input.base; if (k) M.beam(1, BAG[k]); }
   },
   cue(g) {
-    const P = g.play, me = g.body, tg = tagging(me); if (P.choice) return null; if (tg) return '주자의 몸에 글러브를 대요'; const G = P.guide, k = me.throwing?.k || P.input.base; if (P.holder === me && !me.throwing && !P.options(me).length) return P.outs > P.state.outs ? '잡았어요!' : ''; if (P.holder === me && !me.throwing) return typeof k === 'number' && k ? `${jo(BASE_KO[k], '으로/로')} 던져요` : '던질 베이스를 골라요'; if (me.throwing || g.thrown) return ''; if (G?.kind === 'ball') return G.air ? '공이 떨어질 곳으로 달려요' : '공이 오는 길 앞으로 가요'; if (G?.kind === 'base') return `${jo(BASE_KO[G.base], '을/를')} 밟고 공을 받을 준비를 해요`; if (G?.kind === 'cut') return '외야에서 오는 공을 이어 받으러 가요'; return null;
+    const P = g.play, me = g.body, tg = tagging(me); if (P.choice) return null; if (tg) return '주자의 몸에 글러브를 대요'; const G = P.guide, k = me.throwing?.k || P.input.base; if (P.holder === me && !me.throwing && !P.options(me).length) return P.outs > P.state.outs ? '잡았어요!' : ''; if (P.holder === me && !me.throwing) return typeof k === 'number' && k ? `${jo(BASE_KO[k], '으로/로')} 던져요` : '던질 베이스를 골라요'; if (me.throwing || g.thrown) return ''; if (G?.kind === 'ball') { if (G.air) return '공이 떨어질 곳으로 달려요'; const v = P.vel(), q = P.ballAt(); return Math.hypot(v[0], v[1]) < 4 ? '공을 주우러 가요' : (me.x - q[0]) * v[0] + (me.y - q[1]) * v[1] > 0 ? '공이 오는 길 앞으로 가요' : '굴러가는 공을 쫓아가요'; } if (G?.kind === 'base') return `${jo(BASE_KO[G.base], '을/를')} 밟고 공을 받을 준비를 해요`; if (G?.kind === 'cut') return '외야에서 오는 공을 이어 받으러 가요'; return null;
   },
   event(g, e) { const n = g.sit.user.F; if (e.k === 'throw' && e.to === n) { const q = g.play.ballAt(); g.rc = { q: [q[0], q[1]], k: e.base }; g.ch = null; } if (e.by !== n) return; if (e.k === 'choice') { g.think = 0; g.hud.pad.show(null); g.hud.buttons(this.buttons(g)); return; } if (e.k === 'catch') { g.eye.shake = 0.5; g.thrown = false; } if (e.k === 'throw') { g.sel = 0; g.relT = P0(g); g.thrown = g.play.lastPick?.k || e.base || true; g.hud.pad.select(0); } },
 };

@@ -3,7 +3,7 @@ import { uv, ZONE } from '../../sim/base.js';
 import { clamp } from '../../sim/body.js';
 import { sampleAt } from '../../play/physics.js';
 import { Runner, boxCam } from './runner.js';
-import { THINK } from './think.js';
+import { THINK, SLOW } from './think.js';
 
 const S2 = Math.SQRT1_2;
 export const WIN = 1.6;                                                           // 공을 맞힐 창: 홈플레이트 꼭짓점에서 투수 쪽으로 1.6m 앞(타자 눈에 잘 보이는 자리)
@@ -31,7 +31,7 @@ export const Batter = {
   pointer(g, kind, c) { if (g.play.swung && !g.play.sq) return; g.cur = [clamp(c[0], -0.75, 0.75), clamp(c[1], 0.1, 1.75)]; if (kind === 'down' && batting(g.play)) this.act(g, 'swing'); },
   aimU: WIN, facing: () => (Math.PI * 3) / 4 + 0.06,                              // 시작 화면에서 투수 쪽을 봄
   pace(g, dt) {
-    const P = g.play; if (g.sit.third) { if (P.kind === 'strike' && !g.asks_.d3 && P.t > P.contactT + 0.42) { g.asks_.d3 = true; g.asking = { k: 'd3' }; g.think = 0; g.hud.buttons(this.buttons(g)); } if (g.asking) { const L = THINK[g.level]; if (g.think >= L) { g.asking = null; g.dec = 'stay'; g.hud.buttons(null); return 1; } return g.ask(g.sit.ask, L, dt, 0.10); } return P.phase === 'flight' ? 0.8 : 1; }
+    const P = g.play; if (g.sit.third) { if (P.kind === 'strike' && !g.asks_.d3 && P.t > P.contactT + 0.42) { g.asks_.d3 = true; g.asking = { k: 'd3' }; g.think = 0; g.hud.buttons(this.buttons(g)); } if (g.asking) { const L = THINK[g.level]; if (g.think >= L) { g.asking = null; g.dec = 'stay'; g.hud.buttons(null); return 1; } return g.ask(g.sit.ask, L, dt, SLOW.third[g.level]); } return P.phase === 'flight' ? 0.8 : 1; }
     if (driving(P)) return P.t - P.hitT < 0.12 ? 0.3 : 1; if (!batting(P)) return Runner.pace(g, dt); if (P.sq) P.sqAim = this.aimAt(g); if (P.phase !== 'flight') return 1; if (P.swung && P.contact?.kind !== 'miss' && P.t > P.contactT - 0.02) return 0.25; const s = SWING[g.level].slow; return P.crossed ? 1 : s;
   },
   look(g) {

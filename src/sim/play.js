@@ -206,7 +206,9 @@ export class Play {
   footIn(r, k) { const D = Math.abs(k * B - r.s) - (r.sl ? 0.95 : 0.36), v = Math.abs(r.v); return D <= 0 ? 0 : r.sl ? D / Math.max(2.2, v * 0.85) : runTime(D, Math.max(0, r.v * Math.sign(k * B - r.s)), r.vmax); }
   tagStep(f) { // 태그가 닿았나
     const T = f.tagging; if (T && this.t >= T.t) { f.tagging = null; const r = T.r; if (!r.out && !r.done && this.onBase(r) === null && dist(r.b.p, f.p) < 1.9) this.tagOut(r, f); else this.say('tagmiss', { by: f.no, who: r.id }); }
-    const a = f.act; if (f === this.holder && a && a.name === 'TagLow' && a.t >= MOVE.TagLow.tag - 0.06 && a.t < 1.2) { const s = f.at(MOVE.TagLow.tagAt); for (const r of this.R) if (!r.out && !r.done && !r.box && this.onBase(r) === null) { const fp = pathAt(r.s + Math.sign(r.aim - r.s || 1) * (r.sl ? 0.9 : 0.15), r.o * 0.4).p; if (Math.min(dist(fp, s), dist(r.b.p, s)) < 0.52) this.tagOut(r, f); } }
+    const a = f.act; if (f === this.holder && a && a.name === 'TagLow' && !this.choice && !a.tagged) { // 공이 먼저 왔으면 글러브를 낮추고 주자가 들어올 때까지 기다림
+      const k = [1, 2, 3, 4].find((n) => dist(BAG[n], f.p) < 1.7), r = k && this.R.find((x) => !x.out && !x.done && !x.box && Math.abs(x.aim - k * B) < 0.8 && Math.abs(k * B - x.s) < 13 && (k * B - x.s) * x.v > 0), e = r ? this.footIn(r, k) : 0; a.rate = a.t > MOVE.TagLow.tag - 0.13 && e > 0.2 && e < 1.7 ? 0 : 1; }
+    if (f === this.holder && a && a.name === 'TagLow' && a.t >= MOVE.TagLow.tag - 0.06 && a.t < 1.2) { const s = f.at(MOVE.TagLow.tagAt); for (const r of this.R) if (!r.out && !r.done && !r.box && this.onBase(r) === null) { const fp = pathAt(r.s + Math.sign(r.aim - r.s || 1) * (r.sl ? 0.9 : 0.15), r.o * 0.4).p; if (Math.min(dist(fp, s), dist(r.b.p, s)) < 0.52) this.tagOut(r, f); } }
     if (f === this.holder && a && a.name === 'TagLow' && a.t >= MOVE.TagLow.tag - 0.06 && !a.tagged) { a.tagged = true; for (const x of this.races) if (!x.out && !x.ballT && this.t - x.footT < 1.2 && dist(BAG[x.base], f.p) < 1.8) { x.ballT = this.t; x.tag = true; x.by = f.no; } }
   }
 
@@ -253,17 +255,20 @@ export class Play {
     if (r.touched === next - 1 && r.touched > r.k && r.s < at(r.touched) + 6 && r.v > 1 && r.aim < at(next)) { const m = this.room(r, next); if (m < 0.15) r.aim = at(r.touched); }
     if (this.onBase(r) && r.v < 0.5 && !this.forced(r)) { const k = this.onBase(r); if (k < 4 && k + 1 < ahead + (k === 3 ? 9 : 0) && this.ball.mode !== 'held' && this.primary > 6 && this.room(r, k + 1) > 0.7) r.aim = at(k + 1); }
   }
+  // 투수가 서 있는 동안 주자가 몇 걸음 더 나갔다가 들어오기를 되풀이함. 멀리 나온 순간이 견제할 기회
+  dance(r, D) { if (this.t < (r.danceT ?? 0)) return; r.far = !r.far; r.danceT = this.t + (r.far ? D.far : D.near) * (0.8 + this.r() * 0.5); r.aim = r.k * B + r.lead + (r.far ? D.a : -D.a); }
   runnerStep(r, dt) {
     const b = r.b; if (r.walkAt && this.t >= r.walkAt) { r.walkAt = 0; if (r.id === 'B') { r.box = false; r.goT = this.t; } r.aim = r.walkTo * B; }
     if (r.out || r.done) return this.runnerOff(r, dt);
     if (r.box) { b.step(dt, this.t); return; } if (r.id === 'B' && this.t < r.goT) { b.step(dt, this.t); return; }
     if (r.id === 'B' && !r.off) { b.stop(0.28); b.outfit = 'runner'; r.s = 0; r.off = [b.x, b.y]; b.base = 'Idle'; this.say('batdrop', { at: [b.x, b.y] }); }
     if (this.user.R === r.id && !this.auto && !this.dead && !r.walkTo) this.userRun(r, dt); else if (this.phase === 'live' && !this.dead && !r.walkTo && (r.think -= dt) <= 0) { r.think = 0.1; this.think(r, this.aheadOf(r)?.k ?? 9); }
+    const D = this.phase === 'set' && !this.dead && this.o.dance?.[r.id]; if (D) this.dance(r, D);
     const s0 = r.s; let d = r.aim - r.s; const sg = Math.sign(d) || 1, next = sg > 0 ? Math.round(r.aim / B) : Math.round(r.aim / B), last = Math.abs(r.aim - next * B) < 0.2;
     if (r.sl) { // 슬라이딩: 고르게 느려져 베이스에 닿음
       this.slideStep(r, dt);
     } else {
-      const vm = r.vmax * (r.jog || 1); let vt = sg * vm; if (!r.through || r.touched >= 1 && r.s > B + 0.5) vt = sg * Math.min(vm, Math.sqrt(2 * 5.8 * Math.abs(d))); if (Math.abs(d) < 0.03) { vt = 0; }
+      const vm = D ? 2.3 : r.vmax * (r.jog || 1); let vt = sg * vm; if (!r.through || r.touched >= 1 && r.s > B + 0.5) vt = sg * Math.min(vm, Math.sqrt(2 * 5.8 * Math.abs(d))); if (Math.abs(d) < 0.03) { vt = 0; }
       if (Math.abs(vt) > Math.abs(r.v) || vt * r.v < 0) r.v += (vt - r.v) * (1 - Math.exp(-dt / (vt * r.v < 0 ? 0.30 : this.pick && sg < 0 ? 0.36 : TAU))); else r.v = vt; const mv = r.v * dt; r.s += Math.abs(mv) > Math.abs(d) && Math.sign(mv) === sg ? d : mv;
       // 미끄러져 들어가기
       if (last && next >= 2 && sg > 0 && d < 3.3 && d > 2.2 && r.v > 5.2 && (r.wantSlide ?? this.close(r, next))) { r.sl = { t: 0, T: 0.62, s0: r.s, s1: next * B - 0.62, head: false }; b.play('Slide', { blend: 0.14, hold: true, keep: true }); this.say('slide', { who: r.id, base: next }); }
@@ -320,7 +325,8 @@ export class Play {
   derbyStep(E, tb) {
     if (this.drive) return; const L = E.firstLand, F_ = E.overFence, P_ = E.hitPole, O = E.outOfPlay; if (F_ && tb >= F_.t && !this.over_) { this.over_ = true; this.fair = 'fair'; this.say('dead', { why: 'home_run' }); }
     if (P_ && tb >= P_.t && !this.over_) { this.over_ = true; this.fair = 'fair'; this.say('dead', { why: 'home_run' }); } const at = L && tb >= L.t ? L : O && tb >= O.t && !this.over_ ? O : this.over_ && tb >= (F_ || P_).t + 1.5 ? this.ball.tr.end : null; if (!at) return;
-    if (!this.over_) { this.landed = true; this.judgeFair(); this.fair = at.x > -0.05 && at.y > -0.05 ? 'fair' : 'foul'; this.say('land', { at: [at.x, at.y] }); } this.drive = { at: [at.x, at.y], d: Math.hypot(at.x, at.y), fair: this.fair, hr: !!this.over_ }; this.endAt = this.t + 1.0;
+    if (!this.over_) { // 땅볼은 앞으로 굴러갈 길까지 내다보고 가림
+      this.landed = true; const end = E.settled || this.ball.tr.end, why = { firstLand: [at.x, at.y], hitBase: !!E.hitBase, passedBase: E.passedBase?.side, settled: [end.x, end.y] }; this.fair = R.fairFoul(why); this.say(this.fair, { why }); this.say('land', { at: [at.x, at.y] }); } this.drive = { at: [at.x, at.y], d: Math.hypot(at.x, at.y), fair: this.fair, hr: !!this.over_ }; this.endAt = this.t + 1.0;
   }
   passedInfielder(q) { const D = Math.hypot(q[0], q[1]); return [3, 4, 5, 6].some((n) => { const f = this.F[n], d = Math.hypot(f.x, f.y), k = d / D; return D > d + 0.6 && dist([q[0] * k, q[1] * k], f.p) < 2.0; }); }
   runnerHit(r, q) { // 타구가 주자에게 맞음
