@@ -95,7 +95,7 @@ export class Game {
   watch() { this.S.cast.setMe(null); this.net(false); this.dir.cut = true; }
   // 플레이가 끝나고 심판이 판정하면 그 심판을 바라봄
   calling(P) { const c = this.callU, u = c && P.U[c.u]; return u && this.sit.user?.U === undefined && !this.asked && !this.sit.quick && P.t - c.t < 1.3 && (P.ball.mode !== 'held' || c.t >= P.ball.t - 0.02) && (P.endAt || P.dead || P.batted && P.holder && !P.options(P.holder).length) ? [u.x, u.y, 1.25] : null; }
-  guides(P) { const M = this.marks; M.landing(null); M.goal(null); M.way(null); for (let i = 0; i < 4; i++) M.beam(i, null); if (this.mode === 'brief' || this.mode === 'verdict') return; if (!P.dead || this.sit.user?.U !== undefined) this.role?.guides?.(this, M); }
+  guides(P) { const M = this.marks; M.landing(null); M.goal(null); M.way(null); for (let i = 0; i < 4; i++) M.beam(i, null); if (this.mode === 'brief' || this.mode === 'verdict') return; if (!P.dead || this.sit.user?.U !== undefined) this.role?.guides?.(this, M); else { M.zone(null); for (const k of ['aim', 'meet', 'mit']) M.ring(k, null); } }
   event(e) { if (e.k === 'call' && e.clip) this.callU = { u: e.u, t: this.play.t }; this.hud.event(e, this); this.sit.on?.(e, this.play, this); if (e.k === 'hit') this.eye.shake = this.sit.user?.R === 'B' ? 1.2 : 0.2; this.role?.event?.(this, e); }
 
   // ── 끝: 다시 보기와 풀이 ──

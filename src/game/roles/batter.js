@@ -19,7 +19,7 @@ export const Batter = {
   aim: true, pad: 'view', padWhen: (g) => !batting(g.play),
   buttons(g) {
     const s = g.sit, P = g.play, W = { a: 'swing', t: '휘두르기', k: 'Space', c: 'hot' }; if (s.third) return g.asking ? [{ a: 'stay', t: '서 있기', k: 'S', c: 'big' }, { a: 'go', t: '1루로 뛰기', k: 'W', c: 'big hot' }].map((b) => ({ ...b, big: true })) : P.kind && !P.d3 ? null : P.d3 && g.dec === 'go' ? Runner.buttons(g) : null;
-    return driving(P) ? null : !batting(P) ? (P.d3 ? [{ a: 'go', t: '1루로 뛰기', k: 'W', c: 'hot' }] : Runner.buttons(g)) : P.o.derby ? [W] : s.bunt ? [{ ...W, c: 'dim' }, { a: 'bunt', t: P.sq ? '방망이 빼기' : '번트', k: 'B', c: 'hot' }] : [{ a: 'bunt', t: '번트', k: 'B', c: 'dim' }, W];
+    return driving(P) || P.awarded ? null : !batting(P) ? (P.d3 ? [{ a: 'go', t: '1루로 뛰기', k: 'W', c: 'hot' }] : Runner.buttons(g)) : P.o.derby ? [W] : s.bunt ? [{ ...W, c: 'dim' }, { a: 'bunt', t: P.sq ? '방망이 빼기' : '번트', k: 'B', c: 'hot' }] : [{ a: 'bunt', t: '번트', k: 'B', c: 'dim' }, W];
   },
   key(g, c) { if (g.sit.third && g.asking) return c === 'KeyW' || c === 'ArrowUp' || c === 'Space' ? ['go'] : c === 'KeyS' || c === 'ArrowDown' ? ['stay'] : undefined; if (!batting(g.play)) return Runner.key(g, c); if (c === 'Space' || c === 'Enter') return ['swing']; if (c === 'KeyB') return ['bunt']; },
   act(g, a) {
@@ -42,7 +42,7 @@ export const Batter = {
   camKey: (g) => (batting(g.play) || driving(g.play) ? 'bat' : 'run'),
   out(g) {
     const P = g.play; if (g.sit.third) return g.dec === 'go' && P.d3 ? Runner.out(g) : g.backs.bat && !(P.kind && P.t > P.contactT + 0.36) ? boxCam(P) : (P.kind && !g.asks_.turn && (g.asks_.turn = 1, g.over_.reset()), null); const near = P.batted ? P.t - P.hitT < 0.75 : P.swung && P.t - (P.contactT ?? P.t) < 1.0, fly = driving(P) ? Math.max(34, Math.min(50, this.fov(g))) : 50;
-    if (g.backs.bat && !(P.d3 || P.awarded) || driving(P) || P.batted && !P.bunt && near) { if (!P.batted) return boxCam(P); return driving(P) || near ? boxCam(P, fly) : Runner.out(g); }
+    const slow = P.awarded && Math.abs(P.runner('B')?.v || 0) < 0.4; if (g.backs.bat && !(P.d3 || P.awarded && !slow) || driving(P) || P.batted && !P.bunt && near) { if (!P.batted) return boxCam(P); return driving(P) || near ? boxCam(P, fly) : Runner.out(g); }
     return !P.batted && batting(P) && P.swung && !P.sq && near ? { ...boxCam(P), k: 17 } : batting(P) ? null : Runner.out(g);
   },
   rate(g) { const P = g.play; if (driving(P)) return 11; return batting(P) ? (P.crossed ? 3 : 7) : P.t - P.hitT < 0.5 ? 13 : Runner.rate(g); },
@@ -58,5 +58,5 @@ export const Batter = {
   show(P, g) { const tr = P.pitchTr, L = []; if (!tr) return; const S = P.truth?.zone, T = P.contactT - P.pitchT0; for (let i = 0; i <= 26; i++) { const q = sampleAt(tr, T * (0.5 + 0.5 * (i / 26))); L.push([q.x, q.y, q.h]); } g.marks.zone(ZONE, 0.95); g.marks.trail(L, '#ffffff', S ? '#ff8b2c' : '#4fc3ff'); },
   hello: (g) => g.sit.goal,
   cue(g) { const P = g.play; if (g.sit.third) return g.dec === 'go' && P.d3 ? '1루까지 달려요!' : null; if (driving(P)) return ''; if (P.sq && batting(P)) return '번트 자세예요. 방망이를 공이 오는 길에 대요'; if (P.d3 && !P.runner('B')?.go1) return '포수가 공을 놓쳤어요. 지금 1루로 뛰어요!'; if (P.awarded) return P.hbp ? '몸에 맞았어요. 1루로 걸어가요' : '볼넷! 1루로 걸어가요'; if (!batting(P)) return Runner.cue(g); return null; },
-  event(g, e) { if (g.sit.third) return; if (e.k === 'hit' && g.play.o.derby) { g.hud.buttons(null); return; } if (e.k === 'swing' && e.user) { if (e.kind !== 'miss') g.eye.shake = 0.5; } if (e.k === 'hit' || e.k === 'strike' && g.play.d3) { g.in.mode = 'move'; g.hud.buttons(this.buttons(g)); g.hud.pad.show('view'); } },
+  event(g, e) { if (g.sit.third) return; if (g.play.awarded && g.awd !== g.play) { g.awd = g.play; g.hud.buttons(null); } if (e.k === 'hit' && g.play.o.derby) { g.hud.buttons(null); return; } if (e.k === 'swing' && e.user) { if (e.kind !== 'miss') g.eye.shake = 0.5; } if (e.k === 'hit' || e.k === 'strike' && g.play.d3) { g.in.mode = 'move'; g.hud.buttons(this.buttons(g)); g.hud.pad.show('view'); } },
 };

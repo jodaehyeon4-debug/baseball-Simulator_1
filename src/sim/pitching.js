@@ -28,7 +28,7 @@ export const foulHit = (r) => (r() < 0.55 ? { speed: 27 + r() * 9, angle: 38 + r
 export const Pitching = {
   // p: { type, to: [가로(1루 쪽 +), 높이], form, kmh, left, swing: { clip, hit } | { clip, miss: true }, hbp, pass: { dx, sp, lost(포수가 공을 찾는 시간) }, steal: [1, 2], jump }
   pitch(p = {}) {
-    const P = PITCHES[p.type || 'four'], b = this.F[1], form = p.form || this.o.form || 'Pitch_A', m = MOVE[form]; this.p = { type: 'four', to: [0, 0.8], form, ...p }; this.phase = 'windup'; b.left = !!p.left;
+    const P = PITCHES[p.type || 'four'], b = this.F[1], form = p.form || this.o.form || 'Pitch_A', m = MOVE[form]; this.p = { type: 'four', to: [0, 0.8], form, ...p }; this.phase = 'windup'; if (p.hbp && this.batter) this.p.to = [this.bodySide() * Math.max(0.6, Math.abs(this.p.to[0])), clamp(this.p.to[1], 0.55, 1.35)]; b.left = !!p.left;
     b.play(form, { hold: true, keep: false, blend: 0.3 }); b.vx = b.vy = 0; this.windT = this.t; this.relT = this.t + m.release;
     const from = b.at(m.hand), to = [...uv(p.u ?? 0.30, this.p.to[0]), this.p.to[1]], kmh = p.kmh || P.kmh + (FORM[form]?.kmh || 0), a = aimWithSpin(from, to, (kmh / 3.6) * 1.045, spinFor(this.p.type, p.left, form)); this.pt = { from, to, ...a, kmh }; this.contactT = this.relT + a.T;
     const w = MOVE[p.swing?.clip || this.swingClip]; this.swingT = this.batter && w && !p.hbp && !this.sq ? this.contactT - w.contact + (p.swing?.off || 0) : undefined; this.loaded = !!this.sq; this.swung = this.took = false; this.crossed = false;
@@ -107,13 +107,14 @@ export const Pitching = {
     if (sw && !sw.user) { if (b.act.t >= w.launch) { this.swung = true; this.say('swing', { kind: sw.hit ? 'fair' : 'miss' }); } }
     else if (b.act.t >= w.contact - 0.22) { b.act.rate = 0; if (this.t > this.contactT + (this.user.R === 'B' ? 0.03 : -0.05)) { this.took = true; b.play('Take_' + clip.slice(6), { blend: 0.4 }); b.base = 'Rest'; } }           // 참음: 다리를 디딘 채 멈췄다가 앞발을 거두고 방망이를 내림
   },
+  bodySide() { return this.batter?.b.left ? 1 : -1; },                                                                                              // 타자의 몸이 있는 쪽(1루 쪽이 +)
   judgePitch() { // 공이 스트라이크 존을 지났나
     const tr = this.ball.tr, z = this.o.zone || ZONE, land = tr.events.firstLand?.t ?? 1e9; let inz = false, bounced = false; const tb = this.t - this.ball.t0;
     for (let s = Math.max(0.1, tb - 0.03); s < tb + 0.03; s += 1 / 800) { const q = sampleAt(tr, s), u = (q.x + q.y) * S2, v = (q.x - q.y) * S2; if (u > 0.432 || u < 0) continue; if (s > land) { bounced = true; break; } if (Math.abs(v) <= 0.2159 - Math.max(0, 0.216 - u) + 0.0366 && R.inStrikeZone({ x: v, z: q.h }, z)) inz = true; }
     return { x: this.p.to[0], z: this.p.to[1], zone: inz && !bounced, bounced, swung: this.swung };
   },
   hitBatter() {
-    this.hbp = true; const v = this.vel(this.t - 0.02), q = this.ballAt(); this.live(simulate(q, [-v[0] * 0.10, -v[1] * 0.10, 1.4], { maxT: 6 })); this.ball.loose = true; this.landed = true; this.truth = { ...this.judgePitch(), zone: false, swung: this.swung };
+    this.hbp = true; if (this.batter) this.batter.b.base = 'Rest'; const v = this.vel(this.t - 0.02), q = this.ballAt(); this.live(simulate(q, [-v[0] * 0.10, -v[1] * 0.10, 1.4], { maxT: 6 })); this.ball.loose = true; this.landed = true; this.truth = { ...this.judgePitch(), zone: false, swung: this.swung };
     this.kind = this.swung ? 'strike' : 'hbp'; this.say(this.kind, { hbp: true, swung: this.swung }); this.dead = this.kind === 'hbp' ? 'hbp' : 'dead_strike'; if (this.dead === 'hbp') this.award({ B: 1 }, 1.9); this.endAt = this.t + (this.dead === 'hbp' ? 5.0 : 2.2);
   },
   // 볼데드 뒤 안전하게 걸어가는 베이스. 밀리는 주자는 저절로 함께 감. to: { B: 1, R1: 2 … }

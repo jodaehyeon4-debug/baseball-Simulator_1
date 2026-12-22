@@ -44,7 +44,8 @@ export const Pitcher = {
     const P = g.play, s = g.sit, form = g.form || s.form || 'Pitch_A'; g.hud.types?.(null); g.mode = 'live'; g.pitched = true; g.held = true; g.aimTo = [...g.spot]; P.pitch({ ...s.pitch, type: g.ptype, to: [...g.spot], form, left: s.leftP, steal: s.steal, jump: s.jump }); g.hud.buttons(g.in.touch && g.level ? [{ a: 'down', t: '놓기', c: 'hot' }] : null); g.hud.prompt(g.level ? '고리가 겹칠 때 손을 떼요' : '던지는 중이에요', s.tag);
     P.onRelease = () => { // 손을 놓는 때가 어긋난 만큼 빗나감: 빠르면 높게, 늦으면 낮게
       const e = g.level === 0 ? 0 : g.relE ?? 1.1, r = P.r, sc = [0.015, 0.032, 0.048][g.level], k = clamp(e, -1.4, 1.4), hard = PITCHES[g.ptype].kmh > 138 ? 1 : 1.25, w = Math.max(0, Math.abs(k) - 0.25), to = [g.aimTo[0] + (r() + r() - 1) * 1.6 * sc * hard - w * 0.05, Math.max(0.03, g.aimTo[1] + (r() + r() - 1) * 1.6 * sc * hard - Math.sign(k) * w * 0.36)]; P.aimPitch(to); P.F[2].show = null; g.hud.buttons(null);
-      const seen = (g.seen ||= []), sw = s.bat === 'take' ? null : s.swing || aiSwing(P, { seen, skill: s.skill ?? [0.2, 0.5, 0.8][g.level] }); if (sw) P.p.swing = { ...sw }; else P.p.swing = undefined; seen.push({ type: g.ptype, kmh: P.pt.kmh, to });
+      const seen = (g.seen ||= []), sw = s.bat === 'take' ? null : s.swing || aiSwing(P, { seen, skill: s.skill ?? [0.2, 0.5, 0.8][g.level] }); if (sw) P.p.swing = { ...sw }; else { P.p.swing = undefined; if (P.batter && s.bat !== 'take' && to[0] * P.bodySide() > 0.55 && to[1] > 0.3 && to[1] < 1.65) P.p.hbp = true; }                          // 몸 쪽으로 너무 깊으면 타자가 맞음
+      seen.push({ type: g.ptype, kmh: P.pt.kmh, to });
     };
   },
   let(g) { const P = g.play, e = (P.t - (P.relT - EARLY)) / TIME[g.level]; g.held = false; g.relE = e; const a = Math.abs(e); g.hud.prompt(a < 0.28 ? '딱 좋아요!' : e < 0 ? '조금 일러서 공이 높아져요' : '조금 늦어서 공이 낮아져요', g.sit.tag); g.snd?.play(a < 0.28 ? 'good1' : 'tick'); },

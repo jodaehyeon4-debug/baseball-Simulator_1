@@ -14,7 +14,7 @@ const EASE = { early: '조금 빨랐어요', late: '조금 늦었어요', aim: '
 const hw = 0.2525, inZone = (r, m = 0.05) => [(r() - 0.5) * 2 * (hw - m), 0.5 + m + r() * (0.55 - 2 * m)], outZone = (r, a = 0.09, b = 0.24) => { const k = a + (b - a) * r(), q = Math.floor(r() * 4); return q === 0 ? [hw + k, 0.6 + r() * 0.4] : q === 1 ? [-hw - k, 0.6 + r() * 0.4] : q === 2 ? [(r() - 0.5) * 0.3, 1.09 + k] : [(r() - 0.5) * 0.3, 0.46 - k]; };
 const TY = [['four', 'four', 'change'], ['four', 'four', 'slider', 'change', 'curve'], ['four', 'two', 'slider', 'curve', 'split', 'cutter', 'change']];
 // 다음에 던질 공. 볼이 많으면 존으로, 스트라이크가 많으면 벗어나게
-export function nextPitch(s, i, st_, lv) { const r = rng(s.seed * 31 + i * 7919 + 5); r(); const p = [0.68, 0.58, 0.5][lv] + st_.balls * 0.08 - st_.strikes * 0.12, z = r() < p, T = TY[lv], type = T[Math.floor(r() * T.length)]; return { type, to: z ? inZone(r, 0.04) : outZone(r), kmh: undefined, zone: z }; }
+export function nextPitch(s, i, st_, lv) { const r = rng(s.seed * 31 + i * 7919 + 5); r(); const p = [0.68, 0.58, 0.5][lv] + st_.balls * 0.08 - st_.strikes * 0.12, z = r() < p, T = TY[lv], type = T[Math.floor(r() * T.length)]; const q = { type, to: z ? inZone(r, 0.04) : outZone(r), kmh: undefined, zone: z }; return i > 0 && r() < 0.012 ? { ...q, type: 'four', zone: false, hbp: true } : q; }                              // 아주 가끔은 몸 쪽으로 빠져 타자를 맞힘
 // 공 하나가 끝났을 때의 말
 export function pitchSay(P) {
   const k = P.kind, c = P.contact, T = P.truth, st_ = P.state; if (P.dead === 'foul') return P.bunt && st_.strikes === 2 ? null : [c?.why ? EASE[c.why] || '파울' : '파울', st_.strikes === 2 ? '투 스트라이크에서는 파울을 쳐도 그대로예요' : '파울은 스트라이크 하나로 세요'];
