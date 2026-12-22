@@ -136,7 +136,7 @@ export const Pitching = {
   // 견제: 투수판에 발을 댄 채 베이스로 던짐. fake: 던지는 시늉만
   pickoff(k, { fake = false } = {}) {
     if (this.phase === 'windup') return this.balk('start'); const r = this.runner('R' + k), f = this.F[1]; if (this.phase !== 'set' || !r) return false; this.cov = { 1: 3, 2: this.o.cover2 || 6, 3: 5, 4: 2 };
-    if (fake) { const b = BAG[k]; f.yaw = yawOf(b[0] - f.x, b[1] - f.y); f.play('ThrowSide', { from: 0.04, rate: 0.7, blend: 0.18, hold: true }); this.later(0.38, () => { f.act && (f.act.rate = 0); f.stop(0.4); }); if (k !== 2) this.later(0.3, () => this.balk('fake')); else { this.say('fake', { base: k }); this.endAt = this.t + 1.4; this.kind = 'fake'; } return true; }
+    if (fake) { const b = BAG[k]; f.play('ThrowSide', { from: 0.04, rate: 0.7, blend: 0.18, hold: true, yaw: yawOf(b[0] - f.x, b[1] - f.y), center: true }); this.later(0.38, () => { f.act && (f.act.rate = 0); f.stop(0.4); }); if (k !== 2) this.later(0.3, () => this.balk('fake')); else { this.say('fake', { base: k }); this.endAt = this.t + 1.4; this.kind = 'fake'; } return true; }
     this.phase = 'live'; this.noBat = true; this.pick = k; this.hitT = this.t; this.fair = 'live'; this.primary = 1; for (const n in this.F) { this.F[n].readyAt = this.t + 0.12; this.F[n].job = null; } this.F[this.cov[k]].job = { k: 'base', base: k }; f.yaw = yawOf(BAG[k][0] - f.x, BAG[k][1] - f.y); this.say('pickoff', { base: k }); r.reactAt = this.t + (this.o.wake ?? 0.24); this.throwTo(f, k, true); return true;
   },
   // 사람이 주자일 때 도루: 투수가 움직이기 전에 뛰면 투수가 1루로 던짐

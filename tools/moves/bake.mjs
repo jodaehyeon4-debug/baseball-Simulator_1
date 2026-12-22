@@ -56,6 +56,7 @@ for (const [name, c] of Object.entries(clips)) {
   if (!c.loop && !c.speed) { o.anc = []; for (let t = 0; ; t += 0.1) { const e = Math.min(t, o.dur); at(c, e); const p = S2.pos(I.pelvis, V()), l = S2.pos(I.ball_l, V()), r = S2.pos(I.ball_r, V()); o.anc.push([(p.x + (l.x + r.x) / 2) / 2, -(p.y + (l.y + r.y) / 2) / 2].map((v) => +v.toFixed(2))); if (t >= o.dur) break; } }
   if (o.catch !== undefined) { at(c, o.catch); o.glove = spot('hand_l', SPOT.pocket); }
   if (o.tag !== undefined) { at(c, o.tag); o.tagAt = spot('hand_l', SPOT.pocket); }
+  if (name === 'SlideHead') { o.tip = []; for (let t = 0; ; t += 0.05) { const e = Math.min(t, o.dur); at(c, e); o.tip.push([S2.pos(I.pelvis, V()), V(0, 0.17, 0).applyQuaternion(S2.quat(I.hand_r, new THREE.Quaternion())).add(S2.pos(I.hand_r, V()))].map((v) => +(-v.y).toFixed(2))); if (t >= o.dur) break; } }                 // 0.05초마다 골반과 뻗은 손끝이 앞으로 얼마나 나갔는지
   if (o.release !== undefined) { at(c, o.release); o.hand = spot('hand_r', [0, 0.115, 0.045]); }
   if (o.contact !== undefined && name.startsWith('Swing')) { at(c, o.contact); const g = (24 * Math.PI) / 180, d = [-Math.cos(g), Math.sin(g), 0], k = [0, 0.082, 0.03]; o.knob = spot('hand_l', k.map((v, i) => v - d[i] * 0.075)); o.bat = spot('hand_l', k.map((v, i) => v + d[i] * (0.70 - 0.075))); }
   info[name] = o;

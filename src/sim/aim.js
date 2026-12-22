@@ -13,6 +13,6 @@ export function aimThrow(from, to, speed, rpm = 1500) {
 }
 // 정해진 시간 T에 맞춰 닿게(받는 사람이 늦으면 조금 띄워 던짐)
 export function lobThrow(from, to, T) {
-  const D = Math.hypot(to[0] - from[0], to[1] - from[1]); let lo = Math.max(5, (D / T) * 0.8), hi = 46, r = aimThrow(from, to, hi); if (r.T >= T) return r;
+  const D = Math.hypot(to[0] - from[0], to[1] - from[1]); let lo = Math.max(3.4, (D / T) * 0.8), hi = 46, r = aimThrow(from, to, hi); if (r.T >= T) return r;
   for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; r = aimThrow(from, to, m); if (!r.ok || r.T > T) lo = m; else hi = m; } return aimThrow(from, to, hi);
 }

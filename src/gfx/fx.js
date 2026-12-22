@@ -40,7 +40,7 @@ export class Fx {
     // 몸: 달릴 때 차는 흙, 미끄러질 때의 흙보라
     if (dt > 0) for (const [o, x] of cast.map) {
       const near = Math.hypot(cam.position.x - o.x, cam.position.z + o.y); if (near > 34) continue; const n = o.act?.name || '', v = Math.hypot(o.vx, o.vy); let S = this.steps.get(o); if (!S) this.steps.set(o, (S = { ph: 0, t: 0 }));
-      if ((n.startsWith('Slide') && n !== 'SlideUp' && v > 1.2) || (n === 'Dive' && o.act.t > 0.42 && v > 1)) { S.t += dt; const step = 0.028; while (S.t > step) { S.t -= step; const u = v || 1, back = n === 'Dive' ? 0.9 : -0.35; this.puff([o.x + (o.vx / u) * back + (Math.random() - 0.5) * 0.4, o.y + (o.vy / u) * back + (Math.random() - 0.5) * 0.4, 0.02], { n: 1, dir: [o.vx * 0.22, o.vy * 0.22, 0.75], spread: 0.55, size: [0.13, 0.62], life: 0.95 }); } }
+      if ((n.startsWith('Slide') && n !== 'SlideUp' && v > 1.2 && (n !== 'SlideHead' || o.act.t > 0.3)) || (n === 'Dive' && o.act.t > 0.42 && v > 1)) { S.t += dt; const step = 0.028; while (S.t > step) { S.t -= step; const u = v || 1, back = n === 'Dive' ? 0.9 : n === 'SlideHead' ? 0.95 : -0.35; this.puff([o.x + (o.vx / u) * back + (Math.random() - 0.5) * 0.4, o.y + (o.vy / u) * back + (Math.random() - 0.5) * 0.4, 0.02], { n: 1, dir: [o.vx * 0.22, o.vy * 0.22, 0.75], spread: 0.55, size: [0.13, 0.62], life: 0.95 }); } }
       else if (v > 4.6 && !n.startsWith('Slide') && near < 24) { const ph = x.phase, hit = (S.ph < 0.5 && ph >= 0.5) || (S.ph > 0.8 && ph < 0.3); S.ph = ph; if (hit && surfaceAt(o.x, o.y) !== 'grass') this.puff([o.x, o.y, 0.02], { n: 2, dir: [-o.vx * 0.12, -o.vy * 0.12, 0.45], spread: 0.3, size: [0.04, 0.2], life: 0.42 }); }
     }
     if (this.dirty) { for (const x of this.at) x.needsUpdate = true; this.dirty = false; }

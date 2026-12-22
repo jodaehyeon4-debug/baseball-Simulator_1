@@ -115,6 +115,12 @@ export class Actor {
     let dl = 0, dr = 0, rs = 0; const m1 = (x) => ((x % 1) + 1) % 1; for (const [c, w] of list) { const F = STEP[c.name], W = w; dl += W * m1(F.l[1] - F.l[0]); dr += W * m1(F.r[1] - F.r[0]); rs += W * m1(F.r[0] - F.l[0]); }
     // 뛰기 시작할 때: 뒤에 있는 발로 땅을 밀며 나가도록 걸음의 처음을 맞춤
     if (!this.mode.startsWith('loco') && v > 0.05) { const s = this.a.solver, d = (c) => { const q = s.pos(this.I['ball_' + c], t1); return (q.x * l - q.y * f) / v; }, L0 = d('l') < d('r'); this.phase = (mirror ? !L0 : L0) ? dl * 0.4 : rs + dr * 0.4; }
+    // 베이스를 밟을 때가 다가오면 보폭을 조금씩 늘이거나 줄여서 발 하나가 꼭 그 자리에 떨어지게 함
+    const M = this.body?.mark, go = M && rate > 0 && M.d > 0.02 && M.d < 11 ? (M.d / this.a.scale) * (rate / v) : 0;
+    if (go > 0) {
+      const r = this.mc > 0 && this.mk === M.k ? this.mc / go : 0; if (r < 0.74 || r > 1.35) { this.mk = M.k; let best = 9; for (let i = 0; i < 6; i++) for (const p of [i - this.phase, i + rs - this.phase]) { if (p < 0.02) continue; const e = Math.abs(Math.log(p / go)); if (e < best) { best = e; this.mc = p; } } }
+      rate *= clamp(this.mc / go, 0.76, 1.32); this.mc -= rate * dt;
+    } else this.mc = 0;
     this.phase = (((this.phase + rate * dt) % 1) + 1) % 1; const cl = this.phase < dl, cr = m1(this.phase - rs) < dr; this.ct = mirror ? (cl ? 2 : 0) | (cr ? 1 : 0) : (cl ? 1 : 0) | (cr ? 2 : 0); let acc = 0, first = true;
     for (const [c, w] of list) { if (w < 0.01) continue; const s = m1(this.phase + STEP[c.name].l[0]) * c.dur; if (first) { c.sample(s, out); acc = w; first = false; } else { c.sample(s, this.B); acc += w; out.blend(this.B, w / acc); } }
     if (mirror) this.flip(out);

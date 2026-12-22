@@ -26,9 +26,9 @@ export class Body {
   place(x, y, yaw = this.yaw) { this.x = x; this.y = y; this.yaw = yaw; this.vx = this.vy = 0; this.act = null; this.goal = null; this.slide = null; return this; }
 
   // 동작 시작. 앞 동작에서 옮겨 간 몸 자리를 이어받아 튀지 않게 함
-  play(name, { from = 0, rate = 1, blend = 0.2, mirror = false, hold = false, keep = false, root = null } = {}) {
-    const m = MOVE[name]; if (!m) throw new Error('없는 동작 ' + name);
-    if (this.act && !keep) { const a = anchor(this.act.name, this.act.t, this.act.mirror), b = anchor(name, from, mirror), o = this.at([a[0] - b[0], a[1] - b[1]], this.yaw, 0, 0); this.x += o[0]; this.y += o[1]; }
+  play(name, { from = 0, rate = 1, blend = 0.2, mirror = false, hold = false, keep = false, root = null, yaw, center = false } = {}) {
+    const m = MOVE[name]; if (!m) throw new Error('없는 동작 ' + name); const y0 = this.yaw; if (yaw !== undefined) this.yaw = yaw;                 // yaw: 이 동작을 할 방향(돌아서며 시작할 때 몸의 중심이 옆으로 밀리지 않게 함께 셈함). center: 서 있다가 시작할 때도 중심을 그 자리에 둠
+    if ((this.act || center) && !keep) { const a = this.act ? this.at(anchor(this.act.name, this.act.t, this.act.mirror), y0, 0, 0) : [0, 0], b = this.at(anchor(name, from, mirror), this.yaw, 0, 0); this.x += a[0] - b[0]; this.y += a[1] - b[1]; }
     this.act = { name, t: from, rate, blend, mirror, hold, dur: m.dur, keep }; this.n++; this.slide = root; return this.act;
   }
   stop(blend = 0.3) { if (!this.act) return; const a = anchor(this.act.name, this.act.t, this.act.mirror), o = this.at(a, this.yaw, 0, 0); this.x += o[0]; this.y += o[1]; this.act = null; this.face = undefined; this.outBlend = blend; this.n++; this.slide = null; }

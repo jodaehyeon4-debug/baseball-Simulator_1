@@ -21,7 +21,7 @@ export const Umpires = {
     const u = this.U[k], F = this.o.askFor, W = this.o.askWho; if (this.user.U === k && !o.user && W && o.what === 'base' && o.who !== W) return null;                       // 물어볼 주자가 정해져 있으면 다른 주자의 일은 묻지 않음
     if (this.user.U === k && !o.user && (!F || F.includes(o.what) || F.includes(o.what + (o.base || '')))) { // 사람이 심판: 부를 때까지(hold) 플레이를 끝내지 않음. 조금 먼저 부른 것도 받아 줌
       const a = { t: this.t, k, clip, ...o, done: false }, p = this.preCall; this.asks.push(a); this.hold = this.t + (this.o.callWait ?? 3); if (p && this.t - p.t < 0.8) this.answer(a, p.what); this.onAsk?.(a); return a; }
-    if (u.act && o.weak) return; u.halt(); const e = o.at; if (e) u.yaw = yawOf(e[0] - u.x, e[1] - u.y); u.play(clip, { blend: 0.18 }); this.say('call', { u: k, clip, voice: o.voice, base: o.base, who: o.who }); return null;
+    if (u.act && o.weak) return; u.halt(); const e = o.at; u.play(clip, { blend: 0.18, yaw: e ? yawOf(e[0] - u.x, e[1] - u.y) : undefined }); this.say('call', { u: k, clip, voice: o.voice, base: o.base, who: o.who }); return null;
   },
   // 플레이에서 일어난 일(e)을 보고 어느 심판이 무엇을 부를지 정함
   officiate(e) {
