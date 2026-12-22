@@ -3,7 +3,7 @@ import { BAG, uv, ZONE } from '../../sim/base.js';
 import { clamp } from '../../sim/body.js';
 import { PITCHES } from '../../play/pitches.js';
 import { aiSwing, catcherSign } from '../../sim/aibat.js';
-import { Fielder } from './fielder.js';
+import { Fielder, moundCam } from './fielder.js';
 import { Batter } from './batter.js';
 import { sampleAt } from '../../play/physics.js';
 import { where } from '../sits/practice.js';
@@ -49,6 +49,13 @@ export const Pitcher = {
   fov(g) { const P = g.play; return P.phase === 'set' ? (g.sit.pick ? 34 : 11.5) : P.phase === 'windup' ? (g.sit.pick ? 20 : 12.5) : P.phase === 'flight' ? 16 : P.pick ? 40 : P.t - P.hitT < 0.3 ? 40 : this.busy(g) ? Fielder.fov(g) : far(g); },
   busy(g) { const P = g.play, f = P.F[1], j = f.job?.k; return j === 'ball' || j === 'base' || P.holder === f || !!f.grab; },
   rate(g) { return throwing(g.play) ? 16 : Fielder.rate(g); },
+  // 마운드 뒤의 붙박이 카메라: 내 투구 동작과 스트라이크 존이 함께 보임. '내 눈'으로 바꾸면 던지는 동안만 뒤로 빠짐
+  camKey: (g) => (throwing(g.play) ? 'pitch' : 'field'),
+  out(g) {
+    const P = g.play, s = P.F[1].left ? -1 : 1, pick = g.sit.pick; if (P.pick) return P.F[1].throwing || P.t - P.hitT < 0.9 ? { b: 2.4, r: 0.8 * s, u: 0.2, f: 52, k: 9, x: 5 } : Fielder.out(g); if (!throwing(P) && !(P.phase !== 'live' && P.pitchT0 && P.t - P.contactT < 0.9)) return Fielder.out(g);
+    if (pick && P.phase === 'set') return null; if (g.backs.pitch) return moundCam(P);
+    return P.phase === 'set' ? null : { at: [...uv(18.9, 0), 1.75], b: 3.0, r: 1.0 * s, u: 0.3, f: P.phase === 'windup' ? 34 : 17, l: [...uv(0, 0), 0.95], k: 6, x: 6, s: 6 };
+  },
   guides(g, M) {
     const P = g.play; if (!throwing(P)) { for (const k of ['aim', 'meet', 'mit']) M.ring(k, null); M.zone(null); return P.dead ? null : Fielder.guides(g, M); } if (P.phase === 'set') this.mitt(g); const s = P.phase === 'set' ? g.spot : g.aimTo; M.zone(P.phase === 'flight' ? null : ZONE, 0.75); if (!s) return; const fl = P.phase === 'flight', k = g.sign?.to;
     M.ring('mit', !fl && k && g.level < 2 ? [0.3, k[0], k[1]] : null, 0.075, '#7fd4ff', 0.75); M.ring('aim', fl ? null : [0.3, s[0], s[1]], 0.085, '#ff8b2c', 1); const l = P.phase === 'windup' ? (P.relT - EARLY - P.t) / 0.95 : 1; M.ring('meet', P.phase === 'windup' && g.level && g.relE === null ? [0.3, s[0], s[1]] : null, 0.085, l < -0.02 ? '#ff5a4d' : '#ffffff', 0.95, clamp(l * 2.6, 0, 2.6));

@@ -28,7 +28,7 @@ export const MatchFlow = {
   // 지금 화면 자리를 적어 둠: 여기서부터 내 눈으로 날아 들어감
   keepCam() { const c = this.S.cam, L = (this.last ||= { p: c.position.clone(), q: c.quaternion.clone(), f: c.fov }); L.p.copy(c.position); L.q.copy(c.quaternion); L.f = c.fov; },
   mineStart(s) {
-    this.fast = false; this.top = s; this.all = [s]; this.at = 0; this.balls = 0; this.got = []; this.hist = []; this.next = null; this.sit = s; this.bag = []; this.seen = []; this.log_ = []; this.hud.clear(); this.dive = 0; this.from = null; this.reset(); this.me?.a.hideHead(false); if (this.me?.fp) this.me.fp.on = false; this.hud.wire([]); this.begin(); this.hud.turn(s, this.M);
+    this.fast = false; this.top = s; this.all = [s]; this.at = 0; this.balls = 0; this.got = []; this.hist = []; this.next = null; this.sit = s; this.bag = []; this.seen = []; this.log_ = []; this.hud.clear(); this.dive = 0; this.from = null; this.reset(); this.hud.wire([]); this.begin(); this.hud.turn(s, this.M);
   },
   // 내 플레이가 끝남
   mineDone(P) { const J = this.M.after(P, this); this.wire = []; this.mode = 'verdict'; this.vt = J.why ? 4.6 : 1.9; this.hud.score(J.state0.half === J.state.half ? J.state : { ...J.state0, outs: 3, bases: [0, 0, 0], score: J.state.score }); this.hud.lesson(J); this.snd?.play(J.good === null ? 'tick' : J.good ? 'good' : 'bad'); },

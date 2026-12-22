@@ -139,6 +139,7 @@ export class Athlete {
     this.mesh.skin.updateMorphTargets();
   }
   // 1인칭: 내 머리(와 모자·마스크)는 그리지 않음
+  fade(v) { v = v >= 1 ? 1.1 : v; if (v === this.fadeV) return; this.fadeV = v; for (const k in this.mats) this.mats[k].userData.u.uFade.value = v; }
   hideHead(v) {
     if (!!this.noHead === v) return; this.noHead = v; const l = this.lod; this.lod = -1; this.setLOD(l); for (const k in this.mesh) this.mesh[k].castShadow = !v; const M = this.mats.uniform; for (const k in this.mats) this.mats[k].userData.u.uFp.value = v ? 1 : 0; M.side = v ? THREE.DoubleSide : THREE.FrontSide; M.needsUpdate = true;
     // 그림자는 온전한 몸으로 드리움

@@ -2,7 +2,7 @@
 import { uv, ZONE } from '../../sim/base.js';
 import { clamp } from '../../sim/body.js';
 import { sampleAt } from '../../play/physics.js';
-import { Runner } from './runner.js';
+import { Runner, boxCam } from './runner.js';
 import { THINK } from './think.js';
 
 const S2 = Math.SQRT1_2;
@@ -28,7 +28,7 @@ export const Batter = {
   },
   // 창 위에 겨눈 곳을 홈플레이트 위 자리로 옮김. 쉬움은 저절로 맞춰 줌
   aimAt(g) { const P = g.play, w = atWindow(P), c = g.cur; if (g.level === 0 || !w || !c) return null; return [P.p.to[0] + (c[0] - w.v), P.p.to[1] + (c[1] - w.h)]; },
-  pointer(g, kind, c) { g.cur = [clamp(c[0], -0.75, 0.75), clamp(c[1], 0.1, 1.75)]; if (kind === 'down' && batting(g.play)) this.act(g, 'swing'); },
+  pointer(g, kind, c) { if (g.play.swung && !g.play.sq) return; g.cur = [clamp(c[0], -0.75, 0.75), clamp(c[1], 0.1, 1.75)]; if (kind === 'down' && batting(g.play)) this.act(g, 'swing'); },
   aimU: WIN, facing: () => (Math.PI * 3) / 4 + 0.06,                              // 시작 화면에서 투수 쪽을 봄
   pace(g, dt) {
     const P = g.play; if (g.sit.third) { if (P.kind === 'strike' && !g.asks_.d3 && P.t > P.contactT + 0.42) { g.asks_.d3 = true; g.asking = { k: 'd3' }; g.think = 0; g.hud.buttons(this.buttons(g)); } if (g.asking) { const L = THINK[g.level]; if (g.think >= L) { g.asking = null; g.dec = 'stay'; g.hud.buttons(null); return 1; } return g.ask(g.sit.ask, L, dt, 0.10); } return P.phase === 'flight' ? 0.8 : 1; }
@@ -38,6 +38,13 @@ export const Batter = {
     const P = g.play; if (g.sit.third && P.kind && g.dec !== 'go') { const b = g.S.cast.ballP; return P.t < P.contactT + 0.3 ? [...uv(2, 0.6), 0.4] : [b[0], b[1], Math.max(0.1, b[2])]; } if (driving(P)) return g.S.cast.ballP; if (!batting(P)) return P.awarded || P.d3 && !P.runner('B')?.go1 ? (P.awarded ? null : g.S.cast.ballP) : Runner.look(g); const L = P.batter.b.left ? -1 : 1; return P.crossed ? [...uv(7, 0.9 * L), 0.5] : P.sq ? [...uv(3.6, 0.8 * L), 0.42] : [...uv(5.4, 1.12 * L), 0.42];
   },
   fov(g) { const P = g.play; if (g.sit.third && P.kind && g.dec !== 'go') return 66; if (driving(P)) { const b = g.S.cast.ballP, d = Math.hypot(b[0], b[1]); return P.t - P.hitT < 0.25 ? 56 : clamp(56 - (d - 12) * 0.42, 17, 56); } return batting(P) ? (P.sq ? 56 : 48) : P.t - P.hitT < 0.35 ? 60 : Runner.fov(g); },
+  // 타석 뒤의 붙박이 카메라: 내 자세와 스윙, 공이 오는 길이 함께 보임. '내 눈'으로 바꾸면 휘두르는 순간에만 뒤로 빠짐
+  camKey: (g) => (batting(g.play) || driving(g.play) ? 'bat' : 'run'),
+  out(g) {
+    const P = g.play; if (g.sit.third) return null; const near = P.batted ? P.t - P.hitT < 0.75 : P.swung && P.t - (P.contactT ?? P.t) < 1.0, fly = driving(P) ? Math.max(34, Math.min(50, this.fov(g))) : 50;
+    if (g.backs.bat && !(P.d3 || P.awarded) || driving(P) || P.batted && !P.bunt && near) { if (!P.batted) return boxCam(P); return driving(P) || near ? boxCam(P, fly) : Runner.out(g); }
+    return !P.batted && batting(P) && P.swung && !P.sq && near ? { ...boxCam(P), k: 17 } : batting(P) ? null : Runner.out(g);
+  },
   rate(g) { const P = g.play; if (driving(P)) return 11; return batting(P) ? (P.crossed ? 3 : 7) : P.t - P.hitT < 0.5 ? 13 : Runner.rate(g); },
   guides(g, M) {
     const P = g.play; if (g.sit.third || !batting(P)) { M.zone(null); M.ring('aim', null); M.ring('meet', null); return g.sit.third || driving(P) ? null : Runner.guides(g, M); }

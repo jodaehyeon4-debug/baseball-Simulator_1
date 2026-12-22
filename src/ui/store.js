@@ -2,7 +2,7 @@
 const KEY = 'my-baseball.1';
 const BASE = () => ({
   star: {}, n: {}, last: null,
-  opt: { level: 1, innings: 3, sfx: 0.8, voice: 0.9, look: 'auto', sky: 'auto' },
+  opt: { level: 1, innings: 3, sfx: 0.8, voice: 0.9, look: 'auto', sky: 'auto', backs: { pitch: true, bat: true } },
   me: { name: '', num: '', left: false, pos: 6 },
   rec: { g: 0, w: 0, l: 0, t: 0, pa: 0, ab: 0, h: 0, b2: 0, hr: 0, bb: 0, so: 0, rbi: 0, run: 0, sb: 0, outs: 0, k: 0, chance: 0, miss: 0 },
   best: {},

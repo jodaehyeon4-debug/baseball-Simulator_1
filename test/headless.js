@@ -20,9 +20,9 @@ export function bot(g, plan) {
   if (u.bat && !P.batted && !P.d3 && !P.awarded) {
     if (P.phase === 'set' && (plan[0] === 'bunt' || s.bunt && !plan.length) && !P.sq) g.act('bunt'); if (P.phase === 'flight' && !P.swung && plan[0] !== 'take') { const w = atWindow(P); if (w) { g.role.pointer(g, 'move', [w.v, w.h - (s.lift ? 0.03 : 0)]); const bad = P.p.type && !P.o.derby && (Math.abs(P.p.to[0]) > 0.28 || P.p.to[1] > 1.12 || P.p.to[1] < 0.42); if (!P.sq && !bad && P.t > w.t - 0.012) g.act('swing'); } } return;
   }
-  if (s.steal) { if (g.asking && wait(g, 0.5)) g.act(plan.length ? plan.shift() : s.move === 'home' ? 'go' : 'back'); return; }
+  if (s.steal && u.R) { if (g.asking && wait(g, 0.5)) g.act(plan.length ? plan.shift() : s.move === 'home' ? 'go' : 'back'); return; }
   if (u.F && me) {
-    const G = P.guide; if (G && P.holder !== me) { const d = [G.at[0] - me.x, G.at[1] - me.y], l = Math.hypot(...d), e = g.eye.dir(), r = [-e[1], e[0]], w = [d[0] / Math.max(1, l), d[1] / Math.max(1, l)]; if (l > 0.12) g.in.vec = () => [-(w[0] * r[0] + w[1] * r[1]), w[0] * e[0] + w[1] * e[1]]; }
+    const G = P.guide; if (G && P.holder !== me) { const d = [G.at[0] - me.x, G.at[1] - me.y], l = Math.hypot(...d), e = g.facing(), r = [-e[1], e[0]], w = [d[0] / Math.max(1, l), d[1] / Math.max(1, l)]; if (l > 0.12) g.in.vec = () => [-(w[0] * r[0] + w[1] * r[1]), w[0] * e[0] + w[1] * e[1]]; }
     if (P.choice && wait(g, 0.3)) g.act('choose', plan.includes('s') ? 'step' : plan.includes('t') ? 'tag' : P.choice.f ? 'step' : 'tag'); else if (P.holder === me && !P.choice && g.asked && wait(g, 0.3)) { const n = plan.find((x) => /^\d$/.test(x)), o = P.options(me).filter((x) => x.m > -0.3).sort((a, b) => b.m - a.m)[0]; if (n) { plan.splice(plan.indexOf(n), 1); g.act('base', +n); } else if (o) g.act('base', o.k); }
   }
   if ((u.R || u.bat) && g.asking && wait(g, 0.3)) g.act(plan.length ? plan.shift() : 'go'); else if (u.bat && P.d3 && !g.did3) { g.did3 = 1; g.act('go'); }

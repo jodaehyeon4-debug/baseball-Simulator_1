@@ -16,13 +16,13 @@ const seg = (id, L, v) => `<div class="seg" role="group">${L.map(([k, t]) => `<b
 export class App {
   constructor({ root, game, hud, store, sound, stage }) {
     Object.assign(this, { root, game, hud, store, sound, stage, back: new Backdrop(game), scr: null, args: {}, run: null, held: false });
-    game.onAct = (a, v) => this.act(a, v); game.onResult = (r, s) => this.result(r, s); game.onMatch = (r) => { store.match(r); }; hud.nextName = () => this.nextName();
+    game.onAct = (a, v) => this.act(a, v); game.onResult = (r, s) => this.result(r, s); game.onMatch = (r) => { store.match(r); }; game.onView = (b) => { store.opt.backs = b; store.save(); }; hud.nextName = () => this.nextName();
     root.addEventListener('click', (e) => this.click(e)); root.addEventListener('input', (e) => this.typed(e)); root.addEventListener('submit', (e) => { e.preventDefault(); this.go('home'); });
     addEventListener('keydown', (e) => this.key(e), true); addEventListener('popstate', (e) => { const s = e.state || { s: 'home' }; if (this.run) this.leave(false); this.show(s.s, s.a || {}, false); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(true); }); this.dress(); this.apply();
   }
   // 저장된 설정을 게임에 옮김
-  apply() { const o = this.store.opt; this.game.level = o.level; this.sound?.volume?.(o.sfx, o.voice); this.onLook?.(o.look); }
+  apply() { const o = this.store.opt; this.game.level = o.level; this.game.backs = { ...o.backs }; this.sound?.volume?.(o.sfx, o.voice); this.onLook?.(o.look); }
   dress() { const m = this.store.me, o = {}; if (m.name) o.name = m.name; if (m.num !== '') o.num = +m.num; rename('home', m.pos - 1, Object.keys(o).length ? o : null); }
   sky(k) { const o = this.store.opt.sky, t = o === 'auto' ? k : o; if (this.stage.park.time !== t) return this.stage.park.setTime(t, this.stage.r, this.stage.scene); }
 

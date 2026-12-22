@@ -20,7 +20,9 @@ export const Umpire = {
     if (P.phase !== 'live') return HOME; const k = g.sit.base || u, bl = P.ball; if (!k) return ball; const mine = [BAG[k][0], BAG[k][1], 0.45];
     if (bl.thrown && bl.k === k && bl.mode === 'live') { const t = bl.to?.grab?.t, w = t ? clamp((t - P.t - 0.12) / 0.4, 0, 1) : 0; return [mine[0] + (ball[0] - mine[0]) * w * 0.35, mine[1] + (ball[1] - mine[1]) * w * 0.35, 0.55 + w * 0.5]; } if (P.races.some((r) => r.base === k) || (P.holder && Math.hypot(P.holder.x - mine[0], P.holder.y - mine[1]) < 4)) return mine; return ball;
   },
-  fov(g) { const P = g.play, u = g.sit.user.U, k = g.sit.base || u; if (g.sit.fov) return typeof g.sit.fov === 'function' ? g.sit.fov(P, g) : g.sit.fov; if (P.phase !== 'live') return u === 0 ? 46 : 34; if (P.ball.thrown && P.ball.k === k || P.races.some((r) => r.base === k)) return 44; return P.t - P.hitT < 0.5 ? 54 : 46; },
+  fov(g) { const P = g.play, u = g.sit.user.U, k = g.sit.base || u; if (g.sit.fov) return typeof g.sit.fov === 'function' ? g.sit.fov(P, g) : g.sit.fov; if (P.phase !== 'live') return u === 0 ? 46 : 34; if (P.ball.thrown && P.ball.k === k || P.races.some((r) => r.base === k)) return 44; if (P.t - P.hitT < 0.5) return 54; const q = g.S.cast.ballP || P.ballAt(), b = g.body, D = Math.hypot(q[0] - b.x, q[1] - b.y); return clamp(1050 / D, 22, 46); },   // 멀리 있는 수비수는 당겨 봄
+  camKey: () => 'ump',
+  out(g) { const n = g.body?.act?.name || ''; if (/^Ump(Str|Out|Safe|Foul|Fair|HR|Inf|Point)/.test(n) && g.body.act.t < g.body.act.dur - 0.28) return { b: 2.4, r: -1.05, u: 0.15, f: 50, k: 10, x: 5 }; return g.backs.ump ? { b: 2.6, r: -1.1, u: 0.35, f: 48, k: 6 } : null; },   // 판정 동작을 하는 내 모습
   rate() { return 9; }, guides(g, M) { g.sit.guides?.(g, M); },
   cue(g) { return g.call ? '' : g.play.asks.some((a) => !a.done) ? (g.sit.now || '지금 판정을 불러요!') : null; },
 };

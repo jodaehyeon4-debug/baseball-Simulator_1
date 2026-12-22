@@ -9,6 +9,7 @@ import { groundH } from '../sim/ground.js';
 import { Feet } from './feet.js';
 import { FEET, STEP } from './footinfo.js';
 
+const HANDS_FP = [['l', [0.155, 0.40, -0.335], [-0.28, 0.72, 0.62], [-0.35, 0.35, 0.75]], ['r', [-0.17, 0.36, -0.40], [0.35, 0.80, 0.30], [0.55, -0.15, 0.6]]];   // 1인칭에서 두 손의 자리(눈에서 [왼쪽, 앞, 위]), 손가락 쪽, 손등 쪽
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), QT = () => new THREE.Quaternion();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ss = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const wrap = (a) => { a %= Math.PI * 2; return a > Math.PI ? a - Math.PI * 2 : a < -Math.PI ? a + Math.PI * 2 : a; };
@@ -194,9 +195,18 @@ export class Actor {
       const ey = clamp((yaw - this.lookY) * 0.9, -0.5, 0.5) * w, ep = clamp((pit - this.lookX) * 0.9, -0.3, 0.3) * w; this.eyeY = Math.abs(ey) + Math.abs(ep) > 0.002;
       for (const e of ['eye_l', 'eye_r']) { q1.fromArray(this.def.rest, I.head * 4).invert(); const g = s.quat(I.head, QT()).multiply(q1).multiply(QT().setFromAxisAngle(UP, ey)).multiply(QT().setFromAxisAngle(XA, ep)).multiply(q2.fromArray(this.def.rest, I[e] * 4)); s.setGlobal(P, I[e], g); s.fk(P, [I[e]]); }
     }
-    // 1인칭: 가만히 있거나 달릴 때도 내 글러브와 손이 화면 아래에 살짝 보이게 들어 줌
-    if (this.fp) { const F = this.fp, on = !this.act && !this.reach && F.on && this.a.outfit !== 'batter' ? 1 : 0; F.w += (on - F.w) * (1 - Math.exp(-dt * 7)); if (F.w > 0.01) { const run = ss(Math.hypot(this.vx, this.vy), 1.5, 4), eye = s.pos(I.eye_l, V()).add(s.pos(I.eye_r, V())).multiplyScalar(0.5), g = wrap((F.yaw - this.yaw) * (this.left ? -1 : 1)); q1.setFromAxisAngle(UP, clamp(g, -0.9, 0.9)); this.bob = (this.bob || 0) + dt * (2 + run * 9); const b1 = Math.sin(this.bob) * (0.004 + run * 0.045), b2 = Math.cos(this.bob * (run > 0.3 ? 1 : 0.5)) * (0.004 + run * 0.02);
-      for (const [c, p, f, n] of F.hands || [['l', [0.155, 0.40, -0.335], [-0.28, 0.72, 0.62], [-0.35, 0.35, 0.75]], ['r', [-0.17, 0.36, -0.40], [0.35, 0.80, 0.30], [0.55, -0.15, 0.6]]]) { const m = c === 'l' ? 1 : -1, H = I['hand_' + c], pos = V(p[0], -p[1] - b1 * m, p[2] + b2 + run * -0.03).applyQuaternion(q1).add(eye), rot = Rigger.hand(V(f[0], -f[1], f[2]).applyQuaternion(q1), V(n[0], -n[1], n[2]).applyQuaternion(q1)), pole = V(m * 0.8, 0.35, -0.75).applyQuaternion(q1), hp = s.pos(H, V()).lerp(pos, F.w), hq = s.quat(H, QT()).slerp(rot, F.w); s.ik(P, I['uparm_' + c], I['uparm_tw_' + c], I['fore_' + c], H, hp, pole, F.w, hq); } } }
+    // 1인칭: 서 있을 때는 글러브와 손이 화면 아래에 살짝 보이게 들어 주고, 달릴 때는 실제로 팔을 흔드는 동작을 조금만 올려 화면에 스치게 함
+    if (this.fp) {
+      const F = this.fp, on = !this.act && !this.reach && F.on ? 1 : 0; F.w += (on - F.w) * (1 - Math.exp(-dt * 7)); const kr = 1 - Math.exp(-dt * 6); F.run = (F.run || 0) + (ss(Math.hypot(this.vx, this.vy), 1.6, 3.6) - (F.run || 0)) * kr;
+      if (F.w > 0.01) {
+        const run = F.run, eye = s.pos(I.eye_l, V()).add(s.pos(I.eye_r, V())).multiplyScalar(0.5), g = wrap((F.yaw - this.yaw) * (this.left ? -1 : 1)); q1.setFromAxisAngle(UP, clamp(g, -0.9, 0.9)); this.bob = (this.bob || 0) + dt * 2; const b1 = Math.sin(this.bob) * 0.004, b2 = Math.cos(this.bob * 0.5) * 0.004;
+        for (const [c, p, f, n] of F.hands || HANDS_FP) {
+          const m = c === 'l' ? 1 : -1, H = I['hand_' + c], h0 = s.pos(H, V()), r0 = s.quat(H, QT()), up = ss(h0.z, eye.z - 0.86, eye.z - 0.50), pos = V(p[0], -p[1] - b1 * m, p[2] + b2).applyQuaternion(q1).add(eye).lerp(V(h0.x * (1 + 0.25 * up), h0.y - 0.17 * up, h0.z + 0.15 * up), run);
+          const rot = Rigger.hand(V(f[0], -f[1], f[2]).applyQuaternion(q1), V(n[0], -n[1], n[2]).applyQuaternion(q1)).slerp(r0, run), pole = V(m * 0.8, 0.35, -0.75).applyQuaternion(q1).normalize().lerp(s.pos(I['fore_' + c], V()).sub(s.pos(I['uparm_' + c], V())).normalize(), run);
+          s.ik(P, I['uparm_' + c], I['uparm_tw_' + c], I['fore_' + c], H, h0.clone().lerp(pos, F.w), pole, F.w, r0.clone().slerp(rot, F.w));
+        }
+      }
+    }
     // 글러브·손 뻗기
     const R = this.reach;
     if (R) {
