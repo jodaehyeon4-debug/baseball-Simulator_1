@@ -16,6 +16,13 @@ for (const [name, c] of Object.entries(clips)) {
   const nb4 = def.n * 4, P = new Pose(def);
   for (let i = 0; i < c.T.length; i++) { for (let k = 0; k < nb4; k++) P.q[k] = c.Q[i * nb4 + k] / 32767; const [l, r] = f[1](c.T[i], c); rg.fingers('l', GRIP[l], P); rg.fingers('r', GRIP[r], P); for (let k = 0; k < nb4; k++) c.Q[i * nb4 + k] = Math.round(P.q[k] * 32767); }
 }
+// 타석에서 기다리는 자세: 스윙 캡처의 처음(아직 힘을 모으기 전)을 느리게 오가며 되풀이
+for (const k of ['A', 'B', 'C', 'Low']) {
+  const c = clips['Swing_' + k], nb4 = def.n * 4, end = { A: 0.45, B: 0.22, C: 0.4, Low: 0.35 }[k], T = [], Q = [], H = [], P = new Pose(def), N = 12, dur = 1.9;
+  const smp = (t) => { let i = 0; while (i < c.T.length - 2 && c.T[i + 1] <= t) i++; const f = Math.max(0, Math.min(1, (t - c.T[i]) / (c.T[i + 1] - c.T[i]))); for (let j = 0; j < nb4; j += 4) { let d = 0; for (let m = 0; m < 4; m++) d += c.Q[i * nb4 + j + m] * c.Q[(i + 1) * nb4 + j + m]; const g = d < 0 ? -f : f, q = [0, 1, 2, 3].map((m) => c.Q[i * nb4 + j + m] * (1 - f) + c.Q[(i + 1) * nb4 + j + m] * g), l = Math.hypot(...q); q.forEach((v, m) => { P.q[j + m] = v / l; }); } for (let m = 0; m < 3; m++) P.p[m] = c.P[i * 3 + m] * (1 - f) + c.P[(i + 1) * 3 + m] * f; };
+  for (let i = 0; i <= N; i++) { const u = i / N; smp(end * (0.5 - 0.5 * Math.cos(u * 2 * Math.PI))); T.push(u * dur); Q.push(Float32Array.from(P.q)); H.push(Float32Array.from(P.p)); }
+  clips['Stance_' + k] = quant({ t: T, q: Q, p: H }, { loop: 1, ev: {} });
+}
 const t0 = performance.now(); let keys = 0, n = 0;
 for (const [name, m] of Object.entries(MOVES)) {
   if (only.length && !only.includes(name)) continue;
@@ -28,6 +35,8 @@ const at = (c, t) => { const nb4 = def.n * 4; let i = 0; while (i < c.T.length -
 const spot = (bone, o) => { const v = V(...o).applyQuaternion(S2.quat(I[bone], new THREE.Quaternion())).add(S2.pos(I[bone], V())); return [v.x, -v.y, v.z].map((x) => +x.toFixed(3)); };
 for (const [name, c] of Object.entries(clips)) {
   const o = { dur: +(c.T.at(-1) - c.T[0]).toFixed(3) }; for (const [k, v] of Object.entries(c.ev || {})) o[k] = v; if (c.move) o.move = c.move; if (c.speed) o.speed = c.speed;
+  // 몸의 중심(골반과 두 발의 가운데)이 뿌리에서 얼마나 옮겨 가는지 0.1초마다: 동작을 갈아탈 때 자리가 튀지 않게 함
+  if (!c.loop && !c.speed) { o.anc = []; for (let t = 0; ; t += 0.1) { const e = Math.min(t, o.dur); at(c, e); const p = S2.pos(I.pelvis, V()), l = S2.pos(I.ball_l, V()), r = S2.pos(I.ball_r, V()); o.anc.push([(p.x + (l.x + r.x) / 2) / 2, -(p.y + (l.y + r.y) / 2) / 2].map((v) => +v.toFixed(2))); if (t >= o.dur) break; } }
   if (o.catch !== undefined) { at(c, o.catch); o.glove = spot('hand_l', SPOT.pocket); }
   if (o.tag !== undefined) { at(c, o.tag); o.tagAt = spot('hand_l', SPOT.pocket); }
   if (o.release !== undefined) { at(c, o.release); o.hand = spot('hand_r', [0, 0.115, 0.045]); }

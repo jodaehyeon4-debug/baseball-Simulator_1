@@ -1,18 +1,10 @@
 // 땅: 잔디 결·흙·마운드·분필 선·워닝트랙을 한 장의 그물과 셰이더로 그린다. 치수는 play/field.js.
 import * as THREE from 'three';
+import { groundH } from '../sim/ground.js';
 import { BASE, RUBBER_FRONT, MOUND_CENTER, MOUND_R, GRASS_ARC, HOME_CIRCLE, CUTOUT, PATH_HALF } from '../play/field.js';
 
-const S2 = Math.SQRT1_2, MX = MOUND_CENTER * S2, FX = RUBBER_FRONT * S2, MOUND_H = 0.254;
-const ss = (x, a, b) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-// 마운드 높이(m): 투수판 둘레는 평평하고, 앞쪽은 30 cm마다 2.5 cm씩 낮아짐
-export function groundH(x, y) {
-  const dx = x - MX, dy = y - MX, d = Math.hypot(dx, dy); if (d >= MOUND_R) return 0;
-  const f = -(dx + dy) * S2, l = (dx - dy) * S2, rf = f + (RUBBER_FRONT - MOUND_CENTER); // rf: 투수판 앞끝에서 홈 쪽으로 나아간 거리
-  let h = MOUND_H; if (rf > 0.15) h -= (rf - 0.15) * 0.0833;
-  const side = Math.max(Math.abs(l) - 0.76, 0), back = Math.max(-rf - 0.72, 0), q = Math.hypot(side, back); h -= q * 0.155;
-  h = Math.min(h, (MOUND_R - d) * 0.23); return Math.max(0, h * ss(MOUND_R - d, -0.02, 0.35) + 0.004 * ss(MOUND_R - d, 0, 0.3));
-}
+const S2 = Math.SQRT1_2, MX = MOUND_CENTER * S2, FX = RUBBER_FRONT * S2;
+export { groundH };
 
 const HEAD = `
 uniform sampler2D tGrass,tDirt,tDet,tShade,tEdge,tNoise; uniform vec3 uSel,uFog; uniform float uFogD,uWet; varying vec3 vW,vWN; varying float vVD;
@@ -33,7 +25,7 @@ const MAP = `
   float big=(n1.r+n3.g)*.5-.5, mid=n2.g-.5;
   float edge=texture2D(tEdge,(p+60.)/260.).r*16.; float fair=step(0.,min(p.x,p.y));
   // 흙과 잔디의 경계: 풀잎처럼 들쭉날쭉
-  float d=dArea(p); d+=(n2.r-.5)*.13*near+(n3.b-.5)*.10; float trk=edge-(3.0+1.6*smoothstep(-2.,2.,min(p.x,p.y)))+(n3.a-.5)*.16+(n2.b-.5)*.08*near;
+  vec4 n4=texture2D(tNoise,p.yx/3.9); float d=dArea(p); d+=((n2.r-.5)*.10+(n4.r-.5)*.07+(n4.g-.5)*.03)*near+(n3.b-.5)*.10; float trk=edge-(3.0+1.6*smoothstep(-2.,2.,min(p.x,p.y)))+(n3.a-.5)*.16+(n2.b-.5)*.08*near;
   float dd=min(d,trk), aw=max(px*.75,.02); float dirt=1.-smoothstep(-aw,aw,dd);
   // ── 잔디: 깎은 결이 보는 방향에 따라 밝고 어둡게 ──
   vec2 vdir=normalize(p-vec2(cameraPosition.x,-cameraPosition.z)+1e-4); float inf=step(max(p.x,p.y),${(BASE).toFixed(2)})*step(0.,min(p.x,p.y));

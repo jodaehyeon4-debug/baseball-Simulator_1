@@ -1,0 +1,57 @@
+// 출연진: 시뮬레이터(sim/play.js)의 몸마다 선수 모델을 붙여 그대로 따라 움직이게 하고, 공·글러브·시선을 맞춘다.
+import * as THREE from 'three';
+import { Actor } from './actor.js';
+import { TEAMS } from './teams.js';
+import { MOVE } from './moveinfo.js';
+
+// 가상 선수 명단(등번호·이름·얼굴·피부·키)
+const NM = { home: ['한도윤', '서강민', '오태양', '문시우', '배준서', '윤하람', '임지호', '노은찬', '강이든', '정서준', '류건우', '조하진'], away: ['백무진', '구본승', '남도현', '차은율', '마재윤', '천유찬', '도시현', '표건호', '엄태산', '하승우', '반지훈', '용석민'] };
+const NO = { home: [21, 27, 52, 4, 5, 7, 33, 8, 51, 10, 25, 13], away: [11, 22, 36, 2, 16, 6, 24, 17, 9, 47, 29, 3] };
+const TONE = ['#ffffff', '#f3ddcb', '#e2bfa4', '#fff4ea', '#ecd0b8'];
+export const nameOf = (team, i) => NM[team][i % 12], numOf = (team, i) => NO[team][i % 12];
+const OUT = { 1: 'pitcher', 2: 'catcher', 3: 'first' };
+
+export class Cast {
+  constructor({ scene, clips, props, decal = 1 }) { this.scene = scene; this.clips = clips; this.props = props; this.pool = new Map(); this.on = []; this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.me = null; this.bats = []; }
+  // 팀·역할·번호에 맞는 선수 하나(한 번 만든 것은 다시 씀)
+  actor(team, outfit, i) {
+    const k = `${team}:${i}:${outfit === 'batter' ? 'runner' : outfit}`; let a = this.pool.get(k); if (a) return a; const h = (i * 7 + (team === 'home' ? 0 : 5)) % 11;
+    a = new Actor({ clips: this.clips, outfit, team: TEAMS[team], name: team === 'ump' ? '' : nameOf(team, i), num: team === 'ump' ? [12, 34, 5, 41][i] : numOf(team, i), face: (i + (team === 'away' ? 2 : 0)) % 4, tone: TONE[(i * 3 + (team === 'away' ? 1 : 0)) % 5], scale: 0.975 + h * 0.0055, sleeve: i % 3 === 1 ? 0.6 : 0 });
+    this.pool.set(k, a); this.scene.add(a.root); a.show(false); return a;
+  }
+  // o: { order: 타순 번호(타자), me: 1인칭으로 볼 몸 }
+  bind(play, o = {}) {
+    for (const a of this.on) { a.show(false); a.a.hideHead(false); a.look(null); a.glove(null); } this.on = []; this.play = play; this.map = new Map(); this.o = o; const def = play.state.half === 'top' ? 'home' : 'away', off = def === 'home' ? 'away' : 'home'; this.def = def; this.off = off;
+    for (const n in play.F) this.attach(play.F[n], this.actor(def, OUT[n] || 'fielder', +n - 1), { kind: 'F', no: +n });
+    const ord = o.order ?? 3; for (const r of play.R) this.attach(r.b, this.actor(off, r.id === 'B' ? 'batter' : 'runner', (ord + 9 - r.k + (r.k ? 0 : 9)) % 9), { kind: 'R', r });
+    for (const k in play.U) this.attach(play.U[k], this.actor('ump', play.U[k].outfit, +k), { kind: 'U', k: +k }); this.clearBats(); return this;
+  }
+  attach(b, a, info) { this.map.set(b, a); this.on.push(a); a.info = info; a.show(true); a.body = null; a.seen = -1; a.gr = null; a.stop(0); a.first = true; if (info.r) a.a.setOutfit(info.r.id === 'B' && info.r.box ? 'batter' : 'runner'); if (info.kind === 'F' || info.kind === 'U') a.look(() => this.ballP); else a.look(() => (a.body.speed > 3 ? null : this.ballP)); return a; }
+  of(tag) { for (const [b, a] of this.map) if (b.tag === tag) return a; return null; }
+  setMe(tag) { if (this.me) { this.me.a.hideHead(false); this.me.lodBias = 0; this.me.fp = null; } this.me = tag ? this.of(tag) : null; if (this.me) { this.me.a.hideHead(true); this.me.lodBias = -99; this.me.look(null); this.me.fp = { w: 0, yaw: this.me.yaw, on: true }; } return this.me; }
+  clearBats() { for (const b of this.bats) b.m.visible = false; }
+  dropBat(a, at) { // 놓은 방망이가 바닥에 떨어짐
+    let b = this.bats.find((x) => !x.m.visible); if (!b) { const src = new Actor({ clips: this.clips, outfit: 'batter', team: TEAMS.home }); b = { m: this.batMesh(src) }; src.dispose(); this.bats.push(b); this.scene.add(b.m); } b.m.visible = true; b.t = 0; const p = a.spot('hand_r', [0, 0.08, 0.03]); b.p = [p[0], p[1], p[2]]; b.v = [a.body.vx * 0.5 - 0.4, a.body.vy * 0.5 + 0.2, 0.6]; b.r = [0.4, a.yaw + 0.6, 0.2]; b.w = [2.2, 3.0, 1.0];
+  }
+  batMesh(act) { // 선수 모델 속 방망이를 떼어 냄
+    const D = act.a.def, g = this.props.batGeo ||= (() => { const { merge } = Cast.lib, m = merge(['bat'], 0, 0), c = new THREE.BufferGeometry(), P = m.attributes.position, h = D.head, i = D.ix.hand_r, q = new THREE.Quaternion().fromArray(D.rest, i * 4).invert(), pos = new Float32Array(P.count * 3), N = m.attributes.normal, nor = new Float32Array(P.count * 3), v = new THREE.Vector3(); for (let k = 0; k < P.count; k++) { v.fromBufferAttribute(P, k).sub(this.v.fromArray(h, i * 3)).applyQuaternion(q); v.toArray(pos, k * 3); v.set(N.getX(k), N.getY(k), N.getZ(k)).applyQuaternion(q).toArray(nor, k * 3); } c.setAttribute('position', new THREE.BufferAttribute(pos, 3)); c.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); c.setAttribute('uv', m.attributes.uv); c.setIndex(m.index); c.computeBoundingBox(); const bb = c.boundingBox, s = bb.getSize(new THREE.Vector3()), ct = bb.getCenter(new THREE.Vector3()); c.translate(-ct.x, -ct.y, -ct.z); c.userData = { axis: s.x > s.y ? (s.x > s.z ? 'x' : 'z') : s.y > s.z ? 'y' : 'z' }; return c; })();
+    const M = act.a.mats.gear, m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: M.map, roughness: 0.45 })); m.castShadow = true; return m;
+  }
+  bat(dt) { for (const b of this.bats) { if (!b.m.visible || b.rest) continue; b.t += dt; b.v[2] -= 9.8 * dt; for (let k = 0; k < 3; k++) { b.p[k] += b.v[k] * dt; b.r[k] += b.w[k] * dt; } if (b.p[2] < 0.035) { b.p[2] = 0.035; b.v[2] = Math.abs(b.v[2]) > 0.7 ? -b.v[2] * 0.28 : 0; b.v[0] *= 0.6; b.v[1] *= 0.6; b.w = b.w.map((w) => w * 0.45); } b.m.position.set(b.p[0], b.p[2], -b.p[1]); const lie = Math.min(1, b.t / 0.5), ax = b.m.geometry.userData.axis; b.m.rotation.set(0, b.r[1], 0); if (ax === 'y') b.m.rotateZ(Math.PI / 2 * lie); else if (ax === 'z') b.m.rotateX(0.5 * (1 - lie)); else b.m.rotateZ(0.5 * (1 - lie)); } }
+
+  // 공의 자리(three 좌표가 아니라 경기장 좌표)
+  ballPos() {
+    const P = this.play, b = P.ball; if (b.mode !== 'held') return P.ballAt(); const f = P.holder, a = this.map.get(f); if (!a || !a.body) return P.ballAt(); const A = a.act, n = A?.name || '';
+    const hand = n.startsWith('Throw') || (n.startsWith('Field') && A.t > 0.45) || (n.startsWith('Pitch') && A.t > (MOVE[n].knee || 0.5) + 0.12) || (n === 'CatchHigh' && A.t > 0.62) || (n === 'Receive' && A.t > 0.5); return hand ? a.handBall() : a.pocket();
+  }
+  sync(dt, cam) {
+    const P = this.play; if (!P) return; this.ballP = this.ballP || P.ballAt();
+    for (const [b, a] of this.map) {
+      if (a.info.r && b.outfit && a.a.outfit !== b.outfit) { if (a.a.outfit === 'batter') this.dropBat(a, b.p); a.a.setOutfit(b.outfit); }
+      a.follow(b, dt); const g = b.grab; if (g && a.gr !== g && g.t - P.t < 0.30) { a.gr = g; a.glove(g.q, { lead: Math.max(0.05, g.t - P.t), hold: 0.05, out: 0.28, max: g.run ? 0.95 : 0.5 }); }
+      a.update(dt, cam);
+    }
+    this.ballP = this.ballPos(); const m = this.props.ball, p = this.ballP; m.position.set(p[0], p[2], -p[1]); m.visible = P.ball.mode !== 'gone';
+    if (P.ball.mode === 'live' && dt > 0) { const s = P.ball.spin || [40, 60, 10], w = Math.hypot(...s), k = P.ball.pitched || P.ball.thrown ? 1 : 0.6; this.q.setFromAxisAngle(this.v.set(s[0] / w, s[2] / w, -s[1] / w), Math.min(w * dt * k, 1.1)); m.quaternion.premultiply(this.q); } this.bat(dt);
+  }
+}

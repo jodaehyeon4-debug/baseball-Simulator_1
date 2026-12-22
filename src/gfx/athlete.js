@@ -127,9 +127,11 @@ export class Athlete {
     const O = OUTFIT[this.outfit];
     this.mesh.skin.geometry = merge(this.noHead ? ['arm_l', 'arm_r'] : ['head', 'arm_l', 'arm_r'], l, this.face, { hideHand: O.hideHand });
     this.mesh.uniform.geometry = merge(l > 1 ? ['jersey', 'pants', 'belt'] : ['jersey', 'pants', 'belt', 'socks'], l, 0, { tuck: O.gear.includes('chest') });
-    this.mesh.gear.geometry = merge(O.gear, l, 0);
+    this.mesh.gear.geometry = merge(this.noHead ? O.gear.filter((n) => !/cap|helmet|umask/.test(n)) : O.gear, l, 0);
     this.mesh.skin.updateMorphTargets();
   }
+  // 1인칭: 내 머리(와 모자·마스크)는 그리지 않음
+  hideHead(v) { if (!!this.noHead === v) return; this.noHead = v; const l = this.lod; this.lod = -1; this.setLOD(l); }
   morph(name, w) { const d = this.mesh.skin.morphTargetDictionary, i = d ? d[name] : undefined; if (i !== undefined) this.mesh.skin.morphTargetInfluences[i] = w; }
   // 자세를 풀어 화면에 반영
   solve() { this.solver.fk(this.pose); return this; }

@@ -41,7 +41,7 @@ C = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]) ** 2.2
 
 PRE = {
     # sun: (방위 도, 높이 도). 색은 선형으로 바꿔 씀
-    'day': dict(sun=(222, 48), zen='2F6DB8', mid='6FA6DC', hor='C9DDEC', glow='FFF3DC', gk=0.45, cl='FFFFFF', cd='A9B8C9', cov=0.555, sharp=0.15, hill=('5E7F92', '4B6E6A', '3E5E45'), haze='BCD3E4', stars=0, exp=1.0),
+    'day': dict(sun=(152, 54), zen='2F6DB8', mid='6FA6DC', hor='C9DDEC', glow='FFF3DC', gk=0.45, cl='FFFFFF', cd='A9B8C9', cov=0.555, sharp=0.15, hill=('5E7F92', '4B6E6A', '3E5E45'), haze='BCD3E4', stars=0, exp=1.0),
     'dusk': dict(sun=(258, 11), zen='32527F', mid='7E93B4', hor='F2C08A', glow='FFB45E', gk=1.25, cl='FFD2A0', cd='6E6A86', cov=0.56, sharp=0.18, hill=('8C7F8E', '5F5A66', '38403A'), haze='E8B689', stars=0, exp=0.92),
     'night': dict(sun=(140, 40), zen='04070F', mid='0A1222', hor='1E2A3E', glow='2A3850', gk=0.25, cl='2B3548', cd='0B1220', cov=0.54, sharp=0.2, hill=('121B28', '0D141D', '080D12'), haze='1C2738', stars=1, exp=1.0),
 }
