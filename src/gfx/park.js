@@ -179,7 +179,7 @@ export class Park {
 
   // 시간대 바꾸기. scene.environment(비치는 빛)도 새로 만듦
   async setTime(name, renderer, scene) {
-    const T = TIMES[name], u = this.u, d = dirOf(...this.head.suns[name]), kd = T.key ? dirOf(...this.head.suns.night) : d, tex = await this.skyTex(name); this.time = name; this.T = T;
+    this.next = name; const T = TIMES[name], u = this.u, d = dirOf(...this.head.suns[name]), kd = T.key ? dirOf(...this.head.suns.night) : d, tex = await this.skyTex(name); if (this.next !== name) return this; this.time = name; this.T = T;
     u.uSun.value.copy(d); u.uSunC.value.set(T.sun).multiplyScalar(T.sunI); u.uKeyC.value.set(T.key || '#000').multiplyScalar(T.keyI || 0); u.uSky.value.setRGB(...T.sky).multiplyScalar(Math.PI * 0.72); u.uGnd.value.setRGB(...T.gnd).multiplyScalar(Math.PI * 0.72); u.uFog.value.set(T.fog); u.uSel.value.set(...T.sel); u.uFogD.value = T.fogD; u.uLamp.value = T.lamp; u.uLed.value = T.led;
     this.sky.material.uniforms.tMap.value = tex; this.sky.material.uniforms.uGain.value = T.skyGain; this.glow.visible = T.lamp > 0.5; this.sun.color.set(T.key || T.sun); this.sun.intensity = T.key ? T.keyI : T.sunI; this.sunDir = kd; this.follow(this.focus || V(0, 0, 0), this.span || 12);
     if (renderer) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = T.exp; if (scene) { scene.environment = this.env[name] ||= this.makeEnv(renderer, tex, T, d); scene.environmentIntensity = T.env; } }

@@ -22,7 +22,7 @@ export class Store {
   set(group, o) { Object.assign(this.d[group], o); this.save(); }
   star(id) { return this.d.star[id] ?? -1; }                                          // −1: 아직 안 해 봄
   // 상황 하나를 마침. 별은 가장 잘한 것만 남김
-  done(id, r) { const D = this.d, was = this.star(id); D.n[id] = (D.n[id] || 0) + 1; D.star[id] = Math.max(was, r.stars); if (r.best && (D.best[id] === undefined || r.best.v > D.best[id].v)) D.best[id] = r.best; D.last = id; this.save(); return r.stars > was; }
+  done(id, r) { const D = this.d, was = this.star(id); D.n[id] = (D.n[id] || 0) + 1; D.star[id] = Math.max(was, r.stars); if (r.best && !(D.best[id]?.v >= r.best)) D.best[id] = { v: r.best }; D.last = id; this.save(); return r.stars > was; }
   sum(ids) { return ids.reduce((s, id) => s + Math.max(0, this.star(id)), 0); }
   match(r) { const R = this.d.rec, m = r.my; R.g++; R[{ win: 'w', walkoff: 'w', lose: 'l', tie: 't' }[r.res]]++; for (const k in m) if (k in R) R[k] += m[k]; this.save(); }
   wipe() { const o = this.d.opt, m = this.d.me; this.d = BASE(); this.d.opt = o; this.d.me = m; this.save(); }

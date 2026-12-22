@@ -16,7 +16,8 @@ const seg = (id, L, v) => `<div class="seg" role="group">${L.map(([k, t]) => `<b
 export class App {
   constructor({ root, game, hud, store, sound, stage }) {
     Object.assign(this, { root, game, hud, store, sound, stage, back: new Backdrop(game), scr: null, args: {}, run: null, held: false });
-    game.onAct = (a, v) => this.act(a, v); game.onResult = (r, s) => this.result(r, s); game.onMatch = (r) => { store.match(r); }; game.onView = (b) => { store.opt.backs = b; store.save(); }; hud.nextName = () => this.nextName();
+    game.onAct = (a, v) => this.act(a, v); game.onResult = (r, s) => this.result(r, s); game.onMatch = (r) => { store.match(r); }; game.onHalf = (M, X) => { const f = (X.state.inning - 1) / Math.max(1, M.N - 1); this.sky(f < 0.4 ? 'day' : f < 0.7 ? 'dusk' : 'night'); };   // 하늘이 '자동'이면 낮에 시작해 밤에 끝남
+    game.onView = (b) => { store.opt.backs = b; store.save(); }; hud.nextName = () => this.nextName();
     root.addEventListener('click', (e) => this.click(e)); root.addEventListener('input', (e) => this.typed(e)); root.addEventListener('submit', (e) => { e.preventDefault(); this.go('home'); });
     addEventListener('keydown', (e) => this.key(e), true); addEventListener('popstate', (e) => { const s = e.state || { s: 'home' }; if (this.run) this.leave(false); this.show(s.s, s.a || {}, false); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(true); }); this.dress(); this.apply();
@@ -24,7 +25,7 @@ export class App {
   // 저장된 설정을 게임에 옮김
   apply() { const o = this.store.opt; this.game.level = o.level; this.game.backs = { ...o.backs }; this.sound?.volume?.(o.sfx, o.voice); this.onLook?.(o.look); }
   dress() { const m = this.store.me, o = {}; if (m.name) o.name = m.name; if (m.num !== '') o.num = +m.num; rename('home', m.pos - 1, Object.keys(o).length ? o : null); }
-  sky(k) { const o = this.store.opt.sky, t = o === 'auto' ? k : o; if (this.stage.park.time !== t) return this.stage.park.setTime(t, this.stage.r, this.stage.scene); }
+  sky(k) { const o = this.store.opt.sky, t = o === 'auto' ? k : o; if ((this.stage.park.next || this.stage.park.time) !== t) return this.stage.park.setTime(t, this.stage.r, this.stage.scene); }
 
   // ── 화면 바꾸기 ──
   go(s, a = {}) { this.show(s, a, true); }
@@ -64,7 +65,7 @@ export class App {
     this.html(`<section class="course">${this.bar('규칙 9이닝')}<table class="nine"><tr><th></th>${COURSE.map((_, i) => `<th>${i + 1}</th>`).join('')}<th>모두</th></tr><tr><th>모은 별</th>${COURSE.map((x, i) => { const n = S.sum(x.ids), full = n === x.ids.length * 3; return `<td><button data-inn="${i}" class="${i === k ? 'on' : ''} ${full ? 'full' : ''}" aria-label="${i + 1}회, 별 ${n}개">${n || (x.ids.some((id) => S.star(id) >= 0) ? 0 : '·')}</button></td>`; }).join('')}<td class="sum">${S.sum(all)}</td></tr></table><div class="inn"><div><h3><em>${k + 1}회</em>${c.title}</h3><p>${c.text}</p><button class="big" data-sit="${go}" data-first>${S.star(go) < 0 && go === c.ids[0] ? '시작하기' : S.star(go) < 1 ? '이어서 하기' : '다시 하기'}<kbd>Enter</kbd></button></div><ol class="sits">${c.ids.map((id) => this.row(byId(id), true)).join('')}</ol></div></section>`);
   }
   s_cage() {
-    const B = this.store.d.best, say = { 'x-bat': (b) => `앞으로 보낸 공 ${b.v}개`, 'x-derby': (b) => `홈런 ${b.v}개`, 'x-pitch': (b) => `미트에 꽂은 공 ${b.v}개` }; this.sky('day'); this.back.side(0.2); this.back.show('plate');
+    const B = this.store.d.best, say = { 'x-bat': (b) => `가장 먼 타구 ${b.v}m`, 'x-derby': (b) => `홈런 ${b.v}개`, 'x-pitch': (b) => `미트에 꽂은 공 ${b.v}개` }; this.sky('day'); this.back.side(0.2); this.back.show('plate');
     this.html(`<section class="cage">${this.bar('타격장과 투구장')}<nav class="lineup">${CAGE.map((id, i) => { const s = byId(id); return `<button data-sit="${id}" ${i ? '' : 'data-first'}><em>${i + 1}</em><span><b>${s.who}</b><small>${['공 열 개를 마음껏 쳐요', '담장을 몇 번 넘길 수 있을까요?', '투구 폼과 구종을 골라 던져요'][i]}</small></span><i>${B[id] ? say[id](B[id]) : ''}</i></button>`; }).join('')}</nav></section>`);
   }
   s_me() {

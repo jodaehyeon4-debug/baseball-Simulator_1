@@ -8,7 +8,7 @@ export const MatchFlow = {
   // 다음에 일어날 일로 넘어감
   nextStep() {
     const X = (this.X = this.ahead || this.M.step()), H = this.hud; this.ahead = null; this.marks.clear(); if (X.over) return this.endMatch(); if (X.sit) return this.mineStart(X.sit); this.mode = 'ticker'; this.phase = 0;
-    if (X.half) { this.fast = false; this.X.t = 0; this.X.dur = 2.3; H.clear(); H.half(this.M, X); this.stand(X.state); this.dir.cut = true; if (X.state.inning === 1 && X.state.half === 'top') this.snd?.call('playball'); else this.snd?.play('half'); return; }
+    if (X.half) { this.fast = false; this.X.t = 0; this.X.dur = 2.3; this.onHalf?.(this.M, X); H.clear(); H.half(this.M, X); this.stand(X.state); this.dir.cut = true; if (X.state.inning === 1 && X.state.half === 'top') this.snd?.call('playball'); else this.snd?.play('half'); return; }
     if (this.fast) { this.say_(X); return this.nextStep(); }                          // 빨리 넘기는 중
     const P = X.play, L = P.log, at = (k) => L.find((e) => e.k === k)?.t, hit = at('hit'), rel = at('release') ?? P.tape[0].t, last = Math.max(rel, ...L.filter((e) => ['catch', 'out', 'safe', 'score', 'dead', 'land'].includes(e.k)).map((e) => e.t)); X.t = Math.max(P.tape[0].t, rel - 0.55); X.hit = hit; X.t1 = Math.min(P.tape[P.tape.length - 1].t, hit === undefined ? P.contactT + 0.75 : P.dead === 'home_run' || P.dead === 'ground_rule_double' ? last + 1.0 : last + 0.35); X.cam = null;
     this.tape = new Tape(P); this.S.cast.setMe(null); this.S.cast.bind(this.tape, { order: X.deal.order, cast: X.deal.cast }); this.S.fx.clear(); this.net(false); H.live(X, this.M); this.dir.cut = true;
