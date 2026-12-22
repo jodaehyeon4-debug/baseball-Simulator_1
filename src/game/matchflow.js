@@ -36,7 +36,7 @@ export const MatchFlow = {
   mineDone(P) {
     const J = this.M.after(P, this); this.wire = []; if (J.res) { this.res = J.res; this.mode = 'verdict'; this.vt = 0.75; this.hud.clear(true); this.hud.banner('비디오 판독', '', 'note'); this.snd?.play('half'); this.then = () => { this.playback(); this.after_ = () => { const D = this.dir, c = (v) => [v.x, -v.z, v.y]; this.tv = { p: c(D.p), l: c(D.l), f: D.f }; this.hud.clear(true); this.tellMine(J); }; }; return; } this.tellMine(J);
   },
-  tellMine(J) { this.mode = 'verdict'; this.vt = J.why ? 4.6 : 1.9; J.show?.(this.play, this); this.react(J.good); this.hud.score(J.state0.half === J.state.half ? J.state : { ...J.state0, outs: 3, bases: [0, 0, 0], score: J.state.score }); this.hud.lesson(J); this.snd?.play(J.good === null ? 'tick' : J.good ? 'good' : 'bad'); },
+  tellMine(J) { this.mode = 'verdict'; this.vt = J.why ? 4.6 : 1.9; J.show?.(this.play, this); this.late = this.react(J.good) ? null : J.good ?? null; this.hud.score(J.state0.half === J.state.half ? J.state : { ...J.state0, outs: 3, bases: [0, 0, 0], score: J.state.score }); this.hud.lesson(J); this.snd?.play(J.good === null ? 'tick' : J.good ? 'good' : 'bad'); },
   endMatch() {
     const M = this.M, r = M.result(), B = M.best; this.mode = 'result'; this.hud.clear(); this.marks.clear(); this.S.cast.setMe(null); this.net(false); const P = B?.P || this.X?.play || this.play; this.tape = P.tape?.length ? new Tape(P) : null; if (this.tape) { this.S.cast.bind(this.tape, { order: B?.order ?? 3, cast: B?.cast }); this.dir.start(this.tape, P, P === this.play ? this.sit : null, null, false); this.dir.loop = true; } this.onMatch?.(r, M); this.hud.card(r, M); this.snd?.play(r.ok ? 'win' : 'half');
   },
