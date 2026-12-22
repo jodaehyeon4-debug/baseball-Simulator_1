@@ -193,7 +193,7 @@ export class Actor {
     if (dt > 0 && !first) { this.prev.copy(this.last); this.ldt = dt; } this.last.copy(P); lr.x = this.x; lr.y = this.y; lr.yaw = this.yaw; if (first) { this.prev.copy(P); st.x = st.y = st.yaw = 0; }
     // 뿌리 놓기 + 가속 쪽으로 기울기
     this.root.position.set(this.x, this.h, -this.y); this.root.rotation.y = this.yaw;
-    if (dt > 0) { const on = this.act ? 0 : 1; t1.set((this.vx - this.lv.x) / dt, (this.vy - this.lv.y) / dt, 0).clampLength(0, 8).multiplyScalar(0.031 * on); this.lv.set(this.vx, this.vy, 0); this.leanV.addScaledVector(t1.sub(this.lean), 81 * dt).multiplyScalar(1 / (1 + 18 * dt + 81 * dt * dt)); this.lean.addScaledVector(this.leanV, dt); }
+    if (dt > 0) { const on = this.act ? 0 : 1; t1.set((this.vx - this.lv.x) / dt, (this.vy - this.lv.y) / dt, 0).clampLength(0, 8); t1.multiplyScalar(on * (t1.x * this.vx + t1.y * this.vy > 0 ? 0.047 : 0.031)); this.lv.set(this.vx, this.vy, 0); this.leanV.addScaledVector(t1.sub(this.lean), 81 * dt).multiplyScalar(1 / (1 + 18 * dt + 81 * dt * dt)); this.lean.addScaledVector(this.leanV, dt); }
     const [fx, fy] = this.dir(), lf = this.lean.x * fx + this.lean.y * fy, ll = -this.lean.x * fy + this.lean.y * fx, rig = this.a.rig;
     rig.quaternion.setFromAxisAngle(XA, -Math.PI / 2 + lf).premultiply(q1.setFromAxisAngle(V(0, 0, 1), -ll));
     const near = this.a.lod < 2 || Feet.all; this.lowW = this.lowW === undefined || first ? +near : this.lowW + (+near - this.lowW) * (1 - Math.exp(-dt * 5)); if (this.lowW > 0.01) P.p[2] -= 0.085 * this.lowW * ss(this.lean.length(), 0.05, 0.22); // 힘껏 나가거나 설 때는 몸을 낮춤

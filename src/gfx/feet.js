@@ -9,7 +9,7 @@ const BALL = 0.012;                                                             
 const TOP = 0.078, HALF = 0.2286, C = V(), D = V(), N = V(), W = V(), H = V(), QH = new THREE.Quaternion(), QT = new THREE.Quaternion();
 const nearBag = (x, y) => { for (const k of [1, 2, 3]) if (Math.abs(x - BAG[k][0]) < 0.62 && Math.abs(y - BAG[k][1]) < 0.62) return BAG[k]; return null; };
 const over = (b, x, y, m) => { const e = HALF - Math.max(Math.abs(x - b[0]), Math.abs(y - b[1])), t = Math.max(0, Math.min(1, (e + m) / 0.05)); return TOP * t * t * (3 - 2 * t); };
-const fresh = () => ({ on: false, x: 0, z: 0, ox: 0, oz: 0, ux: 0, uz: 0, ax: NaN, az: 0, step: 0, dur: 1, amp: 0, low: 0, tug: false, free: 0, fold: -1, lx: NaN, lz: 0, vx: 0, vz: 0, up: [0, 0, 0] }), cap = (v) => Math.max(-9, Math.min(9, v));
+const fresh = () => ({ on: false, x: 0, z: 0, ox: 0, oz: 0, ux: 0, uz: 0, ax: NaN, az: 0, step: 0, dur: 1, amp: 0, low: 0, tug: false, free: 0, fold: -1, lx: NaN, lz: 0, vx: 0, vz: 0, lift: 0, up: [0, 0, 0] }), cap = (v) => Math.max(-9, Math.min(9, v));
 
 export class Feet {
   static all = false;                                                                // 멀리 있는 선수까지 모두(검사할 때만)
@@ -40,13 +40,15 @@ export class Feet {
     S.fold = 2 * Math.acos(Math.min(1, H.distanceTo(T) / full));
   }
   apply(a, dt, loose = false) {
-    const s = a.a.solver, P = a.P, I = a.I, rig = a.a.rig, sc = a.a.scale, still = a.mode.startsWith('base'), far = still ? 0.16 : 0.36; rig.updateWorldMatrix(true, false);
+    const s = a.a.solver, P = a.P, I = a.I, rig = a.a.rig, sc = a.a.scale, still = a.mode.startsWith('base'), far = still ? 0.16 : 0.36, act = !!a.act, sweep = !act || a.seam.on; rig.updateWorldMatrix(true, false);
     for (const [c, bit] of [['l', 1], ['r', 2]]) {
-      const S = this[c], F = I['foot_' + c], B = I['ball_' + c]; s.pos(B, L); A.copy(L); rig.localToWorld(A); let h = Math.max(L.z, BALL) * sc; const down = !loose && (a.ct & bit) && h < (a.seam.on ? 0.17 : 0.08); if (S.step > 0) S.step -= dt; if (S.free > 0) S.free -= dt;
+      const S = this[c], F = I['foot_' + c], B = I['ball_' + c]; s.pos(B, L); A.copy(L); rig.localToWorld(A); let h = Math.max(L.z, BALL) * sc; const av = dt > 0 && S.ax === S.ax ? Math.hypot(A.x - S.ax, A.z - S.az) / dt : 0, down = !loose && (a.ct & bit) && h < (a.seam.on ? 0.17 : 0.08) && (S.on || !act || !a.seam.on || av < 3); if (S.step > 0) S.step -= dt; if (S.free > 0) S.free -= dt;
       if (S.on) { const e = Math.hypot(S.x - A.x, S.z - A.z); if (!down || e > far || S.tug) { S.on = S.tug = false; S.free = 0.22; const was = dt > 0 && S.ax === S.ax; S.ox = S.x - (was ? S.ax : A.x); S.oz = S.z - (was ? S.az : A.z); S.ux = was ? cap((S.ax - A.x) / dt) : 0; S.uz = was ? cap((S.az - A.z) / dt) : 0; if (down) { S.step = S.dur = 0.2; S.amp = Math.min(0.10, 0.025 + e * 0.2); } } }
       else if (down && !(S.step > 0)) { S.on = true; S.x = A.x + S.ox; S.z = A.z + S.oz; }
       let x = S.x, z = S.z, up = 0; if (S.on) { S.ox = x - A.x; S.oz = z - A.z; } else { const w = S.step > 0 ? 17 : 14, e = Math.exp(-w * dt), jx = S.ux + w * S.ox, jz = S.uz + w * S.oz; S.ox = e * (S.ox + jx * dt); S.oz = e * (S.oz + jz * dt); S.ux = e * (S.ux - w * jx * dt); S.uz = e * (S.uz - w * jz * dt); x = A.x + S.ox; z = A.z + S.oz; if (S.step > 0) up = Math.sin((Math.PI * S.step) / S.dur) * S.amp; }
-      S.ax = A.x; S.az = A.z; S.low += ((S.on && h > 0.03 * sc ? 1 : 0) - S.low) * (1 - Math.exp(-dt * 16)); h += (0.024 * sc - h) * S.low * (h > 0.024 * sc ? 1 : 0); const y = A.y + (a.h + h + up - A.y) * Math.min(1, a.lowW * 1.02), bag = nearBag(x, -z) || (S.up[0] + S.up[1] + S.up[2] > 0.002 ? undefined : null); if (dt > 0) { S.vx = S.lx === S.lx ? cap((x - S.lx) / dt) : 0; S.vz = S.lx === S.lx ? cap((z - S.lz) / dt) : 0; } S.lx = x; S.lz = z; if (bag === null && !(S.free > 0) && Math.abs(x - A.x) + Math.abs(z - A.z) + Math.abs(y - A.y) < 0.003) { S.fold = -1; continue; }
+      S.ax = A.x; S.az = A.z; if (dt > 0) { S.vx = S.lx === S.lx ? cap((x - S.lx) / dt) : 0; S.vz = S.lx === S.lx ? cap((z - S.lz) / dt) : 0; } S.lx = x; S.lz = z;
+      const go = Math.max(0, Math.min(1, (Math.hypot(S.vx, S.vz) - 1.3) / 4)), hi = S.on || !sweep || loose ? 0 : 0.085 * go * go * (3 - 2 * go); S.lift += (hi - S.lift) * (1 - Math.exp(-dt * (hi > S.lift ? 30 : 18))); h += S.lift * sc * Math.max(0, 1 - Math.max(0, h - BALL) / 0.12);                 // 땅을 스치며 옮겨 가는 발은 빠를수록 들어서, 끌지 않고 내딛게 함
+      S.low += ((S.on && h > 0.03 * sc ? 1 : 0) - S.low) * (1 - Math.exp(-dt * 16)); h += (0.024 * sc - h) * S.low * (h > 0.024 * sc ? 1 : 0); const y = A.y + (a.h + h + up - A.y) * Math.min(1, a.lowW * 1.02), bag = nearBag(x, -z) || (S.up[0] + S.up[1] + S.up[2] > 0.002 ? undefined : null); if (bag === null && !(S.free > 0) && Math.abs(x - A.x) + Math.abs(z - A.z) + Math.abs(y - A.y) < 0.003) { S.fold = -1; continue; }
       T.set(x, y, z); rig.worldToLocal(T); T.sub(L).add(s.pos(F, E)); this.within(s, I, c, S, a, sc, dt); s.quat(F, R); s.quat(B, RB); if (bag !== null) this.onBag(a, S, bag, x, y, z, dt); s.bend(I['thigh_' + c], I['shin_' + c], F, K);
       s.ik(P, I['thigh_' + c], I['thigh_tw_' + c], I['shin_' + c], F, T.clone(), K.clone(), 1, R.clone()); s.setGlobal(P, B, RB); s.fk(P, [B]);
     }
