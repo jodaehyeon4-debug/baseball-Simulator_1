@@ -107,15 +107,15 @@ export function dirtDist(x, y) {
 // 선과 매트가 있는 곳까지의 거리. 1루 쪽과 3루 쪽이 같은 모양이라 한쪽만 적음: [x0, y0, x1, y1] 네모
 const LINES = [[1.6, 0, 98, 0.08], [13.6, -1, 27.5, 0], [21.2, -6.2, 27.6, -4.5], [6.5, -10, 8.3, -8.2]], box = ([a, b, c, d], x, y) => len(max(a - x, x - c, 0), max(b - y, y - d, 0));
 const lineDist = (x, y) => LINES.reduce((m, b) => min(m, box(b, x, y), box(b, y, x)), min(len(x - 0.3, y - 0.3) - 4.2, len(x - MX, y - MX) - 3));
-// 칸(한가운데 x, y, 반지름 r)에 필요한 셰이더. 경계의 번짐과 멀리서의 뭉개짐까지 넉넉하게 봄
-const kindOf = (x, y, r, edge) => { const M = 1.5; if (lineDist(x, y) < r + 1) return ALL; const e = edge(x, y, r), d = dirtDist(x, y); return e - r < 4.8 + M ? GSE : d - r > M ? G : d + r < -M ? S : GS; };
+// 칸(한가운데 x, y, 반지름 r)에 필요한 셰이더. 풀은 흙에서 1.2m까지 조금 어둡고, 경계는 0.2m쯤 들쭉날쭉하므로 그만큼 넉넉하게 봄
+const kindOf = (x, y, r, edge) => { if (lineDist(x, y) < r + 0.7) return ALL; const e = edge(x, y, r), d = dirtDist(x, y); return e - r < 6 ? GSE : d - r > 1.36 ? G : d + r < -0.5 ? S : GS; };
 
 // 큰 칸부터 시작해 섞인 곳만 네 조각으로 나눔. 마운드는 볼록하므로 촘촘하게. 이웃한 칸의 점을 빠짐없이 이어 틈이 생기지 않음
 export function patches(edge) {
   const U = 0.16, X0 = -60, N = 2048, L = [], P = [], I = KINDS.map(() => []), at = new Map(), key = (i, j) => i * 4096 + j, pos = (i) => X0 + i * U;
   const cut = (i, j, n) => {
     const h = (n * U) / 2, x = pos(i) + h, y = pos(j) + h, r = h * Math.SQRT2, hill = len(max(abs(x - MX) - h, 0), max(abs(y - MX) - h, 0)) < MOUND_R + 0.02, k = kindOf(x, y, r, edge);
-    if (n === 1 || !hill && (k === G || n <= 16 || k === GSE && n <= 32)) return [[i, j, n, k]]; const m = n / 2, R = [cut(i, j, m), cut(i + m, j, m), cut(i, j + m, m), cut(i + m, j + m, m)];
+    if (n === 1 || !hill && (k === G || n <= (k === GSE ? 16 : 8))) return [[i, j, n, k]]; const m = n / 2, R = [cut(i, j, m), cut(i + m, j, m), cut(i, j + m, m), cut(i + m, j + m, m)];
     return !hill && R.every((q) => q.length === 1 && q[0][3] === R[0][0][3]) ? [[i, j, n, R[0][0][3]]] : R.flat();
   };
   const dot = (i, j) => { const k = key(i, j); let v = at.get(k); if (v === undefined) { at.set(k, (v = P.length / 2)); P.push(pos(i), pos(j)); } return v; }, on = new Set();
