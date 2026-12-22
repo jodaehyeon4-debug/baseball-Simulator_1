@@ -1,0 +1,122 @@
+// 투구와 그다음 일: 포구·블로킹·빠진 공, 볼과 스트라이크, 스윙, 낫아웃, 몸에 맞는 공, 도루, 견제, 보크.
+import * as R from '../rules.js';
+import { simulate, sampleAt, aimWithSpin } from '../play/physics.js';
+import { PITCHES, spinVector } from '../play/pitches.js';
+import { MOVE, clamp, yawOf } from './body.js';
+import { B, S2, uv, BAG, ZONE } from './base.js';
+import { groundH } from './ground.js';
+
+const UC = -0.50;                                                                 // 포수 미트가 공을 받는 면(홈플레이트 꼭짓점에서 뒤로 0.5m)
+const spinFor = (type, left) => (left ? (v) => { const s = spinVector(type, [v[1], v[0], v[2]]); return [-s[1], -s[0], -s[2]]; } : (v) => spinVector(type, v));
+const gauss = (r) => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(6.2832 * r());
+
+// 휘두른 결과. e: 때의 어긋남(초, 빠르면 −), W: 봐주는 폭, aim: 방망이를 댄 곳 [가로, 높이] 또는 null(자동), at: 공이 온 곳
+export function batContact({ e, W = 0.06, aim = null, at, left = false, r, power = 0, bunt = false }) {
+  const dx = aim ? aim[0] - at[0] : 0, dz = aim ? aim[1] - at[1] : (r() - 0.5) * 0.06, miss = Math.hypot(dx * 0.8, dz), t = e / W, pull = left ? -1 : 1;
+  if (bunt) { if (miss > 0.20) return { kind: 'miss', why: 'aim' }; const f = miss > 0.12; return { kind: f ? 'foul' : 'fair', hit: { speed: 9 + r() * 4, angle: f ? 48 : -18 + r() * 8, spray: f ? -40 : 18 + r() * 54, rpm: 600 } }; }
+  if (Math.abs(t) > 1) return { kind: 'miss', why: t < 0 ? 'early' : 'late' }; if (miss > 0.23) return { kind: 'miss', why: 'aim' };
+  const q = clamp(1 - t * t * 0.55 - (miss / 0.23) ** 2 * 0.75, 0, 1), spray = 45 - t * 52 * pull + gauss(r) * 7, angle = clamp(13 - dz * 210 + (at[1] - 0.78) * 20 + gauss(r) * 5, -40, 78), speed = clamp(21 + q * 22 + power + gauss(r) * 2, 13, 50);
+  if (q < 0.22) return { kind: 'foul', why: Math.abs(t) > 0.7 ? (t < 0 ? 'early' : 'late') : 'aim', hit: { speed: 26 + r() * 8, angle: 35 + r() * 35, spray: r() < 0.5 ? 118 + r() * 30 : -28 - r() * 30, rpm: 2600 } };
+  return { kind: spray < -1 || spray > 91 ? 'foul' : 'fair', why: t < -0.7 ? 'early' : t > 0.7 ? 'late' : null, q, hit: { speed, angle, spray, rpm: angle > 0 ? 1500 + angle * 16 : -900 } };
+}
+
+export const Pitching = {
+  // p: { type, to: [가로(1루 쪽 +), 높이], form, kmh, left, swing: { clip, hit } | { clip, miss: true }, hbp, pass: { dx, sp }, steal: [1, 2], jump }
+  pitch(p = {}) {
+    const P = PITCHES[p.type || 'four'], b = this.F[1], form = p.form || 'Pitch_A', m = MOVE[form]; this.p = { type: 'four', to: [0, 0.8], form, ...p }; this.phase = 'windup'; b.left = !!p.left;
+    b.play(form, { hold: true, keep: false, blend: 0.3 }); b.vx = b.vy = 0; this.windT = this.t; this.relT = this.t + m.release;
+    const from = b.at(m.hand), to = [...uv(p.u ?? 0.30, this.p.to[0]), this.p.to[1]], kmh = p.kmh || P.kmh, a = aimWithSpin(from, to, (kmh / 3.6) * 1.045, spinFor(this.p.type, p.left)); this.pt = { from, to, ...a, kmh }; this.contactT = this.relT + a.T;
+    const w = MOVE[p.swing?.clip || this.swingClip]; if (this.batter && w && !p.hbp) this.swingT = this.contactT - w.contact + (p.swing?.off || 0); this.loaded = false; this.swung = false; this.crossed = false;
+    this.cov = { 1: 3, 2: p.cover2 || (this.batter?.b.left ? 6 : 4), 3: 5, 4: 1 }; this.primary = 2;
+    for (const k of p.steal || []) { const r = this.runner('R' + k); if (r) { r.goAt = this.t + (p.jump ?? 0.22); r.steal = true; } }
+    this.say('pitch', { type: this.p.type }); return this;
+  },
+  // 사람이 방망이를 휘두름. aim: [가로, 높이] 또는 null
+  swing({ aim = null, W = 0.06, bunt = false, power = 0 } = {}) {
+    if (this.swung || !this.batter?.box || !['windup', 'flight'].includes(this.phase) || this.crossed) return null; const clip = bunt ? 'Bunt' : this.swingClip, w = MOVE[clip], b = this.batter.b, lead = bunt ? 0.2 : w.contact - w.launch;
+    this.swung = true; const e = this.t + lead - this.contactT, ok = Math.abs(e) <= W || bunt; let c = this.phase === 'flight' ? batContact({ e: bunt ? 0 : e, W, aim, at: this.p.to, left: b.left, r: this.r, power, bunt }) : { kind: 'miss', why: 'early' };
+    if (!ok && c.kind !== 'miss') c = { kind: 'miss', why: e < 0 ? 'early' : 'late' }; const T = c.kind === 'miss' ? lead : Math.max(0.045, this.contactT - this.t);
+    b.play(clip, { from: bunt ? w.contact - 0.2 : w.launch, rate: clamp(lead / T, 0.5, 2.1), blend: bunt ? 0.18 : 0.07, keep: true, hold: true }); this.loaded = true; this.swingT = undefined; this.swingE = e; this.contact = c; this.bunt = bunt; this.say('swing', { e, kind: c.kind, why: c.why, bunt, user: true }); return c;
+  },
+  release_() {
+    this.phase = 'flight'; const p = this.pt, F1 = this.F[1]; this.live(simulate(p.from, p.v0, { spin: p.spin, maxT: 3.2 })); this.ball.pitched = true; this.ball.spin = p.spin; F1.h = groundH(F1.x, F1.y); this.say('release', { kmh: p.kmh, type: this.p.type }); this.planReceive();
+  },
+  // 포수가 공을 받을 곳과 때
+  planReceive() {
+    const tr = this.ball.tr, t0 = this.ball.t0, c = this.F[2], land = tr.events.firstLand?.t ?? 1e9; let s = 0.25, q = sampleAt(tr, s);
+    for (; s < tr.end.t; s += 1 / 240) { q = sampleAt(tr, s); if ((q.x + q.y) * S2 <= UC) break; }
+    const v = (q.x - q.y) * S2, dirt = s > land; this.recv = { t: t0 + s, q: [q.x, q.y, q.h], v, dirt }; c.shiftTo = uv(-1.02, clamp(Math.abs(v) > 0.28 ? v - Math.sign(v) * 0.22 : 0, -0.5, 0.5));
+    if (this.p.pass) return; if (!dirt && (this.user.F !== 2 || this.auto || this.input.easy)) c.grab = { t: t0 + s, q: this.recv.q, clip: 'CatchSet', sure: true, go: true, pitch: true };
+  },
+  // 사람이 포수일 때: 미트를 댄 곳 [가로, 높이]. 공이 오는 때 가까우면 잡음
+  mitt(v, h) { this.mittAt = [v, h]; },
+  pitchStep(dt) {
+    if (this.phase === 'windup' && this.t >= this.relT) this.release_();
+    this.batStep(); const c = this.F[2];
+    for (const r of this.R) if (r.goAt && this.t >= r.goAt && r.aim < (r.k + 1) * B) { r.goAt = 0; r.aim = (r.k + 1) * B; this.say('steal', { who: r.id }); const f = this.F[this.cov?.[r.k + 1]]; if (f) f.coverAt = this.t + 0.38; }
+    if (this.phase === 'windup' || this.phase === 'flight') for (const n in this.F) { const f = this.F[n]; if (f.coverAt && this.t >= f.coverAt && this.user.F !== f.no) { const k = [1, 2, 3].find((q) => this.cov[q] === f.no); if (k) { const s = this.spotFor(k, f); f.go(s[0], s[1], { shuffle: 1.2 }); } } }
+    if (this.phase !== 'flight') return;
+    if (c.shiftTo) { const k = 1 - Math.exp(-dt * 9); c.x += (c.shiftTo[0] - c.x) * k; c.y += (c.shiftTo[1] - c.y) * k; }
+    if (this.p.hbp && !this.hbpGo && this.t >= this.contactT - 0.16) { this.hbpGo = true; this.batter.b.play('HitBy', { blend: 0.12 }); }
+    if (this.t >= this.contactT && !this.crossed) {
+      this.crossed = true; const H = this.contact?.hit || (!this.contact && this.p.swing?.hit); if (H) { this.batted = true; return this.hit(H, this.pt.to); }
+      if (this.p.hbp) return this.hitBatter(); this.truth = this.judgePitch(); this.onPlate?.(this);
+    }
+    const Q = this.recv; if (!Q || c.grab || this.ball.mode !== 'live' || !this.ball.pitched) return;
+    if (this.user.F === 2 && !this.auto && !this.p.pass && this.mittAt && this.t >= Q.t - 0.16 && !Q.dirt) { const m = this.mittAt, q = [(Q.q[0] - Q.q[1]) * S2, Q.q[2]]; if (Math.hypot(m[0] - q[0], (m[1] - q[1]) * 0.9) < (this.input.mittR || 0.17)) { c.grab = { t: Q.t, q: Q.q, clip: 'CatchSet', sure: true, go: true, pitch: true }; return; } }
+    if (Q.dirt && !this.p.pass && !this.blockGo && this.t >= Q.t - 0.24 && (this.user.F !== 2 || this.auto || this.input.block || this.input.easy)) { this.blockGo = true; c.play('Block', { hold: true, blend: 0.1 }); }
+    if (this.t >= Q.t) { const v = this.vel(this.t - 0.02), sp = Math.hypot(v[0], v[1]) || 1;                                    // 막아 세운 공은 앞에 떨어지고, 놓친 공은 뒤로 빠짐
+      const g = this.blockGo ? { v: [-v[0] * 0.045 + (this.r() - 0.5) * 0.7, -v[1] * 0.045 + (this.r() - 0.5) * 0.7, 0.9], h: Math.min(0.55, Math.max(0.16, Q.q[2])) } : (() => { const k = this.p.pass?.sp ?? 0.34, a = (this.p.pass?.dx ?? (this.r() - 0.5)) * 0.9, c1 = Math.cos(a), s1 = Math.sin(a); return { v: [(v[0] * c1 - v[1] * s1) * k, (v[0] * s1 + v[1] * c1) * k, 1.2 + this.r()], h: Q.q[2] }; })();
+      this.live(simulate([Q.q[0], Q.q[1], Math.max(0.06, g.h)], g.v, { maxT: 9 })); this.ball.loose = true; this.landed = true; this.say(this.blockGo ? 'block' : 'passed', { at: Q.q, sp }); this.pitchDone(false); }
+  },
+  batStep() {
+    const r = this.batter, b = r?.b; if (!r?.box || this.swingT === undefined || this.phase === 'live') return; const sw = this.p.swing, clip = sw?.clip || this.swingClip, w = MOVE[clip];
+    if (!this.loaded) { if (this.t >= this.swingT) { this.loaded = true; b.play(clip, { from: Math.max(0, this.t - this.swingT), blend: 0.25, keep: true, hold: true }); } return; }
+    if (this.swung || !b.act) return;
+    if (sw && !sw.user) { if (b.act.t >= w.launch) { this.swung = true; this.say('swing', { kind: sw.hit ? 'fair' : 'miss' }); } }
+    else if (b.act.t >= w.launch - 0.02) { b.act.rate = 0; if (this.t > this.contactT + (this.user.R === 'B' ? 0.03 : -0.05)) b.stop(0.5); }           // 참음: 다리를 디딘 채 멈췄다가 자세를 풂
+  },
+  judgePitch() { // 공이 스트라이크 존을 지났나
+    const tr = this.ball.tr, z = this.o.zone || ZONE, land = tr.events.firstLand?.t ?? 1e9; let inz = false, bounced = false; const tb = this.t - this.ball.t0;
+    for (let s = Math.max(0.1, tb - 0.03); s < tb + 0.03; s += 1 / 800) { const q = sampleAt(tr, s), u = (q.x + q.y) * S2, v = (q.x - q.y) * S2; if (u > 0.432 || u < 0) continue; if (s > land) { bounced = true; break; } if (Math.abs(v) <= 0.2159 - Math.max(0, 0.216 - u) + 0.0366 && R.inStrikeZone({ x: v, z: q.h }, z)) inz = true; }
+    return { x: this.p.to[0], z: this.p.to[1], zone: inz && !bounced, bounced, swung: this.swung };
+  },
+  hitBatter() {
+    this.hbp = true; const v = this.vel(this.t - 0.02), q = this.ballAt(); this.live(simulate(q, [-v[0] * 0.10, -v[1] * 0.10, 1.4], { maxT: 6 })); this.ball.loose = true; this.landed = true; this.truth = { ...this.judgePitch(), zone: false, swung: this.swung };
+    this.kind = this.swung ? 'strike' : 'hbp'; this.say(this.kind, { hbp: true, swung: this.swung }); this.dead = this.kind === 'hbp' ? 'hbp' : 'dead_strike'; if (this.dead === 'hbp') this.award({ B: 1 }, 1.9); this.endAt = this.t + (this.dead === 'hbp' ? 5.0 : 2.2);
+  },
+  // 볼데드 뒤 안전하게 걸어가는 베이스. 밀리는 주자는 저절로 함께 감. to: { B: 1, R1: 2 … }
+  award(to, wait = 0.5, jog = 0.42) {
+    const A = { ...to }; if (A.B === 1) { let k = 1; while (k <= 3 && this.R.some((r) => r.k === k && !r.out)) { A['R' + k] ??= k + 1; k++; } } this.awarded = A;
+    for (const r of this.R) { if (r.out || r.done) continue; const k = A[r.id]; r.jog = jog; r.through = false; r.sl = null; r.steal = false; if (k) { r.walkAt = this.t + wait; r.walkTo = k; } else if (r.id !== 'B') r.aim = r.k * B; }
+  },
+  // 치지 않은(또는 헛친) 공이 끝남
+  pitchDone(caught) {
+    if (this.kind) return; const st = this.state, T = this.truth || (this.truth = this.judgePitch()), kind = T.swung || T.zone ? 'strike' : 'ball', third = kind === 'strike' && st.strikes === 2, walk = kind === 'ball' && st.balls === 3, d3 = third && !caught && (!st.bases[0] || st.outs === 2); this.kind = kind; this.d3 = d3; this.uncaught = !caught;
+    this.say(kind, { ...T, third, walk, d3, caught }); const B_ = this.batter;
+    if (third && !d3 && B_) this.out('B', 'strikeout', 2);
+    if (walk && !this.R.some((r) => r.steal)) { this.award({ B: 1 }, 0.7); this.endAt = this.t + 3.4; return; }
+    const moving = d3 || !caught || this.R.some((r) => r.k && !r.out && !r.done && r.aim > r.k * B + 6);
+    if (!moving || this.outs >= 3) { this.endAt = this.t + (third ? 2.0 : 1.35); for (const r of this.R) if (r.k) r.aim = Math.min(r.aim, r.k * B); return; }
+    this.phase = 'live'; this.noBat = true; this.hitT = this.t; this.fair = 'live'; for (const n in this.F) { const f = this.F[n]; f.readyAt = Math.max(f.readyAt || 0, this.t + (n === '2' ? 0.12 : 0.2)); if (n !== '2') f.grab = null; } this.F[2].base = 'Ready'; this.F[2].shiftTo = null;
+    if (d3 && B_) { this.batRun = true; B_.box = false; B_.goT = this.t + 0.45; B_.aim = B + 5; B_.through = true; if (this.user.R === 'B') B_.aim = 0; }
+    if (!caught) this.assign(); else { this.F[2].job = null; for (const k of [1, 2, 3]) { const f = this.F[this.cov[k]]; if (f) f.job = { k: 'base', base: k }; } } this.runnersThink(true);
+  },
+  // 견제: 투수판에 발을 댄 채 베이스로 던짐. fake: 던지는 시늉만
+  pickoff(k, { fake = false } = {}) {
+    if (this.phase === 'windup') return this.balk('start'); const r = this.runner('R' + k), f = this.F[1]; if (this.phase !== 'set' || !r) return false; this.cov = { 1: 3, 2: this.o.cover2 || 6, 3: 5, 4: 2 };
+    if (fake) { const b = BAG[k]; f.yaw = yawOf(b[0] - f.x, b[1] - f.y); f.play('ThrowSide', { from: 0.04, rate: 0.7, blend: 0.18, hold: true }); this.later(0.38, () => { f.act && (f.act.rate = 0); f.stop(0.4); }); if (k !== 2) this.later(0.3, () => this.balk('fake')); else { this.say('fake', { base: k }); this.endAt = this.t + 1.4; this.kind = 'fake'; } return true; }
+    this.phase = 'live'; this.noBat = true; this.pick = k; this.hitT = this.t; this.fair = 'live'; this.primary = 1; for (const n in this.F) { this.F[n].readyAt = this.t + 0.12; this.F[n].job = null; } this.F[this.cov[k]].job = { k: 'base', base: k }; f.yaw = yawOf(BAG[k][0] - f.x, BAG[k][1] - f.y); this.say('pickoff', { base: k }); this.throwTo(f, k, true); r.reactAt = this.t + 0.24; return true;
+  },
+  balk(why) {
+    if (this.dead) return; this.dead = 'balk'; this.balkWhy = why; this.say('balk', { why }); const f = this.F[1]; if (f.act) f.act.rate = 0.25; this.later(0.35, () => f.stop(0.5)); this.holder = f; this.ball = { mode: 'held', by: 1, t: this.t }; const A = {}; for (const r of this.R) if (r.k) A[r.id] = r.k + 1; this.award(A, 1.1); this.endAt = this.t + 4.6; return true;
+  },
+  // 볼·스트라이크만 바뀌는 공, 도루·폭투·낫아웃이 섞인 공의 결과
+  pitchResult() {
+    const st = this.state, k = this.kind; if (this.pick || k === 'fake') { const s = R.resolvePlay(st, this.ev), over = s.state.half !== st.half; if (!over) { s.state.balls = st.balls; s.state.strikes = st.strikes; } return { ...s, call: k === 'fake' ? 'fake' : 'pickoff' }; }
+    if (this.dead === 'hbp') { const a = R.applyPitch(st, 'hbp'); return { ...a, runs: this.runsOf(st, a.state), call: 'hbp' }; }
+    if (!this.noBat || k === 'ball' && st.balls === 3) { const a = R.applyPitch(st, k, { thirdStrikeCaught: !this.uncaught || !this.d3 }); return { ...a, runs: this.runsOf(st, a.state), call: a.result }; }
+    const s = R.resolvePlay(st, this.ev), over = s.state.half !== st.half || s.state.outs >= 3, third = k === 'strike' && st.strikes === 2; if (!over && !third) { s.state.balls = st.balls + (k === 'ball' ? 1 : 0); s.state.strikes = st.strikes + (k === 'strike' ? 1 : 0); } return { ...s, call: this.d3 ? 'dropped_third_strike' : third ? 'strikeout' : k };
+  },
+  runsOf(a, b) { const t = R.battingTeam(a); return b.score[t] - a.score[t]; },
+};

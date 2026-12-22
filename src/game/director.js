@@ -1,0 +1,50 @@
+// 중계 감독: 다시 보기에서 어느 카메라로, 얼마나 느리게 보여 줄지 정한다. 접전은 공과 발이 닿는 순간에 멈춘다.
+import * as THREE from 'three';
+import { BAG, uv, B } from '../sim/base.js';
+import { clamp } from '../sim/body.js';
+
+const V = (p) => new THREE.Vector3(p[0], p[2], -p[1]);
+// 베이스마다 플레이가 잘 보이는 카메라 자리(경기장 안쪽 낮은 곳)
+const BASE_CAM = { 1: [[23.4, -8.6, 1.75], 27], 2: [[20.0, 17.6, 1.7], 24], 3: [[-8.6, 23.4, 1.75], 27], 4: [[7.2, -3.4, 1.4], 27] };
+
+export class Director {
+  constructor(stage) { this.S = stage; this.p = new THREE.Vector3(); this.l = new THREE.Vector3(); this.q = new THREE.Vector3(); this.f = 40; this.cut = true; }
+  // 이야기가 되는 순간들로 컷을 짬
+  plan(tape, play, sit, res) {
+    const L = play.log, at = (k, f) => L.find((e) => e.k === k && (!f || f(e)))?.t, end = tape.t1, C = [], hit = at('hit'), rel = at('release'), t0 = Math.max(tape.t0, hit !== undefined ? hit - 0.7 : rel !== undefined ? rel - 0.4 : (at('pickoff') ?? tape.t0) - 0.3), out = hit !== undefined && play.primary > 6, wide = out ? 'high' : 'home';
+    if (sit?.shots) return sit.shots(play, { hit, rel, end, t0 }); const L2 = this.races(play, res); let t = t0; const add = (o) => { if (o.hold || o.t1 - o.t0 > 0.03) C.push(o); };
+    L2.forEach((r, i) => { // 접전마다: 멀리서 → 베이스 앞에서 느리게 → 닿는 순간 멈춤 → 마저 느리게
+      const key = Math.min(r.ballT, r.footT), late = Math.min(end, Math.max(r.ballT, r.footT)), S = { cam: 'base', base: r.base, race: r }, lead = Math.max(t, key - (i ? 0.75 : 1.15)); add({ t0: t, t1: lead, v: 1, cam: i ? 'base' : wide, base: i ? L2[i - 1].base : 0 }); add({ ...S, t0: lead, t1: key - 0.22, v: 0.55 }); add({ ...S, t0: Math.max(lead, key - 0.22), t1: key, v: 0.16 }); add({ ...S, t0: key, t1: key, hold: i < L2.length - 1 ? 1.15 : 1.7, freeze: true });
+      const next = L2[i + 1], b = Math.min(late + 0.2, key + 0.9); if (next) t = key; else { add({ ...S, t0: key, t1: Math.min(end, b), v: 0.25 }); add({ ...S, t0: Math.min(end, b), t1: Math.min(end, b + 1.3), v: 0.85 }); } });
+    if (C.length) return C; const c = at('catch', (e) => e.air) ?? null, ct = play.contactT || rel;
+    if (c && hit !== undefined) { const k = Math.max(t0 + 0.3, c - 0.9), m = Math.min(end, c + 0.5); add({ t0, t1: k, v: 1.15, cam: wide }); add({ t0: k, t1: m, v: 0.45, cam: 'track', tag: String(L.find((e) => e.k === 'catch' && e.air).by) }); add({ t0: m, t1: Math.min(end, m + 2.1), v: 1, cam: 'home' }); }
+    else if (hit === undefined && rel !== undefined) { const m = Math.min(end, ct + 0.7); add({ t0, t1: m, v: 0.42, cam: 'plate' }); add({ t0: m, t1: end, v: 1, cam: play.noBat ? 'home' : 'plate' }); } else add({ t0, t1: end, v: 1, cam: wide }); return C;
+  }
+  // 보여 줄 접전: 아웃이 여럿이면 차례대로 둘까지, 아니면 가장 아슬아슬한 것 하나
+  races(play, res) { const R_ = play.races.filter((x) => x.ballT && x.footT && Math.abs(x.ballT - x.footT) < 2.2), O = R_.filter((x) => x.out).sort((a, b) => a.ballT - b.ballT); if (O.length > 1) return O.slice(-2); if (O.length === 1 && !res?.race) return O; const r = this.pickRace(play, res); return r ? [r] : []; }
+  pickRace(play, res) { const R_ = play.races.filter((x) => x.ballT && x.footT && Math.abs(x.ballT - x.footT) < 2.2); if (!R_.length) return null; if (res?.race) { const r = R_.find((x) => x.who === res.race.who && x.base === res.race.base); if (r) return r; } return R_.sort((a, b) => (Math.abs(a.ballT - a.footT) - (a.out ? 0.25 : 0)) - (Math.abs(b.ballT - b.footT) - (b.out ? 0.25 : 0)))[0]; }
+  start(tape, play, sit, res) { this.tape = tape; this.play = play; this.C = this.plan(tape, play, sit, res); this.loop = false; this.restart(); }
+  restart() { this.i = 0; this.t = this.C[0]?.t0 ?? this.tape.t0; this.u = 0; this.done = !this.C.length; this.jump = true; this.cut = true; this.dt = 0; }
+  // 한 걸음. 화면이 건너뛰면 true
+  step(dt) {
+    if (this.done) { if (this.loop) this.restart(); else return false; } const j = this.jump; this.jump = false; const c = this.C[this.i]; this.dt = 0;
+    if (c.hold) { this.u += dt; if (this.u >= c.hold) this.next(); return j; } const d = dt * c.v; this.dt = d; this.t += d; if (this.t >= c.t1) { this.t = c.t1; this.next(); } return j;
+  }
+  next() { const a = this.C[this.i]; this.i++; this.u = 0; const n = this.C[this.i]; if (!n) { this.done = true; this.i = this.C.length - 1; return; } if (n.cam !== a.cam || n.base !== a.base) this.cut = true; if (Math.abs(n.t0 - this.t) > 0.05) this.jump = true; this.t = n.t0; }
+  get shot() { return this.C?.[this.i]; }
+  get race() { return this.shot?.race || null; }
+  set(cam, p, l, f, dt, k = 6) { // p, l: 경기장 좌표
+    const P = V(p), L = V(l); if (this.cut) { this.p.copy(P); this.l.copy(L); this.f = f; this.cut = false; } else { const e = 1 - Math.exp(-dt * k); this.p.lerp(P, e); this.l.lerp(L, e); this.f += (f - this.f) * e; } cam.position.copy(this.p); cam.lookAt(this.l); if (Math.abs(cam.fov - this.f) > 0.01) { cam.fov = this.f; } cam.updateProjectionMatrix();
+  }
+  camera(dt, ball) {
+    const c = this.shot, cam = this.S.cam; if (!c) return; const b = ball || [B / 2, B / 2, 1];
+    if (c.cam === 'base') { const [p, f] = BASE_CAM[c.base] || BASE_CAM[1], g = BAG[c.base]; this.set(cam, p, [g[0], g[1], 0.85], f, dt, 3); }
+    else if (c.cam === 'high') { const d = clamp(Math.hypot(b[0], b[1]) / 90, 0, 1); this.set(cam, [...uv(-19, 0), 13], [b[0] * 0.92 + 1, b[1] * 0.92 + 1, Math.max(0.5, b[2] * 0.55)], 46 - d * 24, dt, 5); }
+    else if (c.cam === 'plate') this.set(cam, [...uv(5.4, 2.6), 1.25], [...uv(0, 0), 0.95], 36, dt, 4);
+    else if (c.cam === 'track') { const a = this.S.cast.of(c.tag); const x = a ? a.x : b[0], y = a ? a.y : b[1], d = Math.hypot(x, y) || 1, s = [y / d, -x / d]; this.set(cam, [x - (x / d) * 9 + s[0] * 5, y - (y / d) * 9 + s[1] * 5, 2.0], [x, y, 1.35], 32, dt, 5); }
+    else if (c.cam === 'free' && c.p) this.set(cam, c.p, c.l === 'ball' ? b : c.l, c.f || 36, dt, 5);
+    else this.set(cam, [...uv(-15.5, 1.5), 7.4], [clamp(b[0], 0, 34) * 0.62 + 6.5, clamp(b[1], 0, 34) * 0.62 + 6.5, 0.6], 47, dt, 3);
+  }
+  // 경기 중 보기만 할 때
+  live(dt, play, ball) { this.C = [{ cam: play.batted && play.primary > 6 ? 'high' : 'home' }]; this.i = 0; this.camera(dt, ball); }
+}

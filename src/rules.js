@@ -300,7 +300,7 @@ export function resolvePlay(state, events) {
     else runs = scored.filter((e) => e.t < thirdOut.t).length;
   }
   const occ = Object.values(pos);
-  if (new Set(occ).size !== occ.length) throw new Error('한 베이스에 주자 둘');
+  if (outs < 3 && new Set(occ).size !== occ.length) throw new Error('한 베이스에 주자 둘');
   s.outs = Math.min(outs, 3);
   s.bases = [1, 2, 3].map((b) => occ.includes(b));
   resetCount(s);
