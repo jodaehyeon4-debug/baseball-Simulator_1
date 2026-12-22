@@ -4,7 +4,7 @@ import { Body } from './body.js';
 const wrap = (a) => { a %= Math.PI * 2; return a > Math.PI ? a - Math.PI * 2 : a < -Math.PI ? a + Math.PI * 2 : a; };
 
 export function tapeFrame(P) {
-  const rec = (b, o) => { const a = b.act; return [b.x, b.y, b.h, b.yaw, b.vx, b.vy, b.n, a ? a.name : '', a ? a.t : 0, a ? a.rate : 1, a ? a.blend : 0, a ? a.mirror : false, b.base, b.left, b.outfit, b.outBlend || 0.3, b.grab || null, o]; };
+  const rec = (b, o) => { const a = b.act; return [b.x, b.y, b.h, b.yaw, b.vx + (b.wx || 0), b.vy + (b.wy || 0), b.n, a ? a.name : '', a ? a.t : 0, a ? a.rate : 1, a ? a.blend : 0, a ? a.mirror : false, b.base, b.left, b.outfit, b.outBlend || 0.3, b.grab || null, o]; };
   const f = []; for (const n in P.F) f.push(rec(P.F[n])); for (const r of P.R) f.push(rec(r.b, r.box)); for (const k in P.U) f.push(rec(P.U[k]));
   return { t: P.t, f, b: P.ball, h: P.holder ? P.holder.tag : null };
 }

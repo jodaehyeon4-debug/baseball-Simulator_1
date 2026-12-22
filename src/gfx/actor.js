@@ -83,7 +83,7 @@ export class Actor {
     if (this.seen !== b.n || this.body !== b) { const A = b.act, fresh = this.body !== b; this.body = b; this.seen = b.n; if (A) this.play(A.name, { from: A.t, rate: A.rate, blend: A.blend, mirror: A.mirror, hold: true, root: false }); else if (this.act) this.stop(b.outBlend); this.hu = 0; this.hd = fresh ? 0 : clamp(this.h - b.h, -0.3, 0.3); if (fresh) this.first = true; }
     if (this.act && b.act) { this.act.t = b.act.t; this.act.rate = b.act.rate; this.act.led = true; } // 동작의 초는 몸(시뮬레이터)이 정함: 멈추거나 느려진 것도 그대로 따라감
     if (this.baseName !== b.base) this.base(b.base); this.x = b.x; this.y = b.y; this.yaw = b.yaw; this.h = b.h + this.hd; if (this.hd) { const j = this.hu + 13 * this.hd, e = Math.exp(-13 * dt); this.hd = e * (this.hd + j * dt); this.hu = e * (this.hu - 13 * j * dt); if (Math.abs(this.hd) < 1e-4) this.hd = 0; } // 마운드에서 동작이 바뀌며 뿌리가 낮은 곳으로 옮겨 가도 몸은 천천히 내려섬
-    this.vx = b.vx; this.vy = b.vy; return this;
+    this.vx = b.vx + (b.wx || 0); this.vy = b.vy + (b.wy || 0); return this;
   }
   turn(yaw, dt, rate = 9) { const d = wrap(yaw - this.yaw); this.yaw = wrap(this.yaw + clamp(d, -rate * dt, rate * dt) * (Math.abs(d) < rate * dt ? 1 : 1)); return this; }
   dir() { return [Math.sin(this.yaw), -Math.cos(this.yaw)]; }

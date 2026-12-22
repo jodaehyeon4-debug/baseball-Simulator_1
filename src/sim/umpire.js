@@ -55,7 +55,7 @@ export const Umpires = {
         u.base = 'Idle'; const mine = n === 0 ? 4 : n; let g = null;
         if (hot === mine || (this.R.some((r) => !r.out && !r.done && this.heading?.(r) === mine && r.touched < mine) && (n !== 0 || hot === 4))) g = (this.user.U === n ? VIEW : SIDE)[mine];
         else if (n === 0 && this.batted && this.primary > 2 && !this.R.some((r) => r.k === 3 || r.k === 2 && this.primary > 6)) g = [5.5, -1.6]; else if (n === 2 && this.primary > 6) g = [31.9, 31.3];
-        const mine_ = this.user.U === n; if (g && dist(u.p, g) > 0.35) u.go(g[0], g[1], mine_ ? { v: 3.9, shuffle: 99, face: yawOf(u.eye[0] - u.x, u.eye[1] - u.y) } : { v: 4.6, shuffle: 0.6 }); else if (g) { u.halt(); if (hot === mine) { u.base = 'HandsKnees'; u.eye = [...BAG[mine], 0.5]; } }
+        const mine_ = this.user.U === n; if (this.t - (u.giveT ?? -9) < 0.45) u.halt(); else if (g && dist(u.p, g) > 0.35) u.go(g[0], g[1], mine_ ? { v: 3.9, shuffle: 99, face: yawOf(u.eye[0] - u.x, u.eye[1] - u.y) } : { v: 4.6, shuffle: 0.6 }); else if (g) { u.halt(); if (hot === mine) { u.base = 'HandsKnees'; u.eye = [...BAG[mine], 0.5]; } }
       } else if (!live && !u.act && this.phase !== 'over' && this.phase !== 'live') u.base = n ? 'HandsKnees' : 'UmpSet';
       u.step(dt, this.t);
     }
