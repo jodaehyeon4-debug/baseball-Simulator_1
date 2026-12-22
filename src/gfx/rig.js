@@ -90,7 +90,7 @@ export class Pose {
 let MT = null;
 const T1 = new Float32Array(4), T2 = new Float32Array(4);
 const V = () => new THREE.Vector3();
-const a = V(), b = V(), c = V(), d = V(), e = V(), ab = V(), nrm = V(), M3 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion();
+const a = V(), b = V(), c = V(), d = V(), e = V(), ab = V(), nrm = V(), f0 = V(), M3 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion();
 
 // 몸 좌표계로 푼 뼈대
 export class Solver {
@@ -132,6 +132,10 @@ export class Solver {
     this.setGlobal(pose, i, Q1);
     this.fk(pose, [i, ...this.def.kids[i]]);
   }
+  // 지금 굽은 쪽(몸 좌표). 거의 펴진 다리는 어느 쪽인지 알 수 없으므로 앞으로 굽게 함
+  bend(up, lo, end, o) {
+    this.pos(up, a); this.pos(end, c); ab.subVectors(c, a).normalize(); this.pos(lo, o).sub(a); o.addScaledVector(ab, -o.dot(ab)); const k = Math.max(0, 1 - o.length() / 0.09); o.y -= 0.10 * k * k; return o;
+  }
   // 두 마디 IK: 위(up)·아래(lo) 뼈로 끝(end)을 target에. pole: 팔꿈치·무릎이 향할 쪽(몸 좌표 방향). w: 세기
   ik(pose, up, upTw, lo, end, target, pole, w = 1, endRot = null) {
     const D = this.def;
@@ -147,6 +151,9 @@ export class Solver {
     nrm.addScaledVector(ab, -nrm.dot(ab));
     if (nrm.lengthSq() < 1e-8) nrm.set(0, 1, 0).addScaledVector(ab, -ab.y);
     nrm.normalize();
+    if (w < 1 && pole) { // 약하게 걸 때는 굽는 쪽도 지금 자세에서 그만큼만 돌림(켜고 끄는 순간에 팔꿈치가 튀지 않음)
+      d.subVectors(b, a); d.addScaledVector(ab, -d.dot(ab)); if (d.lengthSq() > 1e-6) { d.normalize(); const g = Math.atan2(f0.crossVectors(d, nrm).dot(ab), d.dot(nrm)); nrm.copy(d.applyQuaternion(Q1.setFromAxisAngle(ab, g * w))); }
+    }
     const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
     d.copy(a).addScaledVector(ab, x).addScaledVector(nrm, y); // 새 팔꿈치
     const f = V().copy(a).addScaledVector(ab, L); // 새 끝

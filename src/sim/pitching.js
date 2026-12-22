@@ -2,7 +2,7 @@
 import * as R from '../rules.js';
 import { simulate, sampleAt, aimWithSpin, launch } from '../play/physics.js';
 import { PITCHES, spinVector } from '../play/pitches.js';
-import { MOVE, clamp, yawOf, dist } from './body.js';
+import { MOVE, clamp, ss, yawOf, dist } from './body.js';
 import { B, S2, uv, BAG, ZONE, backspin } from './base.js';
 import { groundH } from './ground.js';
 
@@ -23,6 +23,8 @@ export function batContact({ e, W = 0.06, R: rad = 0.23, aim = null, at, left = 
 }
 
 // 뒤나 옆으로 튀는 파울 타구
+// 공이 오는 동안 타자가 스윙 쪽으로 미리 나아간 만큼(초). s: 공이 맞을 때를 0으로 본 시각. 0.3초 전부터 서서히 빨라졌다가, 맞을 때를 넘기면 방망이를 멈춤
+const gather = (s) => { const up = clamp(s + 0.30, 0, 0.10), go = clamp(s + 0.20, 0, 0.16), end = clamp(s + 0.04, 0, 0.08); return 0.55 * (up * up / 0.20 + go + end - end * end / 0.16); };
 export const foulHit = (r) => (r() < 0.55 ? { speed: 27 + r() * 9, angle: 38 + r() * 34, spray: r() < 0.5 ? 122 + r() * 50 : -32 - r() * 50, rpm: 2600 } : { speed: 24 + r() * 12, angle: -14 + r() * 40, spray: r() < 0.5 ? 98 + r() * 22 : -8 - r() * 22, rpm: 400 });
 
 export const Pitching = {
@@ -43,7 +45,8 @@ export const Pitching = {
     if (this.swung || this.sq || !this.batter?.box || !['windup', 'flight'].includes(this.phase) || this.crossed) return null; const clip = bunt ? 'Bunt' : this.swingClip, w = MOVE[clip], b = this.batter.b, lead = ld ?? (bunt ? 0.2 : w.contact - w.launch);
     this.swung = true; const e = this.t + lead - this.contactT, ok = Math.abs(e) <= W || bunt; const meet = () => batContact({ e: bunt ? 0 : e, W, R, aim, at: this.p.to, left: b.left, r: this.r, power, lift, bunt }); let c = this.phase === 'flight' ? meet() : { kind: 'miss', why: 'early' }; if (!bunt && c.kind === 'fair' && c.q > 0.5 && !this.o.derby) c = this.luckiest(c, meet, luck);
     if (!ok && c.kind !== 'miss') c = { kind: 'miss', why: e < 0 ? 'early' : 'late' }; const T = c.kind === 'miss' ? lead : Math.max(0.045, this.contactT - this.t);
-    b.play(clip, { from: bunt ? w.contact - 0.2 : w.launch, rate: clamp((bunt ? 0.2 : w.contact - w.launch) / T, 0.5, 2.3), blend: bunt ? 0.18 : 0.07, keep: true, hold: true }); this.loaded = true; this.swingT = undefined; this.swingE = e; this.contact = c; this.bunt = bunt; this.say('swing', { e, kind: c.kind, why: c.why, bunt, user: true }); return c;
+    const on = !bunt && b.act?.name === clip && b.act.t > w.contact - 0.3, from = bunt ? w.contact - 0.2 : on ? Math.min(b.act.t, w.contact - 0.06) : w.launch;
+    b.play(clip, { from, rate: clamp((w.contact - from) / T, 0.5, 2.4), blend: bunt ? 0.18 : on ? 0 : 0.09, keep: true, hold: true, settle: w.contact }); this.loaded = true; this.swingT = undefined; this.swingE = e; this.contact = c; this.bunt = bunt; this.say('swing', { e, kind: c.kind, why: c.why, bunt, user: true }); return c;
   },
   // 잘 맞힌 공은 몇 갈래 가운데 수비수 사이로 빠지는 쪽을 고름(n: 갈래 수). 그래야 제대로 맞힌 보람이 있음
   luckiest(c, again, n) { let best = c, top = n > 1 ? this.gap(c.hit) : 9; for (let i = 1; i < n && top < 1; i++) { const d = again(), g = d.kind === 'fair' ? this.gap(d.hit) : -9; if (g > top) { best = d; top = g; } } return best; },
@@ -105,7 +108,8 @@ export const Pitching = {
     if (!this.loaded) { if (this.t >= this.swingT) { this.loaded = true; b.play(clip, { from: Math.max(0, this.t - this.swingT), blend: 0.25, keep: true, hold: true }); } return; }
     if (this.swung || this.took || !b.act) return;
     if (sw && !sw.user) { if (b.act.t >= w.launch) { this.swung = true; this.say('swing', { kind: sw.hit ? 'fair' : 'miss' }); } }
-    else if (b.act.t >= w.contact - 0.22) { b.act.rate = 0; if (this.t > this.contactT + (this.user.R === 'B' ? 0.03 : -0.05) && !this.R.some((q) => q.steal)) this.take(); }           // 참음: 다리를 디딘 채 멈췄다가 앞발을 거두고 방망이를 내림
+    else if (b.act.t >= w.contact - 0.22) { b.act.rate = 0; b.act.t = Math.max(b.act.t, w.contact - 0.22 + gather(this.t - this.contactT)); // 공이 다가오면 엉덩이부터 열며 칠 준비를 이어 가고, 누르는 순간 그 자세에서 그대로 방망이가 나감(멈춰 선 채로 기다리지 않음)
+      if (this.t > this.contactT + (this.user.R === 'B' ? 0.03 : -0.05) && !this.R.some((q) => q.steal)) this.take(); }           // 참음: 다리를 디딘 채 멈췄다가 앞발을 거두고 방망이를 내림
   },
   take() { this.took = true; const r = this.batter; r.b.play('Take_' + (this.p.swing?.clip || this.swingClip).slice(6), { blend: 0.4 }); r.b.base = 'Rest'; },
   // 치지 않은 공에서 플레이가 벌어졌을 때(도루, 빠진 공): 타자는 포수의 송구가 떠날 때까지 가만히 서 있다가 방망이를 내리고, 홈에서 물러나 길을 내어 줌

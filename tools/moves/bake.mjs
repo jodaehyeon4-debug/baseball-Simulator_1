@@ -5,10 +5,14 @@ import { RigDef, Pose, Solver } from '../../src/gfx/rig.js';
 import { Rigger, KeyMove, bake, GRIP, SPOT } from '../../src/gfx/control.js';
 import { MOVES, takeMove } from './moves.mjs';
 import { read, write, quant } from './pack.mjs';
+import { mendSwivel, LIMB } from './mend.mjs';
 const [, , src, out, ...only] = process.argv;
 const pl = fs.readFileSync(new URL('../../assets/pro/player.bin', import.meta.url)), h = JSON.parse(pl.subarray(8, 8 + pl.readUInt32LE(4)).toString());
 const def = new RigDef(h.bones), rg = new Rigger(def), clips = {}; let bones = def.names, parent = [...def.parent];
 for (const f of src.split(',').filter((s) => s && fs.existsSync(s))) { const a = read(f); if (a.bones.join() !== bones.join()) throw new Error('뼈 순서가 다름: ' + f); Object.assign(clips, a.clips); }
+// 무릎과 팔꿈치가 순간적으로 홱 도는 곳을 이음(던지는 팔은 원래 빨리 돌므로 그대로 둠)
+const mend = () => { for (const [name, c] of Object.entries(clips)) for (const l in LIMB) { if (l === 'ra' && /^(Pitch|Throw)/.test(name)) continue; const L = mendSwivel(def, c, l); if (L.length) console.log('이음', name, l, L.join(', ')); } };
+mend();
 // 캡처에는 손가락이 없으므로 쥔 모양을 입힘
 const HANDS = [[/^Swing/, () => ['bat', 'bat']], [/^(Pitch|Throw)/, (t, c) => ['glove', t < c.ev.release - 0.004 ? 'ball' : t < c.ev.release + 0.10 ? 'open' : 'relax']], [/^(Jog|Run|Sprint)$/, () => ['run', 'run']], [/^(ShufL|Drop)$/, () => ['open', 'open']], [/^Walk$/, () => ['relax', 'relax']]];
 for (const [name, c] of Object.entries(clips)) {
@@ -46,6 +50,7 @@ for (const [name, m] of Object.entries(MOVES)) {
   const mv = new KeyMove(rg, m.k, { loop: !!m.loop }), c = bake(mv); keys += c.t.length; n++;
   clips[name] = quant(c, { ...(m.loop ? { loop: 1 } : {}), ev: m.ev || {}, ...(m.move ? { move: m.move } : {}) });
 }
+mend();
 // 사건 순간의 글러브 주머니·공 쥔 손·방망이 자리(몸 기준 [왼쪽, 앞, 위])를 표로 뽑아 시뮬레이터가 자리를 맞추게 함
 const info = {}, S2 = new Solver(def), P2 = new Pose(def), V = (x, y, z) => new THREE.Vector3(x, y, z), I = def.ix;
 const at = (c, t) => { const nb4 = def.n * 4; let i = 0; while (i < c.T.length - 2 && c.T[i + 1] <= t) i++; const f = Math.max(0, Math.min(1, (t - c.T[i]) / (c.T[i + 1] - c.T[i]))); for (let j = 0; j < nb4; j += 4) { let d = 0; for (let k = 0; k < 4; k++) d += c.Q[i * nb4 + j + k] * c.Q[(i + 1) * nb4 + j + k]; const g = d < 0 ? -f : f, q = [0, 1, 2, 3].map((k) => c.Q[i * nb4 + j + k] * (1 - f) + c.Q[(i + 1) * nb4 + j + k] * g), l = Math.hypot(...q); q.forEach((v, k) => { P2.q[j + k] = v / l; }); } for (let k = 0; k < 3; k++) P2.p[k] = c.P[i * 3 + k] * (1 - f) + c.P[(i + 1) * 3 + k] * f; S2.fk(P2); };

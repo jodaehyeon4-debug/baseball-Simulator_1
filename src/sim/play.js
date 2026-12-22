@@ -264,12 +264,17 @@ export class Play {
   // 길 위의 s가 경기장의 어디인지. 1루를 지나 곧장 달린 타자(line)는 파울선을 따라 앞으로 뻗은 줄 위에 있음
   way(r, s) { return r.line ? { p: [s, -r.o - 0.35 * clamp((s - B) / 2, 0, 1)], d: [1, 0] } : pathAt(Math.min(s, B * 4), r.o, r.turn); }
   putRunner(r, dt = 0) {
-    const b = r.b, x0 = b.x, y0 = b.y, q = this.way(r, r.s), e = r.slip; let [x, y] = q.p; if (r.off) { const k = Math.exp(-Math.max(0, r.s) / 3.2); x += r.off[0] * k; y += r.off[1] * k; }
+    const b = r.b, x0 = b.x, y0 = b.y, q = this.way(r, r.s), e = r.slip, w = r.drift; let [x, y] = q.p; if (w && dt > 0) { const m = Math.hypot(...w), k = Math.max(0, 1 - (dt * 7.5) / m); e[0] += w[0] * dt; e[1] += w[1] * dt; w[0] *= k; w[1] *= k; if (m < 0.1) r.drift = null; } if (r.off) { const k = Math.exp(-Math.max(0, r.s) / 3.2); x += r.off[0] * k; y += r.off[1] * k; }
     const l = Math.hypot(...e); if (l > 0 && dt > 0) { const k = Math.max(0, 1 - (dt * Math.max(Math.min(1.1, 0.25 + l * 3), Math.abs(r.v) * 0.35)) / l); e[0] *= k; e[1] *= k; }                 // slip: 길을 갈아탈 때 남은 어긋남. 걸음으로 천천히 없앰
-    b.x = x + e[0]; b.y = y + e[1]; r.d = q.d; b.vx = q.d[0] * r.v; b.vy = q.d[1] * r.v; if (dt > 0 && (l > 0.02 || Math.abs(r.v) < 0.7)) { b.vx = (b.x - x0) / dt; b.vy = (b.y - y0) / dt; }
+    b.x = x + e[0]; b.y = y + e[1]; r.d = q.d; b.vx = q.d[0] * r.v; b.vy = q.d[1] * r.v; if (dt > 0) { const k = l > 0.02 ? 1 : 1 - ss(Math.abs(r.v), 2.5, 5.5); b.vx += ((b.x - x0) / dt - b.vx) * k; b.vy += ((b.y - y0) / dt - b.vy) * k; }                 // 천천히 갈 때는 정말로 옮겨 간 만큼을 빠르기로 봄(타석에서 1루 쪽으로 돌아 나갈 때)
   }
-  // 몸은 그 자리에 둔 채 길 위의 자리만 바꿈
-  shift(r, s) { const p = [r.b.x, r.b.y]; r.s = s; r.slip = [0, 0]; this.putRunner(r); r.slip = [p[0] - r.b.x, p[1] - r.b.y]; r.b.x = p[0]; r.b.y = p[1]; }
+  // 길의 옆으로 비키는 빠르기: 천천히 갈 때는 옆으로도 천천히
+  side(r, to, dt) { const q = (0.4 + Math.min(3, Math.abs(r.v) * 0.42)) * dt; r.o += clamp(to - r.o, -q, q); }
+  // 몸은 그 자리에 둔 채 길 위의 자리만 바꿈. 달리던 힘은 남아서(drift) 새 길로 휘어 들어감
+  shift(r, s) {
+    const b = r.b, p = [b.x, b.y], v = [b.vx, b.vy]; r.s = s; r.slip = [0, 0]; this.putRunner(r); r.slip = [p[0] - b.x, p[1] - b.y]; b.x = p[0]; b.y = p[1]; if (Math.hypot(...v) < 0.4) return;
+    r.v = v[0] * r.d[0] + v[1] * r.d[1]; r.drift = [v[0] - r.d[0] * r.v, v[1] - r.d[1] * r.v]; b.vx = v[0]; b.vy = v[1];
+  }
   // 태그가 닿을 수 있는 몸에서 점 p까지의 거리: 서 있으면 앞발과 몸, 미끄러지면 뻗은 발과 엉덩이, 엎드리면 손끝과 어깨와 엉덩이
   reach(r, p) { const S = r.sl, g = S ? (S.head ? -1 : 1) : Math.sign(r.aim - r.s) || 1, L = !S ? [0.15, 0] : S.head ? [this.tip(S), this.tip(S) - 0.75, this.tip(S) - 1.2] : [this.tip(S), 0]; return Math.min(...L.map((x) => dist(this.way(r, r.s + g * x).p, p))); }
   // 미끄러지기: 뻗은 발(돌아갈 때는 손끝)이 베이스의 가까운 모서리를 지나 그 위에 멈추게 함. tc: 닿는 때(초)
@@ -320,7 +325,7 @@ export class Play {
     const b = r.b; if (r.walkAt && this.t >= r.walkAt) { r.walkAt = 0; if (r.id === 'B') { r.box = false; r.goT = this.t; } r.aim = r.walkTo * B; }
     if (r.out || r.done) return this.runnerOff(r, dt);
     if (r.box) { b.step(dt, this.t); return; } if (r.id === 'B' && this.t < r.goT) { b.step(dt, this.t); return; }
-    if (r.id === 'B' && !r.off) { b.stop(0.28); b.outfit = 'runner'; r.s = 0; r.off = [b.x, b.y]; b.base = 'Idle'; this.say('batdrop', { at: [b.x, b.y] }); }
+    if (r.id === 'B' && !r.off) { b.stop(0.5); b.outfit = 'runner'; r.s = 0; r.off = [b.x, b.y]; b.base = 'Idle'; this.say('batdrop', { at: [b.x, b.y] }); }
     if (this.user.R === r.id && !this.auto && !this.dead && !r.walkTo) this.userRun(r, dt); else if (this.phase === 'live' && !this.dead && !r.walkTo && (r.think -= dt) <= 0) { r.think = 0.1; this.think(r, this.aheadOf(r)?.k ?? 9); }
     const D = this.phase === 'set' && !this.dead && this.o.dance?.[r.id]; if (D) this.dance(r, D);
     if (r.id === 'B') { if (r.line && r.s > B && r.aim > B + 5.5) { r.line = r.over = r.through = false; this.shift(r, B + 0.01); } else r.line = r.through || r.line && r.s > B - 0.3; }                 // 1루를 지나친 다음 2루로 마음을 바꾸면 그 자리에서 길을 갈아탐
@@ -340,7 +345,7 @@ export class Play {
     // 바깥으로 도는 길. 베이스 앞에서는 베이스 쪽으로 붙어 발이 그 위에 놓이게 함
     const leg = clamp(Math.floor(r.s / B), 0, 3), q = r.s - leg * B, go = r.aim > (leg + 1) * B + 1 && !r.through; if (go && q > B - 3.3) r.bend = leg + 1; if (r.bend && (r.s > r.bend * B + 3.05 || r.s < r.bend * B - 3.4 || Math.abs(r.v) < 1.5)) r.bend = 0; r.turn += clamp((r.bend ? 1 : 0) - r.turn, -4 * dt, 60 * dt);
     let oT = r.id === 'B' && leg === 0 ? (r.through ? 0.55 : r.round ? 0.4 + 2.4 * ss(q, 8, 19) * (1 - ss(q, 20, 26)) : 0.4) : go ? 2.2 * ss(q, 10, 20) * (1 - ss(q, 20.5, 26)) : r.s > B * 1.02 && q < 9 && r.v > 5 ? 1.3 * ss(q, 0.5, 4) * (1 - ss(q, 5, 9)) : 0.12;
-    if (r.line && r.s > B) oT += (INTO[1] - oT) * (r.over ? 1 : 1 - ss(r.s, B, B + 3)); else { oT += (INTO[leg + 1] - oT) * ss(q, B - 5.5, B - 0.8); if (leg > 0) oT += (INTO[leg] - oT) * (1 - ss(q, 0.7, 3.2)); } r.o += clamp(oT - r.o, -3.4 * dt, 3.4 * dt);
+    if (r.line && r.s > B) oT += (INTO[1] - oT) * (r.over ? 1 : 1 - ss(r.s, B, B + 3)); else { oT += (INTO[leg + 1] - oT) * ss(q, B - 5.5, B - 0.8); if (leg > 0) oT += (INTO[leg] - oT) * (1 - ss(q, 0.7, 3.2)); } this.side(r, oT, dt);
     // 발이 베이스를 밟을 때까지 남은 거리: 화면의 선수가 보폭을 맞춤
     b.mark = r.sl ? null : sg > 0 && r.v > 1 && r.aim > (leg + 1) * B - 0.3 && r.s < (leg + 1) * B - RC[leg + 1] ? { d: (leg + 1) * B - RC[leg + 1] - r.s, k: leg + 1 } : sg < 0 && r.v < -1 && last && next > 0 && r.s > next * B + EDGE[next] + 0.18 && !r.line ? { d: r.s - next * B - EDGE[next] - 0.18, k: -next } : null;
     if (!slid) this.putRunner(r, dt); if (!r.sl) { const vv = Math.abs(r.v); if (vv > 2.6 || vv > 0.7 && (r.k === 0 || Math.abs(d) > 2 && !D)) b.turn(yawOf(r.d[0] * r.v, r.d[1] * r.v), dt, vv > 2.6 ? 10 : 7); else { const e = this.ballAt(); b.turn(yawOf(e[0] - b.x, e[1] - b.y), dt, 5); } b.base = this.onBase(r) ? (r.tagup ? 'TagUp' : 'Idle') : 'Lead'; const V = [b.vx, b.vy]; if (b.act) b.step(dt, this.t); b.vx = V[0]; b.vy = V[1]; if (r.dustT && this.t > r.dustT && !b.act && Math.hypot(...V) < 0.2 && b.base === 'Idle') { r.dustT = 0; b.play('Dust', { blend: 0.35, keep: true }); } }

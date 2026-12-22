@@ -53,7 +53,7 @@ export class Cast {
     for (const [b, a] of this.map) {
       const bunt = b.act?.name === 'Bunt' && b.outfit === 'batter', fit = bunt ? 'runner' : b.outfit; if (a.info.r && fit && a.a.outfit !== fit) { if (a.a.outfit === 'batter' && !bunt && a.body && dt > 0) this.dropBat(a, b.p); a.a.setOutfit(fit); }
       a.follow(b, dt); const g = b.grab; if (g && a.gr !== g && g.t - P.t < 0.30) { a.gr = g; a.glove(g.q, { lead: Math.max(0.05, g.t - P.t), hold: 0.05, out: 0.28, max: g.run ? 0.95 : 0.5 }); }
-      if (b.show && !g) { if (!a.reach?.keep) { a.glove(() => a.body.show || a.showAt, { lead: 0.25, hold: 1e9, max: 0.55 }); a.reach.keep = true; } a.showAt = b.show; } else if (a.reach?.keep) { a.reach.keep = false; a.reach.hold = Math.max(0, a.reach.t); }   // 포수가 미트를 대고 있을 때
+      if (b.show && !g) { if (!a.reach?.keep) { a.glove(() => a.showAt, { lead: 0.25, hold: 1e9, max: 0.55 }); a.reach.keep = true; a.showAt = [...b.show]; } const k = 1 - Math.exp(-dt * 26); a.showAt.forEach((v, i) => { a.showAt[i] = v + (b.show[i] - v) * k; }); } else if (a.reach?.keep) { a.reach.keep = false; a.reach.hold = Math.max(0, a.reach.t); }   // 포수가 미트를 대고 있을 때
       a.update(dt, cam); if (bunt || a.held?.visible) { if (!bunt && b.outfit !== 'batter' && dt > 0) this.dropBat(a, b.p); this.holdBat(a, bunt); }
     }
     this.ballP = this.ballPos(); const m = this.props.ball, p = this.ballP; m.position.set(p[0], p[2], -p[1]); m.visible = P.ball.mode !== 'gone' && !(P.ball.mode === 'held' && this.map.get(P.holder)?.clear < 0.4);       // 비쳐 보이는 사람이 쥔 공은 함께 감춤
