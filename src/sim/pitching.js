@@ -39,7 +39,7 @@ export const Pitching = {
     b.play(clip, { from: bunt ? w.contact - 0.2 : w.launch, rate: clamp(lead / T, 0.5, 2.1), blend: bunt ? 0.18 : 0.07, keep: true, hold: true }); this.loaded = true; this.swingT = undefined; this.swingE = e; this.contact = c; this.bunt = bunt; this.say('swing', { e, kind: c.kind, why: c.why, bunt, user: true }); return c;
   },
   release_() {
-    this.phase = 'flight'; const p = this.pt, F1 = this.F[1]; this.live(simulate(p.from, p.v0, { spin: p.spin, maxT: 3.2 })); this.ball.pitched = true; this.ball.spin = p.spin; F1.h = groundH(F1.x, F1.y); this.say('release', { kmh: p.kmh, type: this.p.type }); this.planReceive();
+    this.phase = 'flight'; const p = this.pt, F1 = this.F[1]; this.live((this.pitchTr = simulate(p.from, p.v0, { spin: p.spin, maxT: 3.2 }))); this.ball.pitched = true; this.pitchT0 = this.t; this.ball.spin = p.spin; F1.h = groundH(F1.x, F1.y); this.say('release', { kmh: p.kmh, type: this.p.type }); this.planReceive();
   },
   // 포수가 공을 받을 곳과 때
   planReceive() {
@@ -74,7 +74,7 @@ export const Pitching = {
     if (!this.loaded) { if (this.t >= this.swingT) { this.loaded = true; b.play(clip, { from: Math.max(0, this.t - this.swingT), blend: 0.25, keep: true, hold: true }); } return; }
     if (this.swung || !b.act) return;
     if (sw && !sw.user) { if (b.act.t >= w.launch) { this.swung = true; this.say('swing', { kind: sw.hit ? 'fair' : 'miss' }); } }
-    else if (b.act.t >= w.launch - 0.02) { b.act.rate = 0; if (this.t > this.contactT + (this.user.R === 'B' ? 0.03 : -0.05)) b.stop(0.5); }           // 참음: 다리를 디딘 채 멈췄다가 자세를 풂
+    else if (b.act.t >= w.contact - 0.22) { b.act.rate = 0; if (this.t > this.contactT + (this.user.R === 'B' ? 0.03 : -0.05)) b.stop(0.5); }           // 참음: 다리를 디딘 채 멈췄다가 자세를 풂
   },
   judgePitch() { // 공이 스트라이크 존을 지났나
     const tr = this.ball.tr, z = this.o.zone || ZONE, land = tr.events.firstLand?.t ?? 1e9; let inz = false, bounced = false; const tb = this.t - this.ball.t0;

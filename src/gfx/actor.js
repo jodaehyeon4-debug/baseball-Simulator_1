@@ -75,6 +75,7 @@ export class Actor {
   follow(b, dt) {
     if (b.left !== this.left) this.setLeft(b.left);
     if (this.seen !== b.n || this.body !== b) { const A = b.act, fresh = this.body !== b; this.body = b; this.seen = b.n; if (A) this.play(A.name, { from: A.t, rate: A.rate, blend: A.blend, mirror: A.mirror, hold: true, root: false }); else if (this.act) this.stop(b.outBlend); if (fresh) this.first = true; }
+    if (this.act && b.act) { this.act.t = b.act.t; this.act.led = true; } // 동작의 초는 몸(시뮬레이터)이 정함: 멈추거나 느려진 것도 그대로 따라감
     if (this.baseName !== b.base) this.base(b.base); this.x = b.x; this.y = b.y; this.h = b.h; this.yaw = b.yaw; this.vx = b.vx; this.vy = b.vy; return this;
   }
   turn(yaw, dt, rate = 9) { const d = wrap(yaw - this.yaw); this.yaw = wrap(this.yaw + clamp(d, -rate * dt, rate * dt) * (Math.abs(d) < rate * dt ? 1 : 1)); return this; }
@@ -115,7 +116,7 @@ export class Actor {
   source(dt, out) {
     const A = this.act;
     if (A) {
-      if (A.wait > 0) A.wait -= dt; else A.t += dt * A.rate;
+      if (A.wait > 0) A.wait -= dt; else if (!A.led) A.t += dt * A.rate;
       const c = A.c, end = c.dur;
       if (!c.loop && A.t >= end) {
         if (!A.done) { A.done = true; A.o.onEnd?.(this);

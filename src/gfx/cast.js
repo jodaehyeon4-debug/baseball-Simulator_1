@@ -47,7 +47,7 @@ export class Cast {
   sync(dt, cam) {
     const P = this.play; if (!P) return; this.ballP = this.ballP || P.ballAt();
     for (const [b, a] of this.map) {
-      if (a.info.r && b.outfit && a.a.outfit !== b.outfit) { if (a.a.outfit === 'batter') this.dropBat(a, b.p); a.a.setOutfit(b.outfit); }
+      if (a.info.r && b.outfit && a.a.outfit !== b.outfit) { if (a.a.outfit === 'batter' && a.body && dt > 0) this.dropBat(a, b.p); a.a.setOutfit(b.outfit); }
       a.follow(b, dt); const g = b.grab; if (g && a.gr !== g && g.t - P.t < 0.30) { a.gr = g; a.glove(g.q, { lead: Math.max(0.05, g.t - P.t), hold: 0.05, out: 0.28, max: g.run ? 0.95 : 0.5 }); }
       a.update(dt, cam);
     }

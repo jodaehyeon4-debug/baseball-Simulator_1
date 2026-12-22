@@ -1,0 +1,33 @@
+// 내가 주자: 타구를 보고 뛸지, 기다릴지, 돌아갈지 정한다. 정할 때가 오면 시간이 느려진다.
+import { B, BAG, BASE_KO, uv } from '../../sim/base.js';
+import { clamp, dist } from '../../sim/body.js';
+import { THINK } from './think.js';
+
+const MOUND = uv(18.2, 0);
+const next = (r) => clamp(Math.floor((r.s + 0.45) / B) + 1, 1, 4);
+export const Runner = {
+  pad: 'view',
+  buttons: (g) => (g.sit.user.R === 'B' ? [{ a: 'go', t: '2루까지', k: 'W', c: 'hot' }] : [{ a: 'back', t: '돌아가기', k: 'S' }, { a: 'stop', t: '멈추기', k: 'X', c: 'dim' }, { a: 'go', t: '뛰기', k: 'W', c: 'hot' }]),
+  key(g, c) { if (c === 'KeyW' || c === 'ArrowUp' || c === 'Space') return ['go']; if (c === 'KeyS' || c === 'ArrowDown') return ['back']; if (c === 'KeyX') return ['stop']; if (c === 'KeyF') return ['slide']; },
+  act(g, a) {
+    const P = g.play, I = P.input; if (a === 'slide') { I.slide = true; return; } if (!['go', 'back', 'stop'].includes(a)) return; if (P.phase === 'set' && a === 'go' && !g.sit.steal) return; I.run = a; g.snd?.play('tick'); (g.decs ||= []).push({ a, t: P.t, q: g.asking }); g.answered = g.asking; g.asking = null; g.dec = a; if (g.sit.steal && P.phase !== 'live' && a === 'go') P.userSteal?.();
+  },
+  // 물어볼 때: 맞은 직후, 뜬공이 잡힌 순간, 베이스 앞에서 더 갈지
+  moment(g) {
+    const P = g.play, r = P.runner(g.sit.user.R); if (!r || r.out || r.done || r.sl) return null; if (P.hitT === null) return null; const s = r.s, on = P.onBase(r), out = P.primary > 6;
+    if (r.id !== 'B' && P.t - P.hitT > 0.10 && !g.asks_.hit) return { k: 'hit', q: g.sit.ask || '어떻게 할까요?' };
+    if (r.id !== 'B' && P.flyCaught && !g.asks_.caught) { if (r.retouched && on) return { k: 'caught', q: '공이 잡혔어요! 지금 뛸까요?' }; if (!r.retouched && r.aim > r.k * B + 1) return { k: 'caught', q: '공이 잡혔어요! 어떻게 할까요?' }; if (!r.retouched) return null; }
+    if (P.batted && !P.flyCaught && P.landed && out && r.v > 4) { const k = next(r), d = k * B - s; if (k < 4 && k > r.k && d < 8.5 && d > 2 && r.aim < (k + 1) * B - 1 && !g.asks_['x' + k] && !(r.id === 'B' && k > 1)) return { k: 'x' + k, q: `${BASE_KO[k + 1]}까지 더 뛸까요?`, half: true }; }
+    return null;
+  },
+  pace(g, dt) {
+    g.asks_ ||= {}; const lim = THINK[g.level]; if (!g.asking) { const m = this.moment(g); if (m) { g.asks_[m.k] = true; g.asking = m; g.think = 0; } } const m = g.asking; if (!m) return 1; const L = m.half ? lim * 0.6 : lim; if (g.think >= L) { g.asking = null; return 1; } return g.ask(m.q, L, dt, 0.13);
+  },
+  look(g) {
+    const P = g.play, b = g.body, ball = g.S.cast.ballP || P.ballAt(), u = g.sit.user; if (P.phase !== 'live') return [MOUND[0], MOUND[1], 1.5]; const r = P.runner(u.R); if (g.asking || Math.abs(r.v) < 2.5 || P.t - P.hitT < 0.7) return ball; const k = clamp(Math.round(r.aim / B - (r.through ? 0.2 : 0)), 1, 4), t = BAG[k], d = dist(t, b.p); return d < 1.5 ? (r.through ? [t[0] + 12, t[1] - 1, 0.8] : ball) : [t[0], t[1], d > 9 ? 1.1 : 0.4];
+  },
+  fov(g) { const P = g.play, r = P.runner(g.sit.user.R); return P.phase !== 'live' ? 56 : g.asking ? 60 : Math.abs(r?.v || 0) > 4 ? 68 : 62; },
+  rate(g) { return g.asking ? 7 : 10; },
+  guides(g, M) { const P = g.play, r = P.runner(g.sit.user.R); if (P.phase !== 'live' || !r || r.out || r.done || g.level > 1) return; const k = clamp(Math.round(r.aim / B - (r.through ? 0.2 : 0)), 1, 4); if (Math.abs(r.aim - r.s) > 1) M.beam(1, BAG[k]); },
+  cue(g) { const P = g.play, r = P.runner(g.sit.user.R); if (!r || r.out || r.done) return ''; if (P.mustRetouch(r) && r.aim > r.k * B + 1) return `뜬공이 잡혔어요. ${BASE_KO[r.k]}로 돌아가야 해요`; if (P.mustRetouch(r)) return `${BASE_KO[r.k]}로 돌아가는 중이에요`; const k = clamp(Math.round(r.aim / B - (r.through ? 0.2 : 0)), 1, 4), d = r.aim - r.s; return Math.abs(d) < 0.8 ? (P.onBase(r) ? '베이스를 밟고 있어요. 공을 잘 봐요' : '공을 보며 기다려요') : d > 0 ? (d < 4 ? '몇 걸음 나와서 공을 봐요' : `${BASE_KO[k]}로 달려요`) : `${BASE_KO[Math.max(1, Math.round(r.aim / B))]}로 돌아가요`; },
+};

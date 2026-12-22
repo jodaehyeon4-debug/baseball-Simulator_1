@@ -1,0 +1,57 @@
+// 주자가 되어: '언제 뛰어야 하고, 언제 기다려야 하는지'를 몸으로 익힌다.
+import { B, BASE_KO, NAME } from '../../sim/base.js';
+import { dealHit, ghost, shuffle, outsOf } from '../deal.js';
+import { outWhy, jo } from '../why.js';
+
+const st = (bases, outs, o = {}) => ({ bases, outs, inning: 6, half: 'bottom', balls: 1, strikes: 1, score: { away: 3, home: 2 }, ...o });
+export const RUN_RULE = {
+  force: { name: '밀리면 뛰어야 해요', text: '한 베이스에는 한 명만 있을 수 있어요. 타자가 1루로 오면 1루 주자는 자리를 비워 주고 2루로 가야 해요. 땅볼이면 망설이지 말고 뛰어요.' },
+  fly: { name: '뜬공은 잡히면 돌아가요', text: '뜬공이 땅에 닿기 전에 잡히면 주자는 원래 있던 베이스로 돌아가야 해요. 돌아오기 전에 공이 그 베이스에 먼저 오면 아웃이에요.' },
+  two: { name: '투아웃이면 무조건 뛰어요', text: '아웃이 두 개일 때는 뜬공이 잡히면 어차피 공격이 끝나요. 돌아갈 일이 없으니 맞는 순간 바로 뛰어요.' },
+  tagup: { name: '태그업', text: '뜬공이 잡힌 순간부터는 주자가 다시 뛸 수 있어요. 베이스를 밟고 기다리다가, 잡히는 것을 보고 나서 출발해요. 먼저 출발하면 안 돼요.' },
+  second: { name: '2루 주자의 땅볼 판단', text: '1루가 비어 있으면 2루 주자는 밀리지 않아요. 공이 내 앞(3루 쪽)으로 가면 멈추고, 내 뒤(1루 쪽)로 가면 3루로 뛰는 것이 안전해요.' },
+  over: { name: '1루는 지나쳐도 돼요', text: '타자 주자는 1루를 밟고 그대로 달려 지나가도 괜찮아요. 멈추지 않고 끝까지 달려야 가장 빨라요. 2루로 가려고만 하지 않으면 태그해도 아웃이 아니에요.' },
+  iff: { name: '인필드 플라이와 주자', text: '인필드 플라이가 선언되면 타자는 이미 아웃이라서 주자는 밀리지 않아요. 베이스 가까이에서 기다리면 돼요.' },
+  liner: { name: '직선타는 일단 멈춰요', text: '낮고 빠른 공은 눈 깜짝할 사이에 잡혀요. 잡히면 돌아가야 하니까, 공이 땅에 닿거나 빠져나가는 것을 보고 뛰어요.' },
+};
+const decs = (g) => g.decs || [], first = (g, P) => decs(g).find((d) => d.t >= (P.hitT ?? 0) - 0.05), after = (g, t) => decs(g).filter((d) => d.t >= t);
+const caughtT = (P) => P.log.find((e) => e.k === 'catch' && e.air)?.t ?? null, me = (P, g) => P.runner(g.sit.user.R), out = (P, id) => P.log.find((e) => e.k === 'out' && e.who === id);
+const race = (P, id) => { const r = [...P.races].reverse().find((x) => x.who === id && x.ballT && x.footT); return r && { who: r.who, base: r.base }; };
+const R_ = (stars, title, why, x = {}) => ({ ok: stars >= 2, stars, title, why, ...x });
+const swift = (d, P) => d && d.t - P.hitT < 1.1;
+
+export const RUNNER = [
+  { id: 'r1-ground', role: 'R', level: 1, tag: '1루 주자', who: '1루 주자가 되어', title: '땅볼이면 어떻게 할까', state: st([1, 0, 0], 0), user: { R: 'R1' }, rule: RUN_RULE.force, ask: '땅볼이에요! 어떻게 할까요?',
+    text: '1루에 서 있어요. 타자가 치면 <b>타자가 1루로 달려와요.</b> 한 베이스에는 한 명만 있을 수 있어요. 공을 보고 정해 보세요.', goal: '타자가 공을 치면 어디로 가는지 봐요',
+    o: { speed: { R1: 8.3 }, lead: { 1: 3.9 }, delay: 0.32 }, deal(s, r) { const q = { ...s, o: { ...s.o, react: { R1: 0.42 } } }; for (const to of shuffle([4, 5, 3, 6, 1], r)) { const hit = dealHit(q, { to, kind: 'slow', slack: [-0.2, 3], tries: 24, strict: true, test: (p) => !p.log.some((e) => e.k === 'out' && e.who === 'R1') }, r); if (hit) return { hit }; } return { hit: dealHit(s, { to: 4, kind: 'slow' }, r) }; },
+    judge(P, g) { const r = me(P, g), d = first(g, P), o = out(P, 'R1'), x = { race: race(P, 'R1') }; if (d?.a === 'go' && !o) return R_(3, `${BASE_KO[Math.max(2, r.touched)]}에서 살았어요!`, '타자가 1루로 오니까 <b>자리를 비워 주고 2루로</b> 뛰었어요. 땅볼이면 망설이지 않는 것이 정답이에요.', x); if (d?.a === 'go') return swift(d, P) ? R_(2, '옳게 뛰었지만 공이 빨랐어요', '판단은 맞았어요. 땅볼이면 <b>아웃이 될 것 같아도 뛰어야</b> 해요. 가만히 있으면 더 쉽게 아웃이 돼요.', x) : R_(1, '조금 늦게 뛰었어요', '땅볼이면 1루 주자는 꼭 2루로 가야 해요. <b>공이 땅에 닿는 순간 바로</b> 뛰면 살 수 있어요.', x); return R_(0, '1루에 남을 수 없어요', '타자가 1루로 달려오면 1루 주자는 <b>반드시 자리를 비워 줘야</b> 해요. 그대로 있으면 수비가 2루만 밟아도 아웃이에요.', x); } },
+  { id: 'r1-fly', role: 'R', level: 1, tag: '1루 주자', who: '1루 주자가 되어', title: '뜬공이 떴어요', state: st([1, 0, 0], 0), user: { R: 'R1' }, rule: RUN_RULE.fly, ask: '뜬공이에요! 어떻게 할까요?',
+    text: '이번에는 <b>외야로 높이 뜨는 공</b>이에요. 잡히면 1루로 돌아가야 하고, 떨어지면 2루로 뛰어야 해요. 공을 끝까지 보세요.', goal: '공이 잡힐지 떨어질지 봐요',
+    deal: (s, r) => ({ hit: dealHit(s, { to: [8, 7, 9][Math.floor(r() * 3)], kind: 'fly', test: (p) => p.flyCaught && outsOf(p) === 1 }, r) }),
+    judge(P, g) { const o = out(P, 'R1'), d = first(g, P), x = { race: race(P, 'R1') }, c = caughtT(P), far = P.log.some((e) => e.k === 'usergo' && c && e.t < c); if (o) return R_(0, '돌아오기 전에 아웃됐어요', '뜬공이 잡혔는데 너무 멀리 가 있었어요. ' + outWhy(P, o), x); const r = me(P, g); if (r.touched >= 2) return R_(3, '잡힌 뒤에 2루까지 갔어요!', '공이 잡힌 <b>다음에</b> 베이스를 밟고 출발했어요. 아주 좋은 태그업이에요.', x); if (!far) return R_(3, '서두르지 않아서 살았어요', '뜬공이 잡히면 원래 베이스로 돌아가야 해요. <b>멀리 가지 않고 지켜본 것</b>이 정답이에요.', x); return R_(2, '무사히 돌아왔어요', '먼저 뛰었지만 잡힌 것을 보고 바로 돌아왔어요. 뜬공일 때는 <b>반쯤만 나가서 지켜보면</b> 더 안전해요.', x); } },
+  { id: 'r1-two', role: 'R', level: 1, tag: '1루 주자', who: '1루 주자가 되어', title: '투아웃, 이번에는 다르다', state: st([1, 0, 0], 2), user: { R: 'R1' }, rule: RUN_RULE.two, ask: '맞았어요! 어떻게 할까요?',
+    text: '<b>투아웃</b>이에요. 뜬공이 잡히면 그대로 공격이 끝나니까 돌아갈 일이 없어요. 그렇다면 공이 맞는 순간 어떻게 해야 할까요?', goal: '아웃이 두 개라는 것을 떠올려요',
+    deal: (s, r) => ({ hit: dealHit(s, { to: [7, 8, 9][Math.floor(r() * 3)], kind: 'single', slack: [-9, 9], test: (p) => !p.flyCaught && !outsOf(p) }, r) }),
+    judge(P, g) { const d = first(g, P), r = me(P, g), o = out(P, 'R1'), x = { race: race(P, 'R1') }; if (d?.a === 'go' && swift(d, P)) return o ? R_(2, '바로 뛴 것은 맞았어요', '투아웃에는 맞는 순간 뛰는 것이 맞아요. 다만 <b>더 갈지 멈출지</b>는 공이 어디 있는지 보고 정해요.', x) : R_(3, r.done ? '홈까지 들어왔어요!' : `${BASE_KO[r.touched]}까지 갔어요!`, '투아웃이면 <b>잡히더라도 손해 볼 것이 없어서</b> 맞는 순간 바로 뛰어요. 그만큼 한 베이스를 더 갈 수 있어요.', x); if (d?.a === 'go') return R_(1, '조금 망설였어요', '투아웃이면 고민할 필요가 없어요. <b>맞는 순간 바로</b> 뛰면 돼요.', x); return R_(0, '뛰어도 되는 상황이었어요', '투아웃에서는 뜬공이 잡히면 공격이 끝나요. <b>돌아올 일이 없으니</b> 무조건 뛰어야 해요.', x); } },
+  { id: 'r2-ground', role: 'R', level: 2, tag: '2루 주자', who: '2루 주자가 되어', title: '내 앞으로 가나, 뒤로 가나', state: st([0, 1, 0], 1), user: { R: 'R2' }, rule: RUN_RULE.second, ask: '땅볼이에요! 3루로 뛸까요?', rounds2: true,
+    text: '1루가 비어 있어서 <b>꼭 뛰지 않아도 돼요.</b> 공이 내 앞(3루 쪽)으로 가면 기다리고, 내 뒤(1루 쪽)로 가면 3루로 뛰어요. 세 번 해 보세요.', goal: '공이 어느 쪽으로 굴러가는지 봐요',
+    rounds(s, r) { const C = shuffle([{ to: [6, 5], stay: true, short: '앞쪽 땅볼' }, { to: [4, 3], short: '뒤쪽 땅볼' }, r() < 0.5 ? { to: [5, 6], stay: true, short: '앞쪽 땅볼' } : { to: [3, 4], short: '뒤쪽 땅볼' }], r); return C.map((c, i) => { const o = c.stay ? { prefer: { R2: 0.6 } } : { speed: { R2: 8.2 } }, q = { ...s, seed: s.seed + i * 17, o: { ...o, brave: { R2: true }, react: { R2: c.stay ? 0.1 : 0.42 } } }, g = c.stay ? { spray: [56, 74] } : { spray: [14, 40] }; let hit = null; for (const n of c.to) hit ||= dealHit(q, { to: n, kind: 'ground', ...g, slack: [0, 2], tries: 30, strict: true, test: (p) => p.log.some((e) => e.k === 'out' && e.who === 'R2') === !!c.stay }, r); return { c, o, short: c.short, hit: hit || dealHit(q, { to: c.to[0], ...g }, r) }; }); }, // 뛰면 어떻게 되는지 미리 돌려 보고 고름
+    judge(P, g) { const c = g.sit.c, d = first(g, P), o = out(P, 'R2'), go = d?.a === 'go', x = { race: race(P, 'R2') }; if (c.stay) return !go && !o ? R_(3, '잘 기다렸어요', '공이 내 앞으로 왔어요. 뛰었다면 <b>바로 3루로 던져서</b> 잡혔을 거예요. 밀리지 않는 주자는 기다려도 돼요.', { ...x, line: '앞쪽 땅볼은 기다리기' }) : o ? R_(0, '3루에서 잡혔어요', '공이 내 앞에 있어서 수비가 가까운 3루로 던졌어요. <b>앞쪽 땅볼이면 멈춰서</b> 기다려요.', { ...x, line: '앞쪽 땅볼은 기다리기' }) : R_(1, '살았지만 위험했어요', '앞쪽 땅볼에 뛰면 3루에서 잡히기 쉬워요. 이번에는 운이 좋았어요.', { ...x, line: '앞쪽 땅볼은 기다리기' }); return go && !o ? R_(3, '3루까지 갔어요!', '공이 내 뒤로 갔어요. 수비가 <b>먼 3루로 던지기 어려워서</b> 안전하게 갈 수 있어요.', { ...x, line: '뒤쪽 땅볼은 뛰기' }) : go ? R_(1, '조금 늦었어요', '뒤쪽 땅볼에 뛴 것은 맞았어요. <b>맞는 순간 바로</b> 출발하면 살 수 있어요.', { ...x, line: '뒤쪽 땅볼은 뛰기' }) : R_(1, '갈 수 있었어요', '공이 내 뒤로 가면 3루까지 던지기가 멀어요. <b>이럴 때는 뛰면</b> 3루에 갈 수 있어요.', { ...x, line: '뒤쪽 땅볼은 뛰기' }); } },
+  { id: 'r3-tagup', role: 'R', level: 2, tag: '3루 주자', who: '3루 주자가 되어', title: '희생플라이로 한 점', state: st([0, 0, 1], 1), user: { R: 'R3' }, rule: RUN_RULE.tagup, ask: '깊은 뜬공이에요! 어떻게 할까요?',
+    text: '3루에 서 있고 원아웃이에요. 외야로 깊은 뜬공이 떠요. <b>베이스를 밟고 기다렸다가, 잡히는 순간</b> 홈으로 뛰면 점수가 나요.', goal: '3루를 밟고 공이 잡히는 순간을 기다려요',
+    deal: (s, r) => ({ hit: dealHit(s, { to: [7, 8, 9][Math.floor(r() * 3)], kind: 'deep', slack: [-0.2, 2.5], test: (p) => p.flyCaught && p.runner('R3').done }, r) }),
+    judge(P, g) { const c = caughtT(P), r = me(P, g), o = out(P, 'R3'), early = P.log.find((e) => e.k === 'usergo' && c && e.t < c - 0.03), go = P.log.find((e) => e.k === 'usergo' && c && e.t >= c - 0.03), x = { race: race(P, 'R3') }; if (r.done && !o) return !early ? R_(3, '홈에 들어왔어요! 한 점', '공이 잡힌 것을 보고 <b>베이스를 밟은 채로 출발</b>했어요. 타자는 아웃됐지만 점수를 냈어요. 이것이 희생플라이예요.', x) : R_(2, '돌아갔다가 다시 뛰어 한 점!', '먼저 뛰었지만 돌아가서 베이스를 밟고 다시 출발했어요. 처음부터 <b>밟고 기다리면</b> 더 빨라요.', x); if (o) return early ? R_(0, '너무 일찍 출발했어요', '공이 잡히기 전에 뛰면 <b>3루로 다시 돌아가야</b> 해요. 돌아오기 전에 공이 먼저 왔어요.', x) : R_(1, '홈에서 잡혔어요', '태그업은 맞았지만 출발이 늦었어요. <b>글러브에 들어가는 순간</b> 바로 뛰어요.', x); return go ? R_(1, '끝까지 뛰지 않았어요', '출발은 했지만 멈췄어요. 깊은 뜬공이면 홈까지 갈 수 있어요.', x) : R_(1, '뛸 수 있었어요', '공이 잡힌 뒤에는 주자가 다시 뛸 수 있어요. 깊은 뜬공이면 <b>잡히는 순간 홈으로</b> 뛰어 점수를 내요.', x); } },
+  { id: 'r1-liner', role: 'R', level: 2, tag: '1루 주자', who: '1루 주자가 되어', title: '총알 같은 직선타', state: st([1, 0, 0], 0), user: { R: 'R1' }, rule: RUN_RULE.liner, ask: '낮고 빠른 공이에요! 어떻게 할까요?',
+    text: '낮고 빠르게 뻗는 공은 <b>잡힐 수도, 빠질 수도</b> 있어요. 성급하게 뛰면 돌아올 시간이 없어요. 어떻게 해야 할까요?', goal: '공이 잡히는지 땅에 닿는지 봐요',
+    deal(s, r) { for (const to of shuffle([6, 4, 5, 3, 1], r)) { const hit = dealHit(s, { to, kind: 'liner', angle: [3, 12], slack: [-0.3, 2], tries: 40, strict: true, test: (p) => p.flyCaught }, r); if (hit) return { hit }; } return { hit: dealHit(s, { to: 6, kind: 'liner' }, r) }; },
+    judge(P, g) { const o = out(P, 'R1'), x = { race: race(P, 'R1') }, went = P.log.some((e) => e.k === 'usergo'); if (o) return R_(0, '한꺼번에 두 명이 아웃됐어요', '직선타가 잡혔는데 너무 멀리 나가 있었어요. <b>돌아오기 전에 공이 1루에</b> 먼저 왔어요. 낮고 빠른 공은 일단 멈춰서 봐요.', x); return went ? R_(2, '아슬아슬하게 돌아왔어요', '먼저 뛰었다가 간신히 살았어요. 직선타는 <b>땅에 닿는 것을 보고</b> 뛰어야 안전해요.', x) : R_(3, '침착하게 돌아왔어요', '직선타는 순식간에 잡혀요. <b>멈춰서 확인한 것</b>이 정답이에요. 잡히면 바로 돌아가면 돼요.', x); } },
+  { id: 'r1-iff', role: 'R', level: 3, tag: '1루 주자', who: '1루 주자가 되어', title: '인필드 플라이가 선언되면', state: st([1, 1, 0], 0), user: { R: 'R1' }, rule: RUN_RULE.iff, ask: '내야 뜬공이에요! 어떻게 할까요?',
+    text: '1·2루에 주자가 있고 노아웃이에요. 내야에 높은 뜬공이 뜨면 심판이 <b>인필드 플라이</b>를 외쳐요. 그러면 타자는 바로 아웃이에요. 나는 뛰어야 할까요?', goal: '심판의 외침을 듣고 정해요',
+    deal: (s, r) => ({ hit: dealHit(s, { to: [6, 4][Math.floor(r() * 2)], kind: 'pop', test: (p) => p.ifly }, r) }),
+    judge(P, g) { const o = out(P, 'R1') || out(P, 'R2'), went = P.log.some((e) => e.k === 'usergo'), x = { race: race(P, 'R1') }; if (o) return R_(0, '뛰지 않아도 됐어요', '인필드 플라이가 선언되면 타자는 이미 아웃이라 <b>1루가 비어요.</b> 밀리지 않으니 베이스를 지키면 돼요.', x); return went ? R_(1, '살았지만 뛸 필요가 없었어요', '타자가 이미 아웃이라서 1루 주자는 밀리지 않아요. <b>베이스 가까이에서 기다리면</b> 돼요.', x) : R_(3, '베이스를 지켰어요', '인필드 플라이가 선언되면 <b>타자가 바로 아웃</b>되어 주자는 밀리지 않아요. 뛰지 않고 기다린 것이 정답이에요.', x); } },
+  { id: 'b-first', role: 'R', level: 1, tag: '타자 주자', who: '타자 주자가 되어', title: '1루까지 전력으로', state: st([0, 0, 0], 1), user: { R: 'B' }, rule: RUN_RULE.over,
+    text: '공을 치면 타자는 <b>1루로 달려야</b> 해요. 땅볼이면 1루를 밟고 그대로 지나가고, 외야로 빠지면 2루까지 노려 볼 수 있어요.', goal: '공을 치면 1루로 달려요',
+    deal: (s, r) => ({ hit: dealHit(s, { to: [7, 8, 9][Math.floor(r() * 3)], kind: 'single', slack: [-9, 9], spray: r() < 0.5 ? [72, 86] : [6, 20], test: (p) => !p.flyCaught && !outsOf(p) }, r) }),
+    judge(P, g) { const r = me(P, g), o = out(P, 'B'), G = ghost(g.sit), gt = G.runner('B').touched, x = { race: race(P, 'B') }; if (o) return r.touched >= 1 ? R_(1, '욕심이 조금 컸어요', '1루까지는 안타였지만 2루에서 잡혔어요. <b>외야수가 공을 잡았는지</b> 보고 더 갈지 정해요.', x) : R_(1, '1루에서 아웃됐어요', outWhy(P, o), x); if (r.touched >= gt) return R_(3, r.touched >= 2 ? '2루까지 갔어요!' : '깨끗한 안타예요!', r.touched >= 2 ? '공이 멀리 굴러가는 것을 보고 <b>한 베이스를 더</b> 갔어요.' : '1루에서 멈춘 것이 옳았어요. 외야수가 공을 빨리 잡아서 2루는 위험했어요.', x); return R_(2, '안타! 그런데 더 갈 수도 있었어요', '1루에 안전하게 갔어요. 공이 멀리 굴러가면 <b>2루까지</b> 노려 봐도 좋아요.', x); } },
+];
+export { B, jo, NAME };

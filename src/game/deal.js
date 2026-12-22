@@ -1,7 +1,9 @@
 // 상황 뽑기: 바라는 타구(누구에게 어떤 공)를 골라내고, 같은 상황을 컴퓨터가 두면 어떻게 되는지 미리 돌려 본다.
 import { Play } from '../sim/play.js';
-import { rng, uv } from '../sim/base.js';
+import { rng, uv, B } from '../sim/base.js';
+import { launch, simulate, sampleAt } from '../play/physics.js';
 
+export const HIT_AT = [...uv(0.30, 0.02), 0.7];                                       // 배트에 맞는 자리(기본 투구 pitch.to = [0.02, 0.7]와 같음)
 const RANGE = {
   ground: { speed: [23, 32], angle: [-9, 0], rpm: -900 }, slow: { speed: [14, 22], angle: [-16, -5], rpm: -700 }, liner: { speed: [33, 40], angle: [8, 14], rpm: 1500 },
   pop: { speed: [27, 32], angle: [56, 68], rpm: 2600 }, fly: { speed: [33, 39], angle: [32, 44], rpm: 2300 }, deep: { speed: [38, 42.5], angle: [25, 34], rpm: 2200 }, shallow: { speed: [27, 31], angle: [30, 42], rpm: 2100 }, single: { speed: [32, 38], angle: [3, 13], rpm: 900 }, bunt: { speed: [8, 11.5], angle: [-22, -8], rpm: 300 },
@@ -12,19 +14,19 @@ export function setupOf(s) { const { state, seed = 1, lefty = false, clip = 'Swi
 export function newPlay(s, extra = {}) { const { opt, lefty, clip } = setupOf(s), p = new Play({ ...opt, ...extra }); if (s.batter !== false) p.setBatter(lefty, clip); return p; }
 
 // 타구 고르기. to: 잡을 선수, kind: 타구 종류, slack: [최소, 최대] 여유(초), test(play): 더 볼 조건
-export function dealHit(s, { to, kind = 'ground', slack = [0.15, 1.3], spray, speed, angle, test, tries = 60 }, r = rng(s.seed || 1)) {
+export function dealHit(s, { to, kind = 'ground', slack = [0.15, 1.3], spray, speed, angle, test, tries = 60, strict = false }, r = rng(s.seed || 1)) {
   const K = RANGE[kind], S = spray || SPRAY[to] || [10, 80], pick = (a) => a[0] + (a[1] - a[0]) * r(); let best = null;
   for (let i = 0; i < tries; i++) {
-    const hit = { speed: pick(speed || K.speed), angle: pick(angle || K.angle), spray: pick(S), rpm: K.rpm }, p = newPlay({ ...s, user: undefined }, { tape: false }); p.hit(hit, [...uv(0.3, 0), 0.8]); if (p.primary !== to) continue; const c = p.catchPlan; if (!c || c.dive || c.slack < slack[0] - 0.4) continue;
+    const hit = { speed: pick(speed || K.speed), angle: pick(angle || K.angle), spray: pick(S), rpm: K.rpm }, p = newPlay({ ...s, user: undefined }, { tape: false }); p.hit(hit, HIT_AT); if (p.primary !== to) continue; const c = p.catchPlan; if (!c || c.dive || c.slack < slack[0] - 0.4) continue;
     const need = c.t - p.t, run = Math.hypot(c.root[0] - p.F[to].x, c.root[1] - p.F[to].y), q = Math.abs(run - (kind === 'fly' || kind === 'deep' ? 9 : 3.2)) + (kind === 'ground' && c.q[2] > 0.5 ? 3 : 0); if (need < 0.6) continue;
     if (test) { p.run(); if (!test(p)) continue; } if (!best || q < best.q) best = { hit, q }; if (q < 1.6) break;
   }
-  return best ? best.hit : { speed: K.speed[0], angle: (K.angle[0] + K.angle[1]) / 2, spray: (S[0] + S[1]) / 2, rpm: K.rpm };
+  return best ? best.hit : strict ? null : { speed: K.speed[0], angle: (K.angle[0] + K.angle[1]) / 2, spray: (S[0] + S[1]) / 2, rpm: K.rpm };
 }
 
 // 같은 상황을 컴퓨터가 처리하면(모범), 또는 정해진 베이스로 던지면(force) 어떻게 되나
 export function ghost(s, { force = null, tape = false } = {}) {
-  const p = newPlay({ ...s, user: undefined }, { tape: tape ? undefined : false }); if (s.pitch) p.pitch({ ...s.pitch, ...(s.hit ? { swing: { clip: s.clip, hit: s.hit } } : {}) }); else if (s.hit) p.hit(s.hit, [...uv(0.3, 0), 0.8]);
+  const p = newPlay({ ...s, user: undefined }, { tape: tape ? undefined : false }); if (s.pitch) p.pitch({ ...s.pitch, ...(s.hit ? { swing: { clip: s.clip, hit: s.hit } } : {}) }); else if (s.hit) p.hit(s.hit, HIT_AT);
   if (force) { const d0 = p.decide.bind(p); let used = false; p.decide = (f) => { if (used || f.no !== force.by) return d0(f); const L = p.options(f), o = L.find((x) => x.k === force.k); used = true; return o || { k: force.k, tag: false, how: 'throw', w: 30, r: null }; }; }
   p.run(); return p;
 }
@@ -41,3 +43,18 @@ export function dealRace(s, { base = 1, who = 'B', gap = 0.08, tries = 24, ...q 
   }
   return null;
 }
+
+// 파울 라인 가까이 가는 타구. side: 3(3루 쪽)·1(1루 쪽), kind: 'ground'(베이스 옆이나 위를 지나감)·'bag'(베이스에 맞음)·'fly'(베이스 뒤에 떨어짐), fair: 바라는 판정, d: [최소, 최대] 라인에서 떨어진 거리(m)
+// 공을 한 번 굴려 보고, 바라는 자리와 어긋난 만큼 방향을 고쳐 다시 굴림
+export function dealLine(s, { side = 3, kind = 'ground', fair = true, d = [0.1, 0.3], tries = 24 }, r = rng(s.seed || 1)) {
+  const pick = (a, b) => a + (b - a) * r(), dir = side === 3 ? -1 : 1, off = (p) => (side === 3 ? p.x : p.y);
+  for (let i = 0; i < tries; i++) {
+    const want = kind === 'bag' ? pick(0.08, 0.34) : (fair ? 1 : -1) * pick(...d), hit = kind === 'fly' ? { speed: pick(25, 32), angle: pick(13, 24), spray: side === 3 ? 90 : 0, rpm: 1700, sideSpin: pick(-300, 300) } : { speed: pick(26, 35), angle: fair && kind !== 'bag' ? pick(-30, -13) : pick(-7, -2), spray: side === 3 ? 90 : 0, rpm: -500, sideSpin: 0 }; let ok = null;
+    for (let k = 0; k < 6; k++) {
+      const L = launch({ ...hit, from: HIT_AT }), tr = simulate(L.p0, L.v0, { spin: L.spin, maxT: kind === 'fly' ? 6 : 2.2 }), E = tr.events, f = E.firstLand; let at, how; if (kind === 'fly') { if (!f || Math.max(f.x, f.y) < B + 3 || Math.hypot(f.x, f.y) > 74) break; at = f; how = 'land'; } else if (kind === 'bag') { if (E.hitBase) { ok = { at: [E.hitBase.x, E.hitBase.y], v: 0.2, how: 'bag', side }; break; } if (!E.passedBase) break; at = sampleAt(tr, E.passedBase.t); } else { if (!E.passedBase || E.hitBase && k > 2) break; at = sampleAt(tr, E.passedBase.t); how = 'pass'; if (at.h > 1.1) break; }
+      const v = off(at); if (!E.hitBase && Math.abs(v - want) < 0.006) { ok = { at: [at.x, at.y], v, how, side }; break; } hit.spray += dir * ((want - v) / Math.max(5, Math.hypot(at.x, at.y))) * (180 / Math.PI);
+    }
+    if (!ok) continue; const p = newPlay({ ...s, hit, user: undefined }, { tape: false }); p.hit(hit, HIT_AT); while (p.phase !== 'over' && !p.fair) p.step(1 / 60); if (p.fair !== (fair ? 'fair' : 'foul') || p.fairWhy?.touchedAt || p.fairWhy?.touchedInAir) continue; return { hit, line: ok };
+  } return null;
+}
+export const shuffle = (a, r) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
