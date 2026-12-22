@@ -11,11 +11,11 @@ const spinFor = (type, left) => (left ? (v) => { const s = spinVector(type, [v[1
 const gauss = (r) => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(6.2832 * r());
 
 // 휘두른 결과. e: 때의 어긋남(초, 빠르면 −), W: 봐주는 폭, aim: 방망이를 댄 곳 [가로, 높이] 또는 null(자동), at: 공이 온 곳
-export function batContact({ e, W = 0.06, aim = null, at, left = false, r, power = 0, bunt = false }) {
+export function batContact({ e, W = 0.06, R: rad = 0.23, aim = null, at, left = false, r, power = 0, lift = 0, bunt = false }) {
   const dx = aim ? aim[0] - at[0] : 0, dz = aim ? aim[1] - at[1] : (r() - 0.5) * 0.06, miss = Math.hypot(dx * 0.8, dz), t = e / W, pull = left ? -1 : 1;
-  if (bunt) { if (miss > 0.20) return { kind: 'miss', why: 'aim' }; const f = miss > 0.12; return { kind: f ? 'foul' : 'fair', hit: { speed: 9 + r() * 4, angle: f ? 48 : -18 + r() * 8, spray: f ? -40 : 18 + r() * 54, rpm: 600 } }; }
-  if (Math.abs(t) > 1) return { kind: 'miss', why: t < 0 ? 'early' : 'late' }; if (miss > 0.23) return { kind: 'miss', why: 'aim' };
-  const q = clamp(1 - t * t * 0.55 - (miss / 0.23) ** 2 * 0.75, 0, 1), spray = 45 - t * 52 * pull + gauss(r) * 7, angle = clamp(13 - dz * 210 + (at[1] - 0.78) * 20 + gauss(r) * 5, -40, 78), speed = clamp(21 + q * 22 + power + gauss(r) * 2, 13, 50);
+  if (bunt) { if (miss > Math.max(0.2, rad * 0.9)) return { kind: 'miss', why: 'aim' }; const f = miss > Math.max(0.12, rad * 0.55); return { kind: f ? 'foul' : 'fair', hit: { speed: 9 + r() * 4, angle: f ? 48 : -18 + r() * 8, spray: f ? -40 : 18 + r() * 54, rpm: 600 } }; }
+  if (Math.abs(t) > 1) return { kind: 'miss', why: t < 0 ? 'early' : 'late' }; if (miss > rad) return { kind: 'miss', why: dz < -0.1 ? 'under' : dz > 0.1 ? 'over' : 'aim' };
+  const q = clamp(1 - t * t * 0.55 - (miss / rad) ** 2 * 0.75, 0, 1), spray = 45 - t * 52 * pull + gauss(r) * 7, angle = clamp(13 + lift - dz * 210 * Math.min(1, 0.23 / rad) + (at[1] - 0.78) * 20 + gauss(r) * 5, -40, 78), speed = clamp(21 + q * 22 + power + gauss(r) * 2, 13, 50);
   if (q < 0.22) return { kind: 'foul', why: Math.abs(t) > 0.7 ? (t < 0 ? 'early' : 'late') : 'aim', hit: { speed: 26 + r() * 8, angle: 35 + r() * 35, spray: r() < 0.5 ? 118 + r() * 30 : -28 - r() * 30, rpm: 2600 } };
   return { kind: spray < -1 || spray > 91 ? 'foul' : 'fair', why: t < -0.7 ? 'early' : t > 0.7 ? 'late' : null, q, hit: { speed, angle, spray, rpm: angle > 0 ? 1500 + angle * 16 : -900 } };
 }
@@ -32,14 +32,26 @@ export const Pitching = {
     this.say('pitch', { type: this.p.type }); return this;
   },
   // 사람이 방망이를 휘두름. aim: [가로, 높이] 또는 null
-  swing({ aim = null, W = 0.06, bunt = false, power = 0 } = {}) {
-    if (this.swung || !this.batter?.box || !['windup', 'flight'].includes(this.phase) || this.crossed) return null; const clip = bunt ? 'Bunt' : this.swingClip, w = MOVE[clip], b = this.batter.b, lead = bunt ? 0.2 : w.contact - w.launch;
-    this.swung = true; const e = this.t + lead - this.contactT, ok = Math.abs(e) <= W || bunt; let c = this.phase === 'flight' ? batContact({ e: bunt ? 0 : e, W, aim, at: this.p.to, left: b.left, r: this.r, power, bunt }) : { kind: 'miss', why: 'early' };
+  // lead: 누른 뒤 맞기까지 걸리는 시간(초). R: 봐주는 거리(m), lift: 공을 띄우는 정도(도)
+  swing({ aim = null, W = 0.06, R = 0.23, bunt = false, power = 0, lift = 0, lead: ld } = {}) {
+    if (this.swung || this.sq || !this.batter?.box || !['windup', 'flight'].includes(this.phase) || this.crossed) return null; const clip = bunt ? 'Bunt' : this.swingClip, w = MOVE[clip], b = this.batter.b, lead = ld ?? (bunt ? 0.2 : w.contact - w.launch);
+    this.swung = true; const e = this.t + lead - this.contactT, ok = Math.abs(e) <= W || bunt; let c = this.phase === 'flight' ? batContact({ e: bunt ? 0 : e, W, R, aim, at: this.p.to, left: b.left, r: this.r, power, lift, bunt }) : { kind: 'miss', why: 'early' };
     if (!ok && c.kind !== 'miss') c = { kind: 'miss', why: e < 0 ? 'early' : 'late' }; const T = c.kind === 'miss' ? lead : Math.max(0.045, this.contactT - this.t);
-    b.play(clip, { from: bunt ? w.contact - 0.2 : w.launch, rate: clamp(lead / T, 0.5, 2.1), blend: bunt ? 0.18 : 0.07, keep: true, hold: true }); this.loaded = true; this.swingT = undefined; this.swingE = e; this.contact = c; this.bunt = bunt; this.say('swing', { e, kind: c.kind, why: c.why, bunt, user: true }); return c;
+    b.play(clip, { from: bunt ? w.contact - 0.2 : w.launch, rate: clamp((bunt ? 0.2 : w.contact - w.launch) / T, 0.5, 2.3), blend: bunt ? 0.18 : 0.07, keep: true, hold: true }); this.loaded = true; this.swingT = undefined; this.swingE = e; this.contact = c; this.bunt = bunt; this.say('swing', { e, kind: c.kind, why: c.why, bunt, user: true }); return c;
+  },
+  // 던지기 전에 노리는 곳을 바꿈(사람이 투수일 때 손을 놓는 순간의 어긋남까지 넣어서)
+  aimPitch(to) { this.p.to = to; const from = this.pt.from, a = aimWithSpin(from, [...uv(this.p.u ?? 0.30, to[0]), to[1]], (this.pt.kmh / 3.6) * 1.045, spinFor(this.p.type, this.p.left)); Object.assign(this.pt, { to: [...uv(this.p.u ?? 0.30, to[0]), to[1]], ...a }); this.contactT = this.relT + a.T; const w = MOVE[this.p.swing?.clip || this.swingClip]; if (this.batter && w && this.swingT !== undefined) this.swingT = this.contactT - w.contact; },
+  // 번트 자세: 미리 대고 기다리면 공이 올 때 방망이에 맞음. 한 번 더 부르면 방망이를 뺌
+  square(on = true) {
+    const b = this.batter?.b; if (!b || !this.batter.box || this.swung || this.crossed || !['set', 'windup', 'flight'].includes(this.phase)) return false; if (on === !!this.sq) return false;
+    if (on) { this.sq = { t: this.t }; this.swingT = undefined; this.loaded = true; b.play('Bunt', { from: 0, blend: 0.16, keep: true, hold: true }); this.say('square', {}); } else { this.sq = null; b.stop(0.3); } return true;
+  },
+  buntStep(aim) { // 번트 자세로 공을 맞는 순간
+    const c = batContact({ e: 0, R: this.sqR || 0.23, aim, at: this.p.to, left: this.batter.b.left, r: this.r, bunt: true }); this.swung = true; this.bunt = true; this.contact = c; this.swingE = 0; this.say('swing', { e: 0, kind: c.kind, why: c.why, bunt: true, user: true }); return c;
   },
   release_() {
-    this.phase = 'flight'; const p = this.pt, F1 = this.F[1]; this.live((this.pitchTr = simulate(p.from, p.v0, { spin: p.spin, maxT: 3.2 }))); this.ball.pitched = true; this.pitchT0 = this.t; this.ball.spin = p.spin; F1.h = groundH(F1.x, F1.y); this.say('release', { kmh: p.kmh, type: this.p.type }); this.planReceive();
+    this.onRelease?.(this); this.phase = 'flight'; const p = this.pt, F1 = this.F[1]; this.live((this.pitchTr = simulate(p.from, p.v0, { spin: p.spin, maxT: 3.2 }))); this.ball.pitched = true; this.pitchT0 = this.t; this.ball.spin = p.spin; F1.h = groundH(F1.x, F1.y); for (const r of this.R) if (r.k && !r.steal && !r.out) r.aim = r.k * B + r.lead + [0, 1.5, 1.9, 2.2][r.k];      // 공이 떠나면 주자는 두어 걸음 더 나옴(세컨드 리드)
+    this.say('release', { kmh: p.kmh, type: this.p.type }); this.planReceive();
   },
   // 포수가 공을 받을 곳과 때
   planReceive() {
@@ -58,6 +70,7 @@ export const Pitching = {
     if (this.phase !== 'flight') return;
     if (c.shiftTo) { const k = 1 - Math.exp(-dt * 9); c.x += (c.shiftTo[0] - c.x) * k; c.y += (c.shiftTo[1] - c.y) * k; }
     if (this.p.hbp && !this.hbpGo && this.t >= this.contactT - 0.16) { this.hbpGo = true; this.batter.b.play('HitBy', { blend: 0.12 }); }
+    if (this.sq && this.batter.b.act) { const a = this.batter.b.act, w = MOVE.Bunt.contact; a.rate = a.t >= w - 0.2 && this.t < this.contactT - 0.2 ? 0 : 1; if (this.t >= this.contactT && !this.crossed && !this.swung) this.buntStep(this.sqAim ?? null); }
     if (this.t >= this.contactT && !this.crossed) {
       this.crossed = true; const H = this.contact?.hit || (!this.contact && this.p.swing?.hit); if (H) { this.batted = true; return this.hit(H, this.pt.to); }
       if (this.p.hbp) return this.hitBatter(); this.truth = this.judgePitch(); this.onPlate?.(this);

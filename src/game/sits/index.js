@@ -2,9 +2,11 @@
 import { INFIELD } from './infield.js';
 import { UMPIRE } from './umpire.js';
 import { RUNNER } from './runner.js';
+import { BATTER } from './batter.js';
+import { PITCHER } from './pitcher.js';
 import { rng } from '../../sim/base.js';
 
-export const ALL = [...INFIELD, ...RUNNER, ...UMPIRE];
+export const ALL = [...INFIELD, ...RUNNER, ...UMPIRE, ...BATTER, ...PITCHER];
 export const byId = (id) => ALL.find((s) => s.id === id);
 // 상황 → 바로 할 수 있는 판. 여러 번 이어 하는 상황은 list에 판마다 다른 것을 담음
 export function deal(s, { seed = (Math.random() * 1e9) | 0, level = 1 } = {}) {

@@ -9,30 +9,35 @@ import { Tape } from '../sim/tape.js';
 import { Fielder } from './roles/fielder.js';
 import { Runner } from './roles/runner.js';
 import { Umpire, CALLS } from './roles/umpire.js';
+import { Batter } from './roles/batter.js';
+import { Pitcher } from './roles/pitcher.js';
 
 const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-dt * k)), V = new THREE.Vector3();
-const roleOf = (u) => (u?.U !== undefined ? Umpire : u?.R ? Runner : u?.F ? Fielder : null);
+const roleOf = (u) => (u?.U !== undefined ? Umpire : u?.bat ? Batter : u?.pitch ? Pitcher : u?.R ? Runner : u?.F ? Fielder : null);
 
 export class Game {
   constructor({ stage, hud, input, sound }) {
     this.S = stage; this.hud = hud; this.in = input; this.snd = sound; this.eye = new Eye(); this.marks = new Marks(stage.scene); this.dir = new Director(stage); this.mode = 'idle'; this.ts = 1; this.level = 1; this.clock = 0; this.F = new THREE.Vector3();
-    input.onKey = (c) => this.key(c); hud.on = (a, v) => this.act(a, v);
+    input.onKey = (c) => this.key(c); input.onKeyUp = (c) => { if (['set', 'live'].includes(this.mode)) this.role?.keyUp?.(this, c); }; input.onAim = (a, k) => this.aimed(a, k); hud.on = (a, v) => this.act(a, v); this.ray = new THREE.Vector3();
   }
   get me() { return this.S.cast.me; }
   get body() { const P = this.play, u = P?.user; if (!u) return null; return u.F ? P.F[u.F] : u.R ? P.runner(u.R)?.b : u.U !== undefined ? P.U[u.U] : null; }
   get meTag() { const u = this.sit.user || {}; return u.F ? String(u.F) : u.R || (u.U !== undefined ? 'U' + u.U : null); }
 
   // ── 시작 ──
-  load(sit) { this.all = sit.list ? sit.list.map((x) => ({ ...sit, list: null, ...x })) : [sit]; this.top = sit; this.at = 0; this.got = []; this.sit = this.all[0]; this.reset(); this.mode = 'brief'; this.hud.brief(sit); this.intro = 0; this.marks.clear(); }
+  load(sit) { this.series = !!sit.list; this.next = null; this.hist = []; this.all = sit.list ? sit.list.map((x) => ({ ...sit, list: null, ...x })) : [sit]; this.top = sit; this.at = 0; this.got = []; this.sit = this.all[0]; this.reset(); this.mode = 'brief'; this.hud.brief(sit); this.intro = 0; this.marks.clear(); }
   reset() {
-    const s = this.sit, P = (this.play = newPlay(s, { input: { assist: this.level, easy: this.level === 0 }, callWait: [6, 3.2, 2][this.level] })); P.onEvent = (e) => this.event(e); this.role = roleOf(s.user); this.tape = null; this.over = 0; this.ts = 1; this.think = 0; this.sel = 0; this.pitched = false; this.dec = null; this.decs = []; this.asking = null; this.asks_ = {}; this.asked = null; this.keep = 0; this.thrown = false; this.call = null; this.early = 0;
+    const s = this.sit, P = (this.play = newPlay(s, { input: { assist: this.level, easy: this.level === 0 }, callWait: [6, 3.2, 2][this.level] })); P.onEvent = (e) => this.event(e); this.role = roleOf(s.user); this.tape = null; this.over = 0; this.ts = 1; this.think = 0; this.sel = 0; this.pitched = false; this.dec = null; this.decs = []; this.asking = null; this.asks_ = {}; this.asked = null; this.keep = 0; this.thrown = false; this.call = null; this.early = 0; this.swing = null; this.tv = null; this.in.mode = this.role?.aim ? 'aim' : 'move';
     this.net(true); this.S.fx.clear(); this.S.cast.bind(P, { order: s.order ?? 3 }); this.S.cast.setMe(this.meTag); this.S.cast.sync(0, this.S.cam); const b = this.body; this.eye.reset(b ? b.yaw : 0); this.hud.score(P.state, s.teams); this.board(P.state); s.ready?.(P, this);
   }
   board(st) { const a = this.S.cast, nm = (t) => a.of(t)?.o?.name || ''; this.S.park.board?.draw({ inning: st.inning, top: st.half === 'top', score: [st.score.away, st.score.home], lines: this.sit.lines || [[0, st.score.away], [st.score.home, 0]], hits: [st.score.away + 3, st.score.home + 2], b: st.balls, s: st.strikes, o: st.outs, bases: st.bases.map(Boolean), pitcher: nm('1'), batter: nm('B'), msg: '' }); }
   callList() { return this.role?.calls?.(this)?.map((v, i, L) => ({ v, ...CALLS[v], k: Umpire.keyName(L.length, i) })) || null; }
-  begin() { const s = this.sit; this.mode = 'set'; this.wait = s.wait ?? (this.at ? 0.8 : 1.1); this.hud.play(this); this.hud.prompt(s.cue || s.goal, s.tag); if (this.at === 0) this.dive = this.dive || 0; else this.dive = 1; this.eye.fresh = this.at > 0; this.snd?.play('ready'); }
-  again() { this.at = 0; this.got = []; this.sit = this.all[0]; this.reset(); this.hud.clear(); this.marks.clear(); this.dive = 1; this.from = null; this.begin(); this.eye.fresh = true; }
+  begin() { const s = this.sit; this.mode = 'set'; this.wait = s.wait ?? (this.at ? 0.8 : 1.1); this.role?.start?.(this); this.hud.play(this); this.hud.prompt(s.cue || s.goal, s.tag); if (this.at === 0) this.dive = this.dive || 0; else this.dive = 1; this.eye.fresh = this.at > 0; this.snd?.play('ready'); }
+  again() { this.at = 0; this.got = []; this.hist = []; this.next = null; if (!this.series) this.all = this.all.slice(0, 1); this.sit = this.all[0]; this.reset(); this.hud.clear(); this.marks.clear(); this.dive = 1; this.from = null; this.begin(); this.eye.fresh = true; }
   more() { this.at++; this.sit = this.all[this.at]; this.hud.blink(); this.hud.clear(); this.marks.clear(); this.marks.update(1); this.reset(); this.begin(); }
+  // 겨누기: 화면의 손가락·마우스 자리 → 홈플레이트 앞에 세운 창 위의 자리 [가로, 높이]
+  aimed(a, kind) { const R = this.role; if (!R?.pointer || !['set', 'live'].includes(this.mode)) return; const c = this.onPlane(a, R.aimU ?? 0.3); if (c) { this.aimN = [...a]; R.pointer(this, kind, c); } }
+  onPlane(a, u) { const cam = this.S.cam, r = this.ray.set(a[0], a[1], 0.5).unproject(cam).sub(cam.position), S2 = Math.SQRT1_2, p = cam.position, U = (p.x - p.z) * S2, du = (r.x - r.z) * S2; if (Math.abs(du) < 1e-5) return null; const t = (u - U) / du; if (t <= 0) return null; const x = p.x + r.x * t, y = -(p.z + r.z * t), h = p.y + r.y * t; return [(x - y) * S2, h]; }
   net(v) { const n = this.S.park.net; if (n) n.visible = v; }                                    // 중계 카메라 앞을 가리는 그물은 다시 보기에서 숨김
 
   // ── 손짓 ──
@@ -47,7 +52,8 @@ export class Game {
   frame(dt) {
     dt = Math.min(dt, 0.05); this.clock += dt; const m = this.mode; if (m === 'idle') return; if (m === 'replay' || m === 'result') return this.replayFrame(dt);
     const P = this.play, cast = this.S.cast; if (m === 'verdict') { this.vt -= dt; if (this.vt <= 0) return this.endVerdict(); }
-    if (m === 'set') { this.wait -= dt; if (this.wait <= 0 && !this.pitched) { this.pitched = true; this.mode = 'live'; this.sit.start ? this.sit.start(P, this) : P.pitch({ ...this.sit.pitch, ...(this.sit.hit && this.sit.user?.R !== 'B' ? { swing: { clip: this.sit.swing || this.sit.clip, hit: this.sit.hit } } : {}) }); } }
+    if (m === 'set') { this.wait -= dt; if (this.wait <= 0 && !this.pitched && !(this.role?.manual ?? this.sit.user?.pitch)) { this.pitched = true; this.mode = 'live'; this.sit.start ? this.sit.start(P, this) : P.pitch({ ...this.sit.pitch, ...(this.sit.hit && !this.sit.user?.bat && !this.sit.pitch?.swing ? { swing: { clip: this.sit.swing || this.sit.clip, hit: this.sit.hit } } : {}) }); } }
+    if (this.in.mode === 'aim' && this.aimN && !this.in.touch) { const c = this.onPlane(this.aimN, this.role.aimU ?? 0.3); if (c) this.role.pointer(this, 'hold', c); }
     this.intent(P); let want = 1; if (this.mode === 'live' && !(P.dead && !this.sit.user?.U) && !(P.endAt && !P.hold)) want = this.role?.pace?.(this, dt) ?? 1; if (this.asked && this.asked !== this.askT) { this.asked = null; this.hud.decide(null); } this.askT = null; this.ts = ease(this.ts, want, this.ts > want ? 16 : 7, dt);
     const sdt = dt * this.ts; if (P.phase !== 'over') { const n = m === 'brief' ? 1 : Math.max(1, Math.ceil(sdt / (1 / 60))); for (let i = 0; i < n; i++) P.step(sdt / n); }
     cast.sync(sdt, this.S.cam); this.camera(dt, sdt, m === 'brief'); this.S.fx.update(sdt, cast, this.S.cam); this.guides(P); this.marks.update(dt); this.hud.frame(this, dt); this.snd?.listen?.(this, dt); this.sit.frame?.(P, this, dt);
@@ -60,10 +66,10 @@ export class Game {
     const I = P.input, v = this.in.vec(), l = this.in.takeLook(); if (l[0] || l[1]) this.eye.drag(l[0], l[1]); this.stickRole?.(v); if (!v || !this.role?.move) { I.move = null; return; } const d = this.eye.dir(), r = [-d[1], d[0]]; I.move = [d[0] * v[1] - r[0] * v[0], d[1] * v[1] - r[1] * v[0]];
   }
   camera(dt, sdt, brief) {
-    const P = this.play, a = this.me, cam = this.S.cam, R = this.role; if (!a || !R) { this.dir.live(dt, P, this.S.cast.ballP); return; } if (P.holder === this.body) this.keep -= dt;
+    const P = this.play, a = this.me, cam = this.S.cam, R = this.role; if (this.mode === 'verdict' && this.tv) { const t = this.tv; this.dir.set(cam, t.p, t.l, t.f, dt); return; } if (!a || !R) { this.dir.live(dt, P, this.S.cast.ballP); return; } if (P.holder === this.body) this.keep -= dt;
     this.eye.update(cam, a, dt, { look: R.look(this), fov: R.fov(this), rate: this.asked ? 6 : R.rate?.(this) ?? 10, up: this.sit.up?.(this.play, this) ?? R.up?.(this) ?? 1.2, max: 9, hold: !this.in.p.size });
     if (brief) { // 어깨 너머에서 천천히 내 눈으로 들어감
-      this.intro += dt; const t = this.intro, b = this.body, k = Math.sin(t * 0.25) * 0.35, near = this.sit.user.U === 0 ? 2.5 : 3.4, yw = b.yaw + Math.PI + 0.55 + k, p = [b.x + Math.sin(yw) * near, b.y - Math.cos(yw) * near, 1.75]; cam.position.set(p[0], p[2], -p[1]); cam.lookAt(b.x + Math.sin(b.yaw) * 6, 1.0, -(b.y - Math.cos(b.yaw) * 6)); cam.fov = 40; cam.updateProjectionMatrix(); a.a.hideHead(false); this.dive = 0; if (a.fp) a.fp.on = false;
+      this.intro += dt; const t = this.intro, b = this.body, k = Math.sin(t * 0.25) * 0.35, near = this.sit.user.U === 0 ? 2.5 : 3.4, fy = R.facing?.(this) ?? b.yaw, yw = fy + Math.PI + 0.55 + k, p = [b.x + Math.sin(yw) * near, b.y - Math.cos(yw) * near, 1.75]; cam.position.set(p[0], p[2], -p[1]); cam.lookAt(b.x + Math.sin(fy) * 6, 1.0, -(b.y - Math.cos(fy) * 6)); cam.fov = 40; cam.updateProjectionMatrix(); a.a.hideHead(false); this.dive = 0; if (a.fp) a.fp.on = false;
     } else if (this.dive < 1 && this.last) { this.dive = Math.min(1, this.dive + dt / 0.75); const e = this.dive * this.dive * (3 - 2 * this.dive); if (!this.from) this.from = { p: this.last.p.clone(), q: this.last.q.clone(), f: this.last.f }; cam.position.lerpVectors(this.from.p, cam.position, e); cam.quaternion.slerpQuaternions(this.from.q, cam.quaternion, e); cam.fov = this.from.f + (cam.fov - this.from.f) * e; cam.updateProjectionMatrix(); this.eye.fov = cam.fov; if (e > 0.72) { a.a.hideHead(true); if (a.fp) a.fp.on = true; } if (this.dive >= 1) this.from = null; }
     (this.last ||= { p: new THREE.Vector3(), q: new THREE.Quaternion(), f: 50 }).p.copy(cam.position); this.last.q.copy(cam.quaternion); this.last.f = cam.fov;
   }
@@ -72,16 +78,16 @@ export class Game {
 
   // ── 끝: 다시 보기와 풀이 ──
   finish() {
-    const P = this.play, s = this.sit; this.marks.clear(); this.res = s.judge ? s.judge(P, this) : { ok: true, stars: 3, title: '끝', why: '' }; this.got.push(this.res); this.hud.tally(this); this.snd?.play(this.res.ok ? 'good' : 'bad'); if (this.all.length === 1) this.onResult?.(this.res, this.top);
+    const P = this.play, s = this.sit, n = s.flow?.(P, this); this.marks.clear(); if (n) { this.hist.push({ P, res: P.result }); this.next = { ...this.top, ...n, seed: this.top.seed + this.at + 1, key: this.top.key + '-' + (this.at + 1) }; this.mode = 'verdict'; this.vt = n.pause ?? 1.2; this.hud.between(P, n, this); (s.show || this.role?.show)?.call(this.role, P, this, n); this.tv = n.tv === false ? null : this.role?.tv; if (this.tv) { this.S.cast.setMe(null); this.net(false); this.dir.cut = true; } return; } this.res = s.judge ? s.judge(P, this) : { ok: true, stars: 3, title: '끝', why: '' }; this.got.push(this.res); this.hud.tally(this); this.snd?.play(this.res.ok ? 'good' : 'bad'); if (!this.series) this.onResult?.(this.res, this.top);
     if (s.quick) { this.mode = 'verdict'; this.vt = this.res.ok ? s.quick : s.quick + 0.9; this.hud.verdict(this.res); s.show?.(P, this, this.res); return; }
-    this.mode = 'replay'; this.marks.update(1); this.hud.clear(true); this.S.cast.setMe(null); this.net(false); this.tape = new Tape(P); this.S.cast.bind(this.tape, { order: s.order ?? 3 }); this.dir.start(this.tape, P, s, this.res, this.all.length > 1); this.hud.replay(this.res, this); s.show?.(P, this, this.res);
+    this.mode = 'replay'; this.marks.update(1); this.hud.clear(true); this.S.cast.setMe(null); this.net(false); this.tape = new Tape(P); this.S.cast.bind(this.tape, { order: s.order ?? 3 }); this.dir.start(this.tape, P, s, this.res, this.series); this.hud.replay(this.res, this); s.show?.(P, this, this.res);
   }
   get last_() { return this.at >= this.all.length - 1; }
-  endVerdict() { if (this.mode !== 'verdict') return; if (!this.last_) return this.more(); this.mode = 'replay'; this.S.cast.setMe(null); this.net(false); this.marks.clear(); this.tape = new Tape(this.play); this.S.cast.bind(this.tape, { order: this.sit.order ?? 3 }); this.dir.start(this.tape, this.play, this.sit, this.res, true); this.endReplay(); }
+  endVerdict() { if (this.mode !== 'verdict') return; if (this.next) { this.all = [...this.all.slice(0, this.at + 1), this.next]; this.next = null; return this.more(); } if (!this.last_) return this.more(); this.mode = 'replay'; this.S.cast.setMe(null); this.net(false); this.marks.clear(); this.tape = new Tape(this.play); this.S.cast.bind(this.tape, { order: this.sit.order ?? 3 }); this.dir.start(this.tape, this.play, this.sit, this.res, true); this.endReplay(); }
   replayFrame(dt) {
     const D = this.dir, T = this.tape; if (!T) return; const j = D.step(dt); T.seek(D.t); if (j) { for (const a of this.S.cast.on) { a.first = true; a.seen = -1; a.gr = null; a.reach = null; } this.S.cast.clearBats(); } this.S.cast.sync(j ? 0 : D.dt, this.S.cam); D.camera(dt, this.S.cast.ballP); if (j) this.S.fx.clear(); this.S.fx.update(j ? 0 : D.dt, this.S.cast, this.S.cam); this.marks.update(dt); this.hud.replayFrame(D, this); this.S.park.update?.(dt); this.focus(); this.S.render(); if (D.done && this.mode === 'replay') this.endReplay();
   }
-  endReplay() { if (this.mode !== 'replay') return; if (!this.last_) return this.more(); const r = this.all.length > 1 ? this.total() : this.res; if (this.all.length > 1) this.onResult?.(r, this.top); this.mode = 'result'; this.dir.loop = true; if (this.dir.done) this.dir.restart(); this.hud.result(r, this.top); }
+  endReplay() { if (this.mode !== 'replay') return; if (!this.last_) return this.more(); const r = this.series ? this.total() : this.res; if (this.series) this.onResult?.(r, this.top); this.mode = 'result'; this.dir.loop = true; if (this.dir.done) this.dir.restart(); this.hud.result(r, this.top); }
   total() { // 여러 판을 합친 결과
     const G = this.got, n = G.length, k = G.filter((r) => r.ok).length, bad = G.find((r) => !r.ok); const x = this.top.sum?.(G, this) || {}; return { ok: k / n >= 0.6, stars: k === n ? 3 : k / n >= 0.75 ? 2 : k / n >= 0.5 ? 1 : 0, title: k === n ? `${n}개를 모두 맞혔어요!` : `${n}개 가운데 ${k}개를 맞혔어요`, why: bad ? bad.why : this.top.praise || G[n - 1].why, table: G.map((r, i) => ({ name: this.all[i].short || `${i + 1}번째`, text: r.line || r.title, ok: r.ok })), ...x };
   }
