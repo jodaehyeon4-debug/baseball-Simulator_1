@@ -45,14 +45,14 @@ export class Cast {
 
   // 공의 자리(three 좌표가 아니라 경기장 좌표)
   ballPos() {
-    const P = this.play, b = P.ball; if (b.mode !== 'held') return P.ballAt(); const f = P.holder, a = this.map.get(f); if (!a || !a.body) return P.ballAt(); const A = a.act, n = A?.name || '';
+    const P = this.play, b = P.ball, c = P.F?.[2], G = c?.mine && c.grab; if (G?.pitch && b.pitched) { const q = P.ballAt(), a = this.map.get(c), k = Math.max(0, Math.min(1, (P.t - G.t + 0.09) / 0.09)), e = k * k * (3 - 2 * k); if (!e || !a?.body) return q; const s = a.pocket(); return q.map((v, i) => v + (s[i] - v) * e); } if (b.mode !== 'held') return P.ballAt(); const f = P.holder, a = this.map.get(f); if (!a || !a.body) return P.ballAt(); const A = a.act, n = A?.name || '';
     const hand = n.startsWith('Throw') || (n.startsWith('Field') && A.t > 0.45) || (n.startsWith('Pitch') && A.t > (MOVE[n].knee || 0.5) + 0.12) || (n === 'CatchHigh' && A.t > 0.62) || (n === 'Receive' && A.t > 0.5); return hand ? a.handBall() : a.pocket();
   }
   sync(dt, cam) {
     const P = this.play; if (!P) return; this.ballP = this.ballP || P.ballAt();
     for (const [b, a] of this.map) {
       const bunt = b.act?.name === 'Bunt' && b.outfit === 'batter', fit = bunt ? 'runner' : b.outfit; if (a.info.r && fit && a.a.outfit !== fit) { if (a.a.outfit === 'batter' && !bunt && a.body && dt > 0) this.dropBat(a, b.p); a.a.setOutfit(fit); }
-      a.follow(b, dt); const g = b.grab; if (g && a.gr !== g && g.t - P.t < 0.30) { a.gr = g; a.glove(g.q, { lead: Math.max(0.05, g.t - P.t), hold: 0.05, out: 0.28, max: g.run ? 0.95 : 0.5 }); }
+      a.follow(b, dt); const g = b.mine && b.show ? null : b.grab; if (g && a.gr !== g && g.t - P.t < 0.30) { a.gr = g; a.glove(g.q, { lead: Math.max(0.05, g.t - P.t), hold: 0.05, out: 0.28, max: g.run ? 0.95 : 0.5 }); }
       if (b.show && !g) { if (!a.reach?.keep) { a.glove(() => a.showAt, { lead: 0.25, hold: 1e9, max: 0.55 }); a.reach.keep = true; a.showAt = [...b.show]; } const k = 1 - Math.exp(-dt * 26); a.showAt.forEach((v, i) => { a.showAt[i] = v + (b.show[i] - v) * k; }); } else if (a.reach?.keep) { a.reach.keep = false; a.reach.hold = Math.max(0, a.reach.t); }   // 포수가 미트를 대고 있을 때
       a.update(dt, cam); if (bunt || a.held?.visible) { if (!bunt && b.outfit !== 'batter' && dt > 0) this.dropBat(a, b.p); this.holdBat(a, bunt); }
     }

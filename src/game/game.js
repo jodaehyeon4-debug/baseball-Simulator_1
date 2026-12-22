@@ -64,7 +64,7 @@ export class Game {
     if (this.in.mode === 'aim' && this.aimN && !this.in.touch) { const c = this.onPlane(this.aimN, this.role.aimU ?? 0.3); if (c) this.role.pointer(this, 'hold', c); }
     this.intent(P); let want = 1; if (this.mode === 'live' && !(P.dead && !this.sit.user?.U) && !(P.endAt && !P.hold)) want = this.role?.pace?.(this, dt) ?? 1; if (this.asked && this.asked !== this.askT) { this.asked = null; this.hud.decide(null); } this.askT = null; this.ts = ease(this.ts, want, this.ts > want ? 16 : 7, dt);
     const sdt = dt * this.ts; if (P.phase !== 'over') { const n = m === 'brief' ? 1 : Math.max(1, Math.ceil(sdt / (1 / 60))); for (let i = 0; i < n; i++) P.step(sdt / n); } else P.after(Math.min(sdt, 1 / 30));
-    cast.sync(sdt, this.S.cam); this.camera(dt, sdt, m === 'brief'); this.S.fx.update(sdt, cast, this.S.cam); this.guides(P); this.marks.update(dt); this.hud.frame(this, dt); this.snd?.listen(this, sdt, this.ts); this.sit.frame?.(P, this, dt);
+    this.role?.tick?.(this); cast.sync(sdt, this.S.cam); this.camera(dt, sdt, m === 'brief'); this.S.fx.update(sdt, cast, this.S.cam); this.guides(P); this.marks.update(dt); this.hud.frame(this, dt); this.snd?.listen(this, sdt, this.ts); this.sit.frame?.(P, this, dt);
     this.S.park.update?.(dt); this.focus(); this.S.render(); if (this.mode === 'live' && P.phase === 'over') { this.over += dt; if (this.over > (this.sit.quick ? 0 : 0.35)) this.finish(); }
   }
   // 느린 순간: 물음과 남은 시간을 화면에 띄우고, 시간의 빠르기를 돌려줌
