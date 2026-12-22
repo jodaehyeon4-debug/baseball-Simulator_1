@@ -21,9 +21,10 @@ const spot = (P, r) => (P.dead === 'home_run' ? 4 : P.dead === 'ground_rule_doub
 const FOE = [{ k: 0.21, bb: 0.06, v: 36.6 }, { k: 0.165, bb: 0.08, v: 38.2 }, { k: 0.14, bb: 0.09, v: 39.2 }], OURS = { k: 0.13, bb: 0.09, v: 39.2 };
 
 export class Match {
-  constructor({ pos = 6, seed = (Math.random() * 1e9) | 0, level = 1, left = false } = {}) {
-    Object.assign(this, { pos, idx: pos - 1, seed, level, left, r: rng(seed), st: R.newGame(), n: 0, due: 0.35, done: false, res: null }); this.r();
-    this.ord = { home: orderFor(pos), away: [...ORDER] }; this.at = { home: 0, away: 0 }; this.on = [null, null, null]; this.runs = { away: [0], home: [] }; this.hits = { away: 0, home: 0 };
+  // auto: 나 없이 컴퓨터끼리 하는 경기(첫 화면의 배경)
+  constructor({ pos = 6, seed = (Math.random() * 1e9) | 0, level = 1, left = false, innings = INNINGS, auto = false } = {}) {
+    Object.assign(this, { pos: auto ? 0 : pos, idx: auto ? -1 : pos - 1, seed, level, left, N: innings, auto, r: rng(seed), st: R.newGame(), n: 0, due: 0.35, done: false, res: null }); this.r();
+    this.ord = { home: auto ? [...ORDER] : orderFor(pos), away: [...ORDER] }; this.at = { home: 0, away: 0 }; this.on = [null, null, null]; this.runs = { away: [0], home: [] }; this.hits = { away: 0, home: 0 };
     this.my = { pa: 0, ab: 0, h: 0, b2: 0, hr: 0, bb: 0, so: 0, rbi: 0, run: 0, sb: 0, chance: 0, outs: 0, miss: 0, k: 0 }; this.best = null; this.learn = []; this.turn = { half: 'top', inning: 1 };
   }
   get off() { return R.battingTeam(this.st); }
@@ -44,7 +45,7 @@ export class Match {
     if (this.mine && this.batter === this.idx) return { sit: this.batting() }; const on = this.myBase, T = this.mine ? OURS : FOE[this.level];
     if (on && this.canSteal(on) && r() < 0.4) return { sit: this.stealing(on) }; if (this.pos === 1 && !this.mine && (this.due += 0.52) >= 1) { this.due -= 1; return { sit: this.pitching() }; }
     const k = r(), kk = on ? 0.10 : T.k; if (k < kk) return this.show('strikeout'); if (k < kk + T.bb) return this.show('walk'); if (on) return { sit: this.running(on) };
-    if (!this.mine && this.pos !== 1) { this.due += 0.5; if (this.due >= 1 || r() < 0.2) { const s = this.fielding(); if (s) { this.due = Math.max(-0.25, this.due - 1); return { sit: s }; } } } return this.show('hit');
+    if (!this.mine && this.pos > 1) { this.due += 0.5; if (this.due >= 1 || r() < 0.2) { const s = this.fielding(); if (s) { this.due = Math.max(-0.25, this.due - 1); return { sit: s }; } } } return this.show('hit');
   }
   canSteal(k) { return k < 3 && !this.on[k] && this.st.outs < 2 && this.stole !== this.at.home; }
 
@@ -75,10 +76,10 @@ export class Match {
     for (const r of P.R) { const w = r.out ? -1 : spot(P, r); if (r.id === 'B') { if (w === 0) continue; over = true; } if (w >= 4) home.push(C[r.id]); else if (w > 0) on[w - 1] = C[r.id]; } for (const i of home.slice(0, runs)) if (side === 'home' && i === this.idx) this.my.run++;
     const hit = P.batted && P.dead !== 'foul' && !B_.out && over && !P.log.some((e) => e.k === 'out' && e.how === 'force') && !P.log.some((e) => e.k === 'drop'); if (hit) this.hits[side]++;
     const L = this.runs[side]; L[a.inning - 1] = (L[a.inning - 1] || 0) + runs; if (over) this.at[side]++; const flip = s.half !== a.half; this.st = { ...s, bases: [...s.bases], over: false, result: null, ...(over || flip ? { balls: 0, strikes: 0 } : {}) }; this.on = flip ? [null, null, null] : on.map((v, i) => (s.bases[i] ? v ?? this.ord[side][(this.at[side] + 6 - i) % 9] : null));
-    if (flip) { this.turn = { half: this.st.half, inning: this.st.inning }; this.due = clamp(this.due, 0.1, 0.6); const t = this.st.half === 'top' ? 'away' : 'home'; if (this.st.inning <= INNINGS) this.runs[t][this.st.inning - 1] ||= 0; }
-    const { away, home: h } = this.st.score, n = this.st.inning; if (n === INNINGS && this.st.half === 'bottom' && h > away) this.finish(flip ? 'win' : 'walkoff'); else if (n > INNINGS) this.finish(h > away ? 'win' : h < away ? 'lose' : 'tie'); return { runs, hit, over, flip };
+    if (flip) { this.turn = { half: this.st.half, inning: this.st.inning }; this.due = clamp(this.due, 0.1, 0.6); const t = this.st.half === 'top' ? 'away' : 'home'; if (this.st.inning <= this.N) this.runs[t][this.st.inning - 1] ||= 0; }
+    const { away, home: h } = this.st.score, n = this.st.inning; if (n === this.N && this.st.half === 'bottom' && h > away) this.finish(flip ? 'win' : 'walkoff'); else if (n > this.N) this.finish(h > away ? 'win' : h < away ? 'lose' : 'tie'); return { runs, hit, over, flip };
   }
-  finish(k) { this.done = true; this.res = k; this.turn = null; if (k === 'win' && this.st.half === 'bottom') { this.runs.home[INNINGS - 1] = null; this.noLast = true; } this.runs.away.length = Math.min(INNINGS, this.runs.away.length); this.runs.home.length = Math.min(INNINGS, this.runs.home.length); }
+  finish(k) { this.done = true; this.res = k; this.turn = null; if (k === 'win' && this.st.half === 'bottom') { this.runs.home[this.N - 1] = null; this.noLast = true; } this.runs.away.length = Math.min(this.N, this.runs.away.length); this.runs.home.length = Math.min(this.N, this.runs.home.length); }
 
   // ── 내 차례 ──
   now() { const b = this.st.bases, o = ['노아웃', '원아웃', '투아웃'][this.st.outs], L = [1, 2, 3].filter((k) => b[k - 1]); return `${o}, ${L.length === 3 ? '만루' : L.length ? '주자 ' + L.map((k) => k + '루').join('·') : '주자 없음'}`; }
@@ -128,7 +129,7 @@ export class Match {
   // 경기가 끝난 뒤의 기록지
   result() {
     const m = this.my, { away, home } = this.st.score, win = this.res === 'win' || this.res === 'walkoff', good = m.h * 1.5 + m.bb + m.outs + m.sb + m.hr, stars = win ? (good >= 4 ? 3 : 2) : good >= 5 ? 2 : 1, title = { win: '이겼어요!', walkoff: '끝내기 승리!', lose: '아쉽게 졌어요', tie: '비겼어요' }[this.res];
-    const why = this.res === 'walkoff' ? '마지막 공격에서 앞서는 점수를 내면 남은 아웃과 상관없이 <b>그 자리에서 경기가 끝나요.</b> 이것이 끝내기예요.' : this.noLast ? `${INNINGS}회초가 끝났을 때 우리 팀이 이기고 있어서 <b>${INNINGS}회말 공격은 하지 않아요.</b> 이미 이긴 경기이기 때문이에요.` : this.res === 'tie' ? '연습 경기라서 연장전 없이 <b>비긴 것으로</b> 마쳤어요. 진짜 경기에서는 연장전을 해요.' : this.best ? `오늘 가장 좋았던 장면은 <b>‘${this.best.title}’</b>이에요.` : '공이 오기 전에 <b>어디로 던질지 먼저</b> 생각해 두면 더 잘할 수 있어요.';
+    const why = this.res === 'walkoff' ? '마지막 공격에서 앞서는 점수를 내면 남은 아웃과 상관없이 <b>그 자리에서 경기가 끝나요.</b> 이것이 끝내기예요.' : this.noLast ? `${this.N}회초가 끝났을 때 우리 팀이 이기고 있어서 <b>${this.N}회말 공격은 하지 않아요.</b> 이미 이긴 경기이기 때문이에요.` : this.res === 'tie' ? '연습 경기라서 연장전 없이 <b>비긴 것으로</b> 마쳤어요. 진짜 경기에서는 연장전을 해요.' : this.best ? `오늘 가장 좋았던 장면은 <b>‘${this.best.title}’</b>이에요.` : '공이 오기 전에 <b>어디로 던질지 먼저</b> 생각해 두면 더 잘할 수 있어요.';
     return { match: true, ok: win, stars, res: this.res, title, score: { away, home }, line: this.runs, hits: this.hits, why, my: m, pos: POS[this.pos], learn: this.learn[this.learn.length - 1] || null, best: this.best };
   }
 }

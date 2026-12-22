@@ -1,0 +1,133 @@
+// 메뉴와 경기를 오가는 틀: 첫 화면(타순표), 자리 지도, 규칙 9이닝, 타격장과 투구장, 내 선수, 설정, 잠깐 멈춤.
+import * as THREE from 'three';
+import { ALL, byId, deal } from '../game/sits/index.js';
+import { COURSE, SPOTS, ROLE, spotOf, inningOf } from '../game/course.js';
+import { Match, POS } from '../game/match.js';
+import { Backdrop } from '../game/backdrop.js';
+import { nameOf, numOf, rename } from '../game/roster.js';
+import { cleanName, cleanNum } from './store.js';
+import { STAR } from './hud.js';
+
+const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; }, V = new THREE.Vector3();
+const CAGE = ['x-bat', 'x-derby', 'x-pitch'], LEVEL = ['쉬움', '보통', '어려움'], STEP = ['', '기본', '응용', '도전'];
+const stars = (n) => `<i class="stars" aria-label="${n < 0 ? '아직 하지 않음' : `별 ${n}개`}">${[0, 1, 2].map((i) => `<span class="${i < n ? 'on' : ''}">${STAR}</span>`).join('')}</i>`;
+const seg = (id, L, v) => `<div class="seg" role="group">${L.map(([k, t]) => `<button data-set="${id}" data-v="${k}" aria-pressed="${k === v}" class="${k === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+
+export class App {
+  constructor({ root, game, hud, store, sound, stage }) {
+    Object.assign(this, { root, game, hud, store, sound, stage, back: new Backdrop(game), scr: null, args: {}, run: null, held: false });
+    game.onAct = (a, v) => this.act(a, v); game.onResult = (r, s) => this.result(r, s); game.onMatch = (r) => { store.match(r); }; hud.nextName = () => this.nextName();
+    root.addEventListener('click', (e) => this.click(e)); root.addEventListener('input', (e) => this.typed(e)); root.addEventListener('submit', (e) => { e.preventDefault(); this.go('home'); });
+    addEventListener('keydown', (e) => this.key(e), true); addEventListener('popstate', (e) => { const s = e.state || { s: 'home' }; if (this.run) this.leave(false); this.show(s.s, s.a || {}, false); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(true); }); this.dress(); this.apply();
+  }
+  // 저장된 설정을 게임에 옮김
+  apply() { const o = this.store.opt; this.game.level = o.level; this.sound?.volume?.(o.sfx, o.voice); this.onLook?.(o.look); }
+  dress() { const m = this.store.me, o = {}; if (m.name) o.name = m.name; if (m.num !== '') o.num = +m.num; rename('home', m.pos - 1, Object.keys(o).length ? o : null); }
+  sky(k) { const o = this.store.opt.sky, t = o === 'auto' ? k : o; if (this.stage.park.time !== t) return this.stage.park.setTime(t, this.stage.r, this.stage.scene); }
+
+  // ── 화면 바꾸기 ──
+  go(s, a = {}) { this.show(s, a, true); }
+  show(s, a = {}, push = false) {
+    this.scr = s; this.args = a; this.pins = null; const f = this['s_' + s]; this.root.innerHTML = ''; this.root.hidden = false; this.root.className = 'app at-' + s; f.call(this, a); if (push) history.pushState({ s, a }, ''); else history.replaceState({ s, a }, ''); this.sound?.scene?.('menu'); const b = this.root.querySelector('[data-first]') || this.root.querySelector('nav button, .sits button'); if (this.keyed) b?.focus({ preventScroll: true });
+  }
+  html(h) { this.root.appendChild(el(h)); }
+  bar(t, sub = '') { return `<header class="bar"><button class="back" data-back aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h2>${t}</h2>${sub}</header>`; }
+
+  s_home() {
+    this.sky('dusk'); this.back.side(0.19); this.back.show('play'); const S = this.store, R = S.rec, all = COURSE.flatMap((c) => c.ids), n = all.filter((id) => S.star(id) > 0).length, d = S.d.best['x-derby'], me = S.me, i = me.pos - 1;
+    const L = [['match', '내 경기', '자리를 골라 경기를 직접 뛰어요', R.g ? `${R.w}승 ${R.l}패${R.t ? ` ${R.t}무` : ''}` : ''], ['course', '규칙 9이닝', '쉬운 규칙부터 차례대로 배워요', n ? `${n} / ${all.length}` : ''], ['map', '자리별 연습', '수비수, 주자, 심판이 되어 봐요', ''], ['cage', '타격장과 투구장', '홈런 더비와 구종 열다섯 가지', d ? `홈런 ${d.v}개` : ''], ['class', '규칙 교실', '설명 장면과 퀴즈로 다시 봐요', '']];
+    this.html(`<section class="home"><div class="brand"><h1>내가 뛴다</h1><p>직접 뛰면서 배우는 야구 규칙</p></div><nav class="lineup" aria-label="차림표">${L.map(([k, b, t, x], j) => `<button data-go="${k}" ${j ? '' : 'data-first'}><em>${j + 1}</em><span><b>${b}</b><small>${t}</small></span><i>${x}</i></button>`).join('')}</nav><footer><button class="mine" data-go="me"><em>${numOf('home', i)}</em><span><small>내 선수</small><b>${nameOf('home', i)}</b></span></button><button class="plain" data-go="set">설정</button><button class="plain" data-go="about">만든 이야기</button></footer></section>`);
+  }
+  s_class() { location.href = 'classroom.html'; }
+
+  // 자리 지도: 내 경기(mode: match)와 자리별 연습이 함께 씀
+  s_match(a) { this.s_map({ ...a, mode: 'match' }); }
+  s_map(a) {
+    const m = a.mode === 'match', at = a.at || (m ? String(this.store.me.pos) : '6'), g = m ? 'field' : Object.keys(SPOTS).find((k) => SPOTS[k].L.includes(at)); this.sky('day'); this.at = at; this.grp = g; this.mode = m; this.back.side(-0.15); this.back.show('map', { at });
+    this.html(`<section class="map">${this.bar(m ? '어느 자리에서 뛸까요?' : '무엇이 되어 볼까요?', m ? '' : `<div class="tabs" role="tablist">${Object.entries(SPOTS).map(([k, x]) => `<button role="tab" data-tab="${k}" aria-selected="${k === g}" class="${k === g ? 'on' : ''}">${x.name}</button>`).join('')}</div>`)}<div class="pins"></div><aside class="spot"></aside></section>`); this.drawPins(); this.drawSpot();
+  }
+  sitsAt(t) { return ALL.filter((s) => s.role !== 'X' && spotOf(s) === t).sort((a, b) => a.level - b.level); }
+  drawPins() {
+    const box = this.root.querySelector('.pins'); box.innerHTML = ''; this.pins = SPOTS[this.grp].L.filter((t) => !this.mode || POS[t] && t !== '2').map((t) => { const L = this.sitsAt(t), e = el(`<button class="pin ${t === this.at ? 'on' : ''}" data-spot="${t}"><b>${ROLE[t].name}</b>${this.mode ? '' : `<i>${L.map((s) => `<u class="${this.store.star(s.id) > 0 ? 'on' : ''}"></u>`).join('')}</i>`}</button>`); box.appendChild(e); return [t, e]; });
+  }
+  drawSpot() {
+    const t = this.at, r = ROLE[t], box = this.root.querySelector('.spot'), o = this.store.opt; this.root.querySelectorAll('.pin').forEach((e) => e.classList.toggle('on', e.dataset.spot === t));
+    const head = `<div class="who"><em>${/^\d/.test(t) ? t : t[0] === 'U' ? '심' : t[0] === 'R' ? t[1] : '타'}</em><h3>${r.name}</h3></div><p>${r.text}</p>`;
+    box.innerHTML = this.mode ? `${head}<div class="set"><label>길이</label>${seg('innings', [[3, '3이닝'], [5, '5이닝']], o.innings)}</div><div class="set"><label>난이도</label>${seg('level', LEVEL.map((x, i) => [i, x]), o.level)}</div><p class="tip">내게 오는 공과 내 타석, 내 주루만 직접 해요. 나머지는 중계 화면으로 빠르게 지나가요.</p><button class="big" data-start data-first>경기 시작<kbd>Enter</kbd></button>` : `${head}<ul class="sits">${this.sitsAt(t).map((s) => this.row(s)).join('')}</ul>`;
+  }
+  row(s, who = false) { return `<li><button data-sit="${s.id}">${who ? `<em>${ROLE[spotOf(s)].name}</em>` : ''}<b>${s.title}</b>${who ? '' : `<small>${STEP[s.level]}</small>`}${stars(this.store.star(s.id))}</button></li>`; }
+
+  // 규칙 9이닝: 점수판처럼 회마다 모은 별을 보여 줌
+  s_course(a) {
+    const S = this.store, next = COURSE.findIndex((c) => c.ids.some((id) => S.star(id) < 1)), k = (this.k = a.k ?? (next < 0 ? 0 : next)), c = COURSE[k], go = c.ids.find((id) => S.star(id) < 1) || c.ids[0], all = COURSE.flatMap((x) => x.ids); this.sky('day'); this.back.side(0); this.back.show('plate');
+    this.html(`<section class="course">${this.bar('규칙 9이닝')}<table class="nine"><tr><th></th>${COURSE.map((_, i) => `<th>${i + 1}</th>`).join('')}<th>모두</th></tr><tr><th>모은 별</th>${COURSE.map((x, i) => { const n = S.sum(x.ids), full = n === x.ids.length * 3; return `<td><button data-inn="${i}" class="${i === k ? 'on' : ''} ${full ? 'full' : ''}" aria-label="${i + 1}회, 별 ${n}개">${n || (x.ids.some((id) => S.star(id) >= 0) ? 0 : '·')}</button></td>`; }).join('')}<td class="sum">${S.sum(all)}</td></tr></table><div class="inn"><div><h3><em>${k + 1}회</em>${c.title}</h3><p>${c.text}</p><button class="big" data-sit="${go}" data-first>${S.star(go) < 0 && go === c.ids[0] ? '시작하기' : S.star(go) < 1 ? '이어서 하기' : '다시 하기'}<kbd>Enter</kbd></button></div><ol class="sits">${c.ids.map((id) => this.row(byId(id), true)).join('')}</ol></div></section>`);
+  }
+  s_cage() {
+    const B = this.store.d.best, say = { 'x-bat': (b) => `앞으로 보낸 공 ${b.v}개`, 'x-derby': (b) => `홈런 ${b.v}개`, 'x-pitch': (b) => `미트에 꽂은 공 ${b.v}개` }; this.sky('day'); this.back.side(0.2); this.back.show('plate');
+    this.html(`<section class="cage">${this.bar('타격장과 투구장')}<nav class="lineup">${CAGE.map((id, i) => { const s = byId(id); return `<button data-sit="${id}" ${i ? '' : 'data-first'}><em>${i + 1}</em><span><b>${s.who}</b><small>${['공 열 개를 마음껏 쳐요', '담장을 몇 번 넘길 수 있을까요?', '투구 폼과 구종을 골라 던져요'][i]}</small></span><i>${B[id] ? say[id](B[id]) : ''}</i></button>`; }).join('')}</nav></section>`);
+  }
+  s_me() {
+    const m = this.store.me, R = this.store.rec, avg = R.ab ? (R.h / R.ab).toFixed(3).replace(/^0/, '') : '-', T = [['경기', R.g, R.g ? `${R.w}승 ${R.l}패${R.t ? ` ${R.t}무` : ''}` : ''], ['타율', avg, R.ab ? `${R.ab}타수 ${R.h}안타` : ''], ['홈런', R.hr], ['타점', R.rbi], ['도루', R.sb], ['잡아낸 아웃', R.outs]]; this.sky('day'); this.back.side(0.18); this.back.show('me', { at: String(m.pos) });
+    this.html(`<section class="mypage">${this.bar('내 선수')}<form autocomplete="off"><div class="two"><label>이름<input name="name" maxlength="5" value="${m.name}" placeholder="${nameOf('home', m.pos - 1)}" enterkeyhint="done"></label><label>등번호<input name="num" maxlength="2" inputmode="numeric" value="${m.num}" placeholder="${numOf('home', m.pos - 1)}" enterkeyhint="done"></label></div><div class="set"><label>주로 뛰는 자리</label>${seg('pos', [1, 3, 4, 5, 6, 7, 8, 9].map((p) => [p, POS[p]]), m.pos)}</div><div class="set"><label>타석</label>${seg('left', [[false, '오른손 타자'], [true, '왼손 타자']], m.left)}</div><dl>${T.map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}${c ? `<small>${c}</small>` : ''}</dd></div>`).join('')}</dl><p class="tip">이름은 유니폼 등에 새겨져요. 이름과 기록은 이 기기에만 남아요.</p></form></section>`);
+  }
+  setRows() { const o = this.store.opt, V5 = [[0, '끔'], [0.4, '작게'], [0.8, '보통'], [1.2, '크게']]; return `<div class="set"><label>난이도</label>${seg('level', LEVEL.map((x, i) => [i, x]), o.level)}</div><div class="set"><label>효과음</label>${seg('sfx', V5, o.sfx)}</div><div class="set"><label>심판 목소리</label>${seg('voice', V5.map(([v, t]) => [v === 0.8 ? 0.9 : v, t]), o.voice)}</div><div class="set"><label>화면</label>${seg('look', [['auto', '자동'], ['low', '가볍게'], ['mid', '보통'], ['high', '곱게']], o.look)}</div><div class="set"><label>하늘</label>${seg('sky', [['auto', '자동'], ['day', '낮'], ['dusk', '노을'], ['night', '밤']], o.sky)}</div>`; }
+  s_set() { this.back.side(0.19); this.back.show('play'); this.html(`<section class="setting">${this.bar('설정')}<div class="rows">${this.setRows()}<button class="plain wipe" data-wipe>별과 기록 지우기</button></div></section>`); }
+  s_about() {
+    this.back.side(0.19); this.back.show('play'); this.html(`<section class="about">${this.bar('만든 이야기')}<div class="rows"><p>규칙은 한국야구위원회(KBO) 공식 야구규칙을 바탕으로 쉽게 풀어 썼어요. 두 팀과 선수, 광고판의 이름은 모두 지어낸 것이에요.</p><h3>동작</h3><p>투구와 타격은 실제 선수의 움직임을 기록한 자료로 만들었어요. OpenBiomechanics Project(Driveline Baseball), CC BY-NC-SA 4.0. 이 동작을 고쳐 만든 자료에도 같은 조건이 붙고, 돈을 버는 일에는 쓸 수 없어요. 달리기와 걷기 등은 CMU Graphics Lab Motion Capture Database(mocap.cs.cmu.edu)를 썼어요.</p><h3>몸과 글꼴</h3><p>사람의 몸은 MakeHuman(CC0)에서 시작해 유니폼과 장비를 새로 입혔어요. 글꼴은 SUIT, 검은고딕, Barlow Condensed, Graduate(OFL 1.1)와 Yellowtail(Apache 2.0)이에요. 화면은 three.js(MIT)로 그려요.</p></div></section>`);
+  }
+
+  // ── 경기로 ──
+  enter() { this.root.hidden = true; this.root.innerHTML = ''; this.pins = null; this.back.stop(); this.sound?.scene?.('game'); }
+  begin(run) { if (!this.run) history.pushState({ s: this.scr, a: this.args, run: 1 }, ''); this.run = run; this.hud.blink(); this.enter(); }
+  // 상황 하나. L: 이어서 할 목록
+  async sit(id, L, seed) { const s = byId(id); this.begin({ id, L, from: this.run?.from || { s: this.scr, a: this.args } }); this.sky('day'); this.pick ||= {}; const m = this.store.me; if (s.opts?.some((o) => o.id === 'left') && !this.pick[id]) this.pick[id] = { left: m.left ? 1 : 0 }; this.game.load(deal(s, { seed, level: this.game.level, opt: this.pick[id] })); }
+  match() { const o = this.store.opt, m = this.store.me; this.begin({ match: true, from: this.run?.from || { s: 'match', a: { at: String(m.pos) } } }); const M = new Match({ pos: m.pos, level: o.level, left: m.left, innings: o.innings }); this.dress(); this.game.startMatch(M); }
+  // 경기에서 메뉴로. pop: 뒤로 가기를 눌러서 온 것이 아니면 기록을 한 칸 되돌림
+  leave(pop = true) { const f = this.run?.from; this.run = null; this.closePause(); this.game.paused = false; this.game.quit(); if (pop) history.back(); else return f; }
+  act(a, v) {
+    const g = this.game, R = this.run; if (a === 'pause') return this.pause(); if (!R) return; if (a === 'quit') return this.leave(); if (R.match) { if (a === 'next') this.match(); return; }
+    if (a === 'opt') { const [k, n] = v.split(':'), s = byId(R.id), o = s.opts.find((x) => x.id === k); ((this.pick ||= {})[R.id] ||= {})[k] = o.L[+n][0]; return g.load(deal(s, { seed: g.top.seed, level: g.level, opt: this.pick[R.id] })); }
+    if (a === 'next') { const i = R.L.indexOf(R.id); if (i >= 0 && i < R.L.length - 1) return this.sit(R.L[i + 1], R.L); if (R.from.s === 'course') R.from.a.k = Math.min(8, inningOf(R.id) + 1); return this.leave(); }
+  }
+  nextName() { const R = this.run; if (!R || R.match) return null; const i = R.L.indexOf(R.id); return i >= 0 && i < R.L.length - 1 ? byId(R.L[i + 1]).title : null; }
+  result(r, s) { r.fresh = this.store.done(s.id, r); }
+
+  // ── 잠깐 멈춤 ──
+  pause(quiet = false) {
+    const g = this.game; if (!this.run || g.paused || this.pz || !['set', 'live', 'ticker', 'verdict', 'replay'].includes(g.mode)) return; if (quiet && !['set', 'live'].includes(g.mode)) return; g.paused = true; const m = this.run.match, K = this.keysFor(); g.in.keys.clear();
+    this.pz = el(`<div class="app pause"><section><h2>잠깐 멈춤</h2><nav><button class="big" data-resume data-first>계속하기<kbd>Esc</kbd></button>${m ? '' : '<button class="quiet" data-again>처음부터 다시</button>'}<button class="quiet" data-quit>${m ? '경기 그만두기' : '나가기'}</button></nav>${K ? `<div class="keys">${K}</div>` : ''}<div class="rows">${this.setRows()}</div></section></div>`); document.body.appendChild(this.pz); this.pz.addEventListener('click', (e) => this.click(e)); this.pz.querySelector('[data-first]').focus();
+  }
+  keysFor() { const u = this.game.sit?.user || {}, t = this.game.in.touch, L = t ? { move: '화면 왼쪽을 누른 채 끌면 움직여요. 오른쪽을 끌면 둘러봐요.', throw: '베이스 판에서 던질 곳을 눌러요.', bat: '공이 오는 자리를 보고 손가락을 떼면 휘둘러요.', pitch: '겨눌 곳을 누르고, 고리가 겹칠 때 떼요.', ump: '아래 단추로 판정해요.', run: '오른쪽 아래 단추로 뛰고 돌아가요.' } : { move: '<b>W A S D</b>나 화살표로 움직이고, 마우스를 끌어 둘러봐요.', throw: '숫자 <b>1 2 3 4</b>로 던질 베이스를 골라요. 4는 홈이에요.', bat: '마우스로 겨누고 <b>눌러서</b> 휘둘러요.', pitch: '마우스로 겨눈 채 누르고, 고리가 겹칠 때 떼요.', ump: '숫자 <b>1</b>, <b>2</b>나 아래 단추로 판정해요.', run: '<b>Space</b>로 뛰고 <b>B</b>로 돌아가요.' }; const a = u.U !== undefined ? ['ump'] : u.bat ? ['bat'] : u.pitch ? ['pitch', 'throw'] : u.R ? ['run'] : u.F ? ['move', 'throw'] : []; return a.map((k) => `<p>${L[k]}</p>`).join(''); }
+  closePause() { this.pz?.remove(); this.pz = null; }
+  resume() { this.closePause(); this.game.paused = false; }
+
+  // ── 누르기 ──
+  click(e) {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset, st = this.store; this.sound?.ui?.(d.back !== undefined ? 'back' : 'ok'); this.keyed = e.detail === 0;
+    if (d.go) return this.go(d.go); if (d.back !== undefined) return this.home(); if (d.spot) { this.at = d.spot; this.args.at = d.spot; history.replaceState({ s: this.scr, a: this.args }, ''); this.back.o.at = d.spot; if (this.mode) { st.set('me', { pos: +d.spot }); this.dress(); } return this.drawSpot(); }
+    if (d.tab) { this.grp = d.tab; this.at = SPOTS[d.tab].L[d.tab === 'field' ? 5 : 0]; this.args.at = this.at; this.back.o.at = this.at; this.root.querySelectorAll('.tabs button').forEach((x) => { const on = x.dataset.tab === d.tab; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); this.drawPins(); return this.drawSpot(); }
+    if (d.inn !== undefined) { this.args.k = +d.inn; return this.show('course', this.args); } if (d.sit) { const L = this.scr === 'course' ? COURSE[this.k].ids : this.scr === 'cage' ? CAGE : this.sitsAt(this.at).map((s) => s.id); return this.sit(d.sit, L); } if (d.start !== undefined) return this.match();
+    if (d.set) return this.setting(d.set, d.v, b); if (d.resume !== undefined) return this.resume(); if (d.again !== undefined) { this.resume(); return this.game.again(); } if (d.quit !== undefined) return this.leave();
+    if (d.wipe !== undefined) { if (d.sure) { st.wipe(); return this.show('set'); } b.dataset.sure = 1; b.textContent = '한 번 더 누르면 모두 지워져요'; b.classList.add('sure'); }
+  }
+  home() { history.length > 1 && history.state && this.scr !== 'home' && this.deep !== 0 ? history.back() : this.show('home'); }
+  setting(k, v, b) {
+    const S = this.store, val = v === 'true' ? true : v === 'false' ? false : isNaN(v) ? v : +v; if (['pos', 'left'].includes(k)) { S.set('me', { [k]: val }); this.dress(); if (k === 'pos') return this.show('me'); } else { S.set('opt', { [k]: val }); this.apply(); if (k === 'sky') this.sky(this.run ? 'day' : 'dusk'); if (k === 'sfx' || k === 'voice') this.sound?.sample?.(k); }
+    b.parentNode.querySelectorAll('button').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+  }
+  typed(e) { const t = e.target; if (t.name === 'name') { if (e.isComposing) return; this.store.set('me', { name: cleanName(t.value) }); } else if (t.name === 'num') { t.value = cleanNum(t.value); this.store.set('me', { num: t.value }); } else return; clearTimeout(this.tt); this.tt = setTimeout(() => { this.dress(); this.redress(); }, 160); }
+  redress() { const P = this.game.play, S = this.stage, s = this.game.sit; if (!P || this.back.kind !== 'me') return; S.cast.bind(P, { order: s.order, cast: s.cast }); }
+  key(e) {
+    if (this.pz) { if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.resume(); } else if (e.code !== 'Enter' && e.code !== 'Tab' && e.code !== 'Space') { e.stopImmediatePropagation(); this.arrows(e, this.pz); } else e.stopImmediatePropagation(); return; } if (this.run) { if (e.code === 'Escape' && ['set', 'live', 'ticker'].includes(this.game.mode)) { e.preventDefault(); e.stopImmediatePropagation(); this.pause(); } return; } if (this.root.hidden) return; if (e.code === 'Escape' && this.scr !== 'home') return this.home(); if (e.target.closest?.('input')) { if (e.code === 'Enter') e.target.blur(); return; }
+    if (this.scr === 'home' && /^(Digit|Numpad)[1-5]$/.test(e.code)) return this.root.querySelectorAll('.lineup button')[+e.code.slice(-1) - 1].click(); const f = document.activeElement; if (e.code === 'Enter' && (f === document.body || !this.root.contains(f) || f.matches('.pin.on, .tabs .on'))) { const b = this.root.querySelector('[data-first]'); if (b) { e.preventDefault(); this.keyed = true; b.click(); } return; } this.arrows(e, this.root);
+  }
+  // 화살표로 가장 가까운 단추로 옮겨 감
+  arrows(e, box) { const D = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code]; if (!D || e.target.closest?.('input')) return; e.preventDefault(); this.keyed = true; const L = [...box.querySelectorAll('button')].filter((b) => b.offsetParent), a = document.activeElement; if (!L.includes(a)) return (box.querySelector('[data-first]') || L[0])?.focus(); const c = (b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, o = c(a); let best = null, s = 1e9; for (const b of L) { if (b === a) continue; const q = c(b), dx = q[0] - o[0], dy = q[1] - o[1], f = dx * D[0] + dy * D[1], k = Math.abs(dx * D[1]) + Math.abs(dy * D[0]); if (f < 6) continue; const w = f + k * 2.2; if (w < s) { s = w; best = b; } } best?.focus(); }
+
+  // ── 매 프레임 ──
+  frame(dt) { if (this.run) return this.game.frame(dt); this.back.frame(dt); if (this.pins) this.place(); }
+  place() {
+    const cam = this.stage.cam, W = this.stage.w, H = this.stage.h; for (const [t, e] of this.pins) { const b = this.back.body(t); if (!b) { e.hidden = true; continue; } V.set(b.x, (b.h || 0) + (t === '2' ? 1.5 : 2.15), -b.y).project(cam); const x = (V.x * 0.5 + 0.5) * W, y = (0.5 - V.y * 0.5) * H; e.style.transform = `translate(${x.toFixed(1)}px,${Math.max(112, y).toFixed(1)}px) translate(-50%,-100%)`; }
+  }
+}

@@ -1,19 +1,25 @@
-// 앱 시작: 무대를 불러오고, 첫 화면과 경기를 오간다.
+// 앱 시작: 야구장을 불러오고 첫 화면을 연다.
 import { Stage } from '../game/stage.js';
 import { Game } from '../game/game.js';
 import { Input } from '../game/input.js';
-import { Hud } from './hud.js';
 import { ALL, deal } from '../game/sits/index.js';
 import { Match } from '../game/match.js';
+import { Hud } from './hud.js';
+import { Store } from './store.js';
+import { App } from './app.js';
 
-const q = new URLSearchParams(location.search), canvas = document.getElementById('view'), hud = new Hud(document.getElementById('hud')), test = q.has('test');
-const stage = await Stage.create({ canvas, quality: +(q.get('q') ?? 2), time: q.get('time') || 'day', preserve: test }), input = new Input(canvas), game = new Game({ stage, hud, input });
-const fit = () => { stage.size(innerWidth, innerHeight, Math.min(devicePixelRatio, +(q.get('dpr') || 1.25))); hud.size(innerWidth, innerHeight); }; addEventListener('resize', fit); fit();
-game.level = +(q.get('lv') ?? 1); let i = 0;
-const pick = {}, open = (k, seed) => { i = (k + ALL.length) % ALL.length; game.load(deal(ALL[i], { seed, level: game.level, opt: pick[ALL[i].id] })); };
-const match = (o = {}) => game.startMatch(new Match({ level: game.level, ...o }));
-game.onAct = (a, v) => { if (game.M) { if (a === 'next') return match({ pos: game.M.pos, left: game.M.left }); if (a === 'quit') { game.quit(); return open(i); } return; } if (a === 'opt') { const s = ALL[i], [id, n] = v.split(':'), o = s.opts.find((x) => x.id === id); (pick[s.id] ||= {})[id] = o.L[+n][0]; return open(i, game.top.seed); } if (a === 'next') open(i + 1); if (a === 'quit') open(i); };
-if (q.has('match')) match({ pos: +q.get('match') || 6, seed: q.has('seed') ? +q.get('seed') : undefined }); else open(Math.max(0, ALL.findIndex((s) => s.id === q.get('s'))), q.has('seed') ? +q.get('seed') : undefined);
-Object.assign(window, { game, stage, hud, open, match, SITS: ALL });
-if (!test) { let last = performance.now(); const loop = (t) => { const dt = (t - last) / 1000; last = t; game.frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
-if (test) document.body.classList.add('test'); window.ready = true;
+const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), test = q.has('test'), load = $('load'), canvas = $('view');
+// 불러온 만큼 주자가 베이스를 돎
+const step = (v) => { load.querySelector('.q').style.strokeDashoffset = 100 - v * 100; load.querySelectorAll('rect').forEach((e, i) => e.classList.toggle('on', v >= (i + 1) / 4 - 0.01)); };
+const fail = (e) => { console.error(e); load.querySelector('p').innerHTML = '야구장을 열지 못했어요<small>인터넷이 연결되어 있는지 확인하고 새로 고침을 해 주세요.<br>그래도 안 되면 다른 기기에서 열어 보세요.</small>'; };
+
+async function start() {
+  const store = new Store(), look = store.opt.look, quality = q.has('q') ? +q.get('q') : look === 'low' ? 0 : look === 'high' ? 2 : 1;
+  const stage = await Stage.create({ canvas, quality, time: q.get('time') || 'day', preserve: test, onProgress: step }), hud = new Hud($('hud')), input = new Input(canvas), game = new Game({ stage, hud, input });
+  const app = new App({ root: $('menu'), game, hud, store, stage }), fit = () => { stage.size(innerWidth, innerHeight, Math.min(devicePixelRatio, +(q.get('dpr') || 1.25))); hud.size(innerWidth, innerHeight); }; addEventListener('resize', fit); fit(); if (q.has('lv')) game.level = +q.get('lv');
+  // 주소로 바로 들어가기: ?s=상황 이름, ?match=수비 번호
+  const seed = q.has('seed') ? +q.get('seed') : undefined; if (q.has('match')) { app.run = { match: true, from: { s: 'home', a: {} } }; app.enter(); game.startMatch(new Match({ pos: +q.get('match') || 6, level: game.level, seed })); } else if (q.has('s')) { const s = ALL.find((x) => x.id === q.get('s')) || ALL[0]; app.scr = 'home'; app.run = { id: s.id, L: [s.id], from: { s: 'home', a: {} } }; app.enter(); game.load(deal(s, { seed, level: game.level })); } else app.show(q.get('go') || 'home');
+  if (test) { Object.assign(window, { game, stage, hud, app, store, SITS: ALL }); document.body.classList.add('test'); load.remove(); window.ready = true; return; }
+  let last = performance.now(); const loop = (t) => { const dt = (t - last) / 1000; last = t; app.frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop); requestAnimationFrame(() => requestAnimationFrame(() => { load.classList.add('done'); setTimeout(() => load.remove(), 600); }));
+}
+start().catch(fail);

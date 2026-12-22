@@ -18,5 +18,8 @@ export class Stage {
     S.clips = clips; S.park = park; S.scene.add(park.group); S.props = await step(Props.load({ base, park })); S.scene.add(S.props.group); await step(park.setTime(time, S.r, S.scene)); S.cast = new Cast({ scene: S.scene, clips, props: S.props }); S.fx = new Fx(S.scene); return S;
   }
   size(w, h, dpr = 1) { this.w = w; this.h = h; this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  // 장면을 화면 옆이나 위로 밀어 둠(글이 가리는 자리를 피하려고). 화면 크기의 비율
+  shift(x = 0, y = 0) { const c = this.cam; this.off = [x, y]; if (Math.abs(x) + Math.abs(y) > 0.002) c.setViewOffset(this.w, this.h, -x * this.w, -y * this.h, this.w, this.h); else if (c.view?.enabled) c.clearViewOffset(); c.updateProjectionMatrix(); }
+  off = [0, 0];
   render() { this.r.render(this.scene, this.cam); }
 }
