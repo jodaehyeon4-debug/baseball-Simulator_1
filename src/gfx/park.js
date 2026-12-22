@@ -66,16 +66,18 @@ const BODY = {
   col=t*uLed*1.25*dot_+.010*vL;`,
 };
 
-// 하늘: 가로 = 방위 0~360°, 세로 = 높이각 −6 + 96·t^1.55
-const SKYV = 'varying vec3 vDir; void main(){ vDir=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }';
-const SKYF = `varying vec3 vDir; uniform sampler2D tMap; uniform float uGain; uniform vec3 uFog;
+// 하늘: 가로 = 방위 0~360°, 세로 = 높이각 −6 + 96·t^1.55. 그림의 어디를 볼지는 점마다 미리 셈해 두고, 화면의 점마다 다시 셈하지 않음
+const SKYV = 'varying vec2 vUv; void main(){ vUv=uv; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }';
+const SKYF = `varying vec2 vUv; uniform sampler2D tMap; uniform float uGain;
 #include <common>
-void main(){ vec3 d=normalize(vDir); float az=atan(-d.z,d.x)/6.2831853, el=degrees(asin(clamp(d.y,-1.,1.))); float t=pow(clamp((el+6.)/96.,0.,1.),1./1.55);
- vec2 u=vec2(az,t); vec2 dx=dFdx(u),dy=dFdy(u); dx.x-=floor(dx.x+.5); dy.x-=floor(dy.x+.5);
- vec3 c=textureGrad(tMap,u,dx,dy).rgb*uGain; gl_FragColor=vec4(c,1.);
+void main(){ gl_FragColor=vec4(texture2D(tMap,vUv).rgb*uGain,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
+function dome(C = 72, R = 48) {
+  const P = [], T = [], I = [], g = new THREE.BufferGeometry(); for (let r = -1; r <= R; r++) for (let c = 0; c <= C; c++) { const t = Math.max(0, r / R), e = (r < 0 ? -90 : 96 * t ** 1.55 - 6) * rad, u = c / C - 0.5, a = u * 2 * Math.PI; P.push(Math.cos(e) * Math.cos(a), Math.sin(e), -Math.cos(e) * Math.sin(a)); T.push(u, t); if (r < R && c < C) { const k = (r + 1) * (C + 1) + c, m = k + C + 1; I.push(k, m, k + 1, k + 1, m, m + 1); } }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); return g;
+}
 
 const loadTex = (url, o = {}) => new Promise((ok, no) => new THREE.TextureLoader().load(url, (t) => {
   t.colorSpace = o.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (o.repeatX) t.wrapS = THREE.RepeatWrapping;
@@ -160,7 +162,7 @@ export class Park {
     { const g = P.solid.geometry, ix = g.index.array, c = new Uint8Array(buf, off + H.mats.solid.col, H.mats.solid.nv * 3), A1 = [], B1 = []; for (let i = 0; i < ix.length; i += 3) { const v = ix[i] * 3; (c[v] === 0x3a && c[v + 1] === 0x40 && c[v + 2] === 0x48 ? B1 : A1).push(ix[i], ix[i + 1], ix[i + 2]); } g.setIndex(new THREE.BufferAttribute(new Uint32Array(A1), 1)); const h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); h.setIndex(B1); const o = new THREE.Mesh(h, P.solid.material); o.name = 'park-post'; o.matrixAutoUpdate = false; P.net.add(o); }
     P.turf = turf; P.group.add(turf.group);
     // 하늘
-    P.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ vertexShader: SKYV, fragmentShader: SKYF, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth, uniforms: { tMap: { value: sky0 }, uGain: { value: 1 }, uFog: P.u.uFog } })); P.sky.frustumCulled = false; P.sky.renderOrder = 2; P.group.add(P.sky);
+    P.sky = new THREE.Mesh(dome(), new THREE.ShaderMaterial({ vertexShader: SKYV, fragmentShader: SKYF, side: THREE.DoubleSide, depthWrite: false, depthFunc: THREE.LessEqualDepth, uniforms: { tMap: { value: sky0 }, uGain: { value: 1 } } })); P.sky.frustumCulled = false; P.sky.renderOrder = 2; P.group.add(P.sky);
     // 불빛 번짐
     P.glow = new THREE.Group(); { const [c, g] = canvas(128, 128), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.08, 'rgba(240,246,255,.75)'); gr.addColorStop(0.28, 'rgba(200,220,255,.22)'); gr.addColorStop(1, 'rgba(160,190,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = canTex(c); for (const [x, y, h] of H.towers) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8, fog: false })); s.position.set(x, h + 2.4, -y); s.scale.set(30, 24, 1); s.renderOrder = 6; P.glow.add(s); } } P.group.add(P.glow);
     // 빛: 그림자를 드리우는 빛 하나 + 반구
