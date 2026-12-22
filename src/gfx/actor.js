@@ -177,6 +177,9 @@ export class Actor {
   }
   overlay(dt) {
     const s = this.a.solver, P = this.P, I = this.I; if (Math.hypot(this.x - 12.71, this.y - 12.71) < 4.2) this.slope();
+    // 멈춰 있는 동작(번트를 대고 기다리기, 공을 끝까지 보기, 던질 곳을 고르기)에도 숨과 잔 흔들림을 얹음
+    const at = this.act?.t ?? -1; if (dt > 0) { this.still = (this.still || 0) + ((at >= 0 && at === this.wasT ? 1 : 0) - (this.still || 0)) * (1 - Math.exp(-dt * 5)); this.wasT = at; this.breath = (this.breath || 0) + dt; }
+    if (this.still > 0.02 && this.a.lod < 2) { const w = this.still, b = Math.sin(this.breath * 2.1), c = Math.sin(this.breath * 1.27 + 0.8); s.turn(P, I.spine1, q1.setFromAxisAngle(XA, (0.022 * b + 0.016 * c) * w)); s.turn(P, I.chest, q1.setFromAxisAngle(XA, -0.038 * b * w)); s.turn(P, I.spine2, q1.setFromAxisAngle(UP, 0.024 * c * w)); }
     // 시선
     const lp = typeof this.lookP === 'function' ? this.lookP() : this.lookP; this.lookW += ((lp ? this.lookTo : 0) - this.lookW) * (1 - Math.exp(-dt * 8));
     if (this.lookW > 0.01 || this.eyeY) {

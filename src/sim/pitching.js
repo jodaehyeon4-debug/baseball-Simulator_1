@@ -31,7 +31,7 @@ export const Pitching = {
     const P = PITCHES[p.type || 'four'], b = this.F[1], form = p.form || this.o.form || 'Pitch_A', m = MOVE[form]; this.p = { type: 'four', to: [0, 0.8], form, ...p }; this.phase = 'windup'; b.left = !!p.left;
     b.play(form, { hold: true, keep: false, blend: 0.3 }); b.vx = b.vy = 0; this.windT = this.t; this.relT = this.t + m.release;
     const from = b.at(m.hand), to = [...uv(p.u ?? 0.30, this.p.to[0]), this.p.to[1]], kmh = p.kmh || P.kmh + (FORM[form]?.kmh || 0), a = aimWithSpin(from, to, (kmh / 3.6) * 1.045, spinFor(this.p.type, p.left, form)); this.pt = { from, to, ...a, kmh }; this.contactT = this.relT + a.T;
-    const w = MOVE[p.swing?.clip || this.swingClip]; this.swingT = this.batter && w && !p.hbp && !this.sq ? this.contactT - w.contact + (p.swing?.off || 0) : undefined; this.loaded = !!this.sq; this.swung = false; this.crossed = false;
+    const w = MOVE[p.swing?.clip || this.swingClip]; this.swingT = this.batter && w && !p.hbp && !this.sq ? this.contactT - w.contact + (p.swing?.off || 0) : undefined; this.loaded = !!this.sq; this.swung = this.took = false; this.crossed = false;
     if (p.swing?.clip === 'Bunt' && !this.sq) { this.swingT = undefined; this.later(Math.max(0, m.release - 0.42), () => this.square(true)); }                    // 컴퓨터 타자의 번트: 공이 손을 떠나기 조금 전에 방망이를 댐
     this.cov = { 1: 3, 2: p.cover2 || (this.batter?.b.left ? 6 : 4), 3: 5, 4: 1 }; this.primary = 2;
     for (const k of p.steal || []) { const r = this.runner('R' + k); if (r) { r.goAt = this.t + (p.jump ?? 0.22); r.steal = true; } }
@@ -103,9 +103,9 @@ export const Pitching = {
   batStep() {
     const r = this.batter, b = r?.b; if (!r?.box || this.swingT === undefined || this.phase === 'live') return; const sw = this.p.swing, clip = sw?.clip || this.swingClip, w = MOVE[clip];
     if (!this.loaded) { if (this.t >= this.swingT) { this.loaded = true; b.play(clip, { from: Math.max(0, this.t - this.swingT), blend: 0.25, keep: true, hold: true }); } return; }
-    if (this.swung || !b.act) return;
+    if (this.swung || this.took || !b.act) return;
     if (sw && !sw.user) { if (b.act.t >= w.launch) { this.swung = true; this.say('swing', { kind: sw.hit ? 'fair' : 'miss' }); } }
-    else if (b.act.t >= w.contact - 0.22) { b.act.rate = 0; if (this.t > this.contactT + (this.user.R === 'B' ? 0.03 : -0.05)) b.stop(0.5); }           // 참음: 다리를 디딘 채 멈췄다가 자세를 풂
+    else if (b.act.t >= w.contact - 0.22) { b.act.rate = 0; if (this.t > this.contactT + (this.user.R === 'B' ? 0.03 : -0.05)) { this.took = true; b.play('Take_' + clip.slice(6), { blend: 0.4 }); b.base = 'Rest'; } }           // 참음: 다리를 디딘 채 멈췄다가 앞발을 거두고 방망이를 내림
   },
   judgePitch() { // 공이 스트라이크 존을 지났나
     const tr = this.ball.tr, z = this.o.zone || ZONE, land = tr.events.firstLand?.t ?? 1e9; let inz = false, bounced = false; const tb = this.t - this.ball.t0;

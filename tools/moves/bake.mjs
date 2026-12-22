@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { RigDef, Pose, Solver } from '../../src/gfx/rig.js';
 import { Rigger, KeyMove, bake, GRIP, SPOT } from '../../src/gfx/control.js';
-import { MOVES } from './moves.mjs';
+import { MOVES, takeMove } from './moves.mjs';
 import { read, write, quant } from './pack.mjs';
 const [, , src, out, ...only] = process.argv;
 const pl = fs.readFileSync(new URL('../../assets/pro/player.bin', import.meta.url)), h = JSON.parse(pl.subarray(8, 8 + pl.readUInt32LE(4)).toString());
@@ -33,6 +33,12 @@ for (const k of ['A', 'B', 'C', 'Low']) {
   const smp = (t) => { let i = 0; while (i < c.T.length - 2 && c.T[i + 1] <= t) i++; const f = Math.max(0, Math.min(1, (t - c.T[i]) / (c.T[i + 1] - c.T[i]))); for (let j = 0; j < nb4; j += 4) { let d = 0; for (let m = 0; m < 4; m++) d += c.Q[i * nb4 + j + m] * c.Q[(i + 1) * nb4 + j + m]; const g = d < 0 ? -f : f, q = [0, 1, 2, 3].map((m) => c.Q[i * nb4 + j + m] * (1 - f) + c.Q[(i + 1) * nb4 + j + m] * g), l = Math.hypot(...q); q.forEach((v, m) => { P.q[j + m] = v / l; }); } for (let m = 0; m < 3; m++) P.p[m] = c.P[i * 3 + m] * (1 - f) + c.P[(i + 1) * 3 + m] * f; };
   for (let i = 0; i <= N; i++) { const u = i / N; smp(end * (0.5 - 0.5 * Math.cos(u * 2 * Math.PI))); T.push(u * dur); Q.push(Float32Array.from(P.q)); H.push(Float32Array.from(P.p)); }
   clips['Stance_' + k] = quant({ t: T, q: Q, p: H }, { loop: 1, ev: {} });
+}
+// 공을 보낸 타자: 스윙 캡처에서 앞발을 내디딘 순간(맞는 때의 0.22초 앞, 시뮬레이터가 스윙을 멈추는 때)의 두 발과 두 손에서 이어짐
+for (const k of ['A', 'B', 'C', 'Low']) {
+  const c = clips['Swing_' + k], S = new Solver(def), P = new Pose(def), nb4 = def.n * 4, I = def.ix, v = new THREE.Vector3(), q = new THREE.Quaternion(), t = c.ev.contact - 0.22; let i = 0; while (i < c.T.length - 2 && c.T[i + 1] <= t) i++; for (let m = 0; m < nb4; m++) P.q[m] = c.Q[i * nb4 + m] / 32767; for (let m = 0; m < 3; m++) P.p[m] = c.P[i * 3 + m]; S.fk(P);
+  const at = (b, o) => { S.pos(I[b], v); if (o) v.add(new THREE.Vector3(...o).applyQuaternion(S.quat(I[b], q))); return [v.x, -v.y, v.z]; }, dir = (b, ...a) => { v.set(...a).applyQuaternion(S.quat(I[b], q)); return [v.x, -v.y, v.z]; }, foot = (s) => { const a = at('foot_' + s), b = at('ball_' + s); return [b[0], b[1], (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180) / Math.PI, Math.max(0, b[2] - 0.05), 0]; }, hand = (b) => ({ p: at(b, b === 'hand_r' ? [-SPOT.bat[0], SPOT.bat[1], SPOT.bat[2]] : SPOT.bat), f: dir(b, 0, 1, 0), n: dir(b, 0, 0, 1) });
+  MOVES['Take_' + k] = { k: takeMove({ l: foot('l'), r: foot('r'), hip: at('pelvis'), lh: hand('hand_l'), rh: hand('hand_r') }) };
 }
 const t0 = performance.now(); let keys = 0, n = 0;
 for (const [name, m] of Object.entries(MOVES)) {

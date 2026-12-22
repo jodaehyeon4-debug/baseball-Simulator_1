@@ -38,7 +38,11 @@ const F = {
  "UmpInfieldFly": "3*58",
  "UmpPoint": "3*38",
  "Cheer": "33 0*4 1 3*38 0*8 3*6",
- "Slump": "3*67"
+ "Slump": "3*67",
+ "Take_A": "2*22 3*27",
+ "Take_B": "2*22 3*27",
+ "Take_C": "2*22 3*27",
+ "Take_Low": "2*22 3*27"
 };
 export const STEP = {"Walk":{"l":[0.6,0.208],"r":[0.075,0.7]},"Jog":{"l":[0.383,0.642],"r":[0.9,0.2]},"Sprint":{"l":[0.483,0.725],"r":[0.983,0.233]},"ShufL":{"l":[0.1,0.467],"r":[0.783,0.017]}};
 export const FEET = Object.fromEntries(Object.entries(F).map(([k, s]) => [k, s.split(' ').map((x) => (x.includes('*') ? x[0].repeat(+x.slice(2)) : x)).join('')]));
