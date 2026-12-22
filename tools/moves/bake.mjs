@@ -16,6 +16,17 @@ for (const [name, c] of Object.entries(clips)) {
   const nb4 = def.n * 4, P = new Pose(def);
   for (let i = 0; i < c.T.length; i++) { for (let k = 0; k < nb4; k++) P.q[k] = c.Q[i * nb4 + k] / 32767; const [l, r] = f[1](c.T[i], c); rg.fingers('l', GRIP[l], P); rg.fingers('r', GRIP[r], P); for (let k = 0; k < nb4; k++) c.Q[i * nb4 + k] = Math.round(P.q[k] * 32767); }
 }
+// 언더핸드(잠수함) 폼: 사이드암 캡처에서 발을 내디딜 때부터 윗몸을 팔 쪽으로 눕히고 앞으로 숙여, 공을 무릎 높이에서 놓게 함
+{
+  const c = clips.Pitch_Side, nb4 = def.n * 4, d = { ...c, ev: { ...c.ev }, Q: Int16Array.from(c.Q), H: c.H && Float32Array.from(c.H) }, P = new Pose(def), S = new Solver(def), q = new THREE.Quaternion(), F = new THREE.Vector3(0, -1, 0), L = new THREE.Vector3(1, 0, 0), I = def.ix, R = c.ev.release, ss = (x, a, b) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  for (let i = 0; i < c.T.length; i++) {
+    const t = c.T[i], w = ss(t, R - 0.62, R - 0.16) * (1 - 0.62 * ss(t, R + 0.05, R + 0.26)), side = 0.62 * w, bend = 0.95 * ss(t, R - 0.7, R - 0.2) * (1 - 0.75 * ss(t, R + 0.05, R + 0.26)); for (let k = 0; k < nb4; k++) P.q[k] = c.Q[i * nb4 + k] / 32767; S.fk(P);
+    for (const [b, k] of [['spine1', 0.36], ['spine2', 0.34], ['chest', 0.30]]) { S.turn(P, I[b], q.setFromAxisAngle(F, side * k)); S.turn(P, I[b], q.setFromAxisAngle(L, bend * k)); }
+    { const u = ss(t, R - 0.55, R - 0.12) * (1 - ss(t, R + 0.08, R + 0.3)); S.turn(P, I.uparm_r, q.setFromAxisAngle(F, -0.30 * u)); S.turn(P, I.uparm_l, q.setFromAxisAngle(F, -0.35 * u)); }                 // 팔은 몸이 누운 만큼 다시 들어 땅에 닿지 않게
+    for (const [b, k] of [['neck', 0.4], ['head', 0.42]]) { S.turn(P, I[b], q.setFromAxisAngle(F, -side * k)); S.turn(P, I[b], q.setFromAxisAngle(L, -bend * k)); } for (let k = 0; k < nb4; k++) d.Q[i * nb4 + k] = Math.round(P.q[k] * 32767);
+  }
+  clips.Pitch_Sub = d;
+}
 // 타석에서 기다리는 자세: 스윙 캡처의 처음(아직 힘을 모으기 전)을 느리게 오가며 되풀이
 for (const k of ['A', 'B', 'C', 'Low']) {
   const c = clips['Swing_' + k], nb4 = def.n * 4, end = { A: 0.45, B: 0.22, C: 0.4, Low: 0.35 }[k], T = [], Q = [], H = [], P = new Pose(def), N = 12, dur = 1.9;

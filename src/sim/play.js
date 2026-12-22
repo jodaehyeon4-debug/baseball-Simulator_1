@@ -35,6 +35,7 @@ export class Play {
   // 타구: hit { speed, angle, spray, rpm, sideSpin }
   hit(h, from) {
     const p = from || this.pt?.to || [...uv(0.3, 0), 0.85], L = launch({ ...h, from: p }), tr = simulate(L.p0, L.v0, { spin: L.spin, maxT: 11 }); this.phase = 'live'; this.batted = true; this.hitT = this.t; this.h = h; this.F[2].base = 'Ready'; this.F[2].shiftTo = null; this.hitTr = tr; this.live(tr); this.ball.batted = true; this.batRun = true; this.landed = false; this.touchT = null; this.fair = null; this.touchBy = null;
+    if (this.o.derby) { this.batRun = false; for (const n in this.F) { const f = this.F[n]; f.job = f.grab = null; f.coverAt = 0; } this.primary = 0; this.say('hit', { hit: h }); return this; }                 // 타격 연습: 아무도 뛰지 않음
     const b = this.batter; if (b) { b.box = false; b.goT = this.t + (b.b.left ? 0.30 : 0.38); b.aim = B + 5; b.through = true; }
     for (const n in this.F) { const f = this.F[n]; f.readyAt = this.t + (n > 6 ? 0.36 : 0.26) + this.r() * 0.05; f.job = null; f.grab = null; f.coverAt = 0; } this.say('hit', { hit: h }); this.assign(); this.runnersThink(true); return this;
   }
@@ -260,7 +261,7 @@ export class Play {
       this.slideStep(r, dt);
     } else {
       const vm = r.vmax * (r.jog || 1); let vt = sg * vm; if (!r.through || r.touched >= 1 && r.s > B + 0.5) vt = sg * Math.min(vm, Math.sqrt(2 * 5.8 * Math.abs(d))); if (Math.abs(d) < 0.03) { vt = 0; }
-      if (Math.abs(vt) > Math.abs(r.v) || vt * r.v < 0) r.v += (vt - r.v) * (1 - Math.exp(-dt / (vt * r.v < 0 ? 0.30 : TAU))); else r.v = vt; const mv = r.v * dt; r.s += Math.abs(mv) > Math.abs(d) && Math.sign(mv) === sg ? d : mv;
+      if (Math.abs(vt) > Math.abs(r.v) || vt * r.v < 0) r.v += (vt - r.v) * (1 - Math.exp(-dt / (vt * r.v < 0 ? 0.30 : this.pick && sg < 0 ? 0.36 : TAU))); else r.v = vt; const mv = r.v * dt; r.s += Math.abs(mv) > Math.abs(d) && Math.sign(mv) === sg ? d : mv;
       // 미끄러져 들어가기
       if (last && next >= 2 && sg > 0 && d < 3.3 && d > 2.2 && r.v > 5.2 && (r.wantSlide ?? this.close(r, next))) { r.sl = { t: 0, T: 0.62, s0: r.s, s1: next * B - 0.62, head: false }; b.play('Slide', { blend: 0.14, hold: true, keep: true }); this.say('slide', { who: r.id, base: next }); }
       if (last && sg < 0 && r.k > 0 && -d < 2.1 && -d > 1.2 && r.v < -3.4 && this.close(r, next)) { r.sl = { t: 0, T: 0.5, s0: r.s, s1: next * B + 0.55, head: true }; b.play('SlideHead', { blend: 0.12, hold: true, keep: true }); }
@@ -302,6 +303,7 @@ export class Play {
   judgeFair(at, air) { const E = this.ball.tr.events, tb = this.t - this.ball.t0, f = {}; if (E.hitPole && tb >= E.hitPole.t) f.hitPole = true; if (E.firstLand && tb >= E.firstLand.t) f.firstLand = [E.firstLand.x, E.firstLand.y]; if (E.passedBase && tb >= E.passedBase.t) f.passedBase = E.passedBase.side; if (E.hitBase && tb >= E.hitBase.t) f.hitBase = true; if (at) { if (air && !f.firstLand) f.touchedInAir = at; else f.touchedAt = at; } if (E.settled && tb >= E.settled.t) f.settled = [E.settled.x, E.settled.y]; this.fair = R.fairFoul(f); this.fairWhy = f; this.say(this.fair, { why: f }); return this.fair; }
   ballStep() { // 타구가 땅에 닿음·베이스를 지남·담장을 넘음
     const b = this.ball; if (b.mode !== 'live' || !b.batted) return; const E = b.tr.events, tb = this.t - b.t0;
+    if (this.o.derby) return this.derbyStep(E, tb);
     if (!this.landed && E.firstLand && tb >= E.firstLand.t) { this.landed = true; this.say('land', { at: [E.firstLand.x, E.firstLand.y] }); for (const r of this.R) { r.think = 0; r.tagup = false; } }
     if (E.overFence && tb >= E.overFence.t) { this.fair ??= 'fair'; const gr = this.landed; return this.kill(gr ? 'ground_rule_double' : 'home_run'); }
     if (E.outOfPlay && tb >= E.outOfPlay.t) { this.fair = 'foul'; return this.kill('foul'); }
@@ -310,6 +312,12 @@ export class Play {
       this.iflyT = this.t; const c = this.catchPlan, L = E.firstLand; if (c?.air && this.primary <= 6 && this.h.angle > 26 && L && L.x > -0.3 && L.y > -0.3 && !c.dive && c.slack > 0.3) { this.ifly = true; this.say('infieldfly', { at: c.q, by: this.primary }); this.out('B', 'infield_fly', this.primary); this.batRun = false; } }
     if (this.touchT === null && this.fair !== 'foul') for (const r of this.R) { if (r.out || r.done || r.box || r.id === 'B' || !(this.o.hitRunner || this.user.R === r.id)) continue; const q = this.ballAt(); if (q[2] < 1.75 && dist(q, r.b.p) < 0.42) { this.touchT = this.t; this.runnerHit(r, q); return; } }
     if (this.fair === null && this.landed) { const L = E.firstLand, far = L.x > B || L.y > B; if (far || (E.passedBase && tb >= E.passedBase.t) || (E.hitBase && tb >= E.hitBase.t) || (E.settled && tb >= E.settled.t)) { if (this.judgeFair() === 'foul') this.kill('foul'); } }
+  }
+  // 타격 연습: 공이 처음 떨어진 곳까지의 거리와 홈런·파울만 가림
+  derbyStep(E, tb) {
+    if (this.drive) return; const L = E.firstLand, F_ = E.overFence, P_ = E.hitPole, O = E.outOfPlay; if (F_ && tb >= F_.t && !this.over_) { this.over_ = true; this.fair = 'fair'; this.say('dead', { why: 'home_run' }); }
+    if (P_ && tb >= P_.t && !this.over_) { this.over_ = true; this.fair = 'fair'; this.say('dead', { why: 'home_run' }); } const at = L && tb >= L.t ? L : O && tb >= O.t && !this.over_ ? O : this.over_ && tb >= (F_ || P_).t + 1.5 ? this.ball.tr.end : null; if (!at) return;
+    if (!this.over_) { this.landed = true; this.judgeFair(); this.fair = at.x > -0.05 && at.y > -0.05 ? 'fair' : 'foul'; this.say('land', { at: [at.x, at.y] }); } this.drive = { at: [at.x, at.y], d: Math.hypot(at.x, at.y), fair: this.fair, hr: !!this.over_ }; this.endAt = this.t + 1.0;
   }
   passedInfielder(q) { const D = Math.hypot(q[0], q[1]); return [3, 4, 5, 6].some((n) => { const f = this.F[n], d = Math.hypot(f.x, f.y), k = d / D; return D > d + 0.6 && dist([q[0] * k, q[1] * k], f.p) < 2.0; }); }
   runnerHit(r, q) { // 타구가 주자에게 맞음
@@ -321,7 +329,7 @@ export class Play {
     const h = this.holder, act = this.R.some((r) => !r.out && !r.done && !r.box && (Math.abs(r.v) > 0.9 && !(r.over && r.touched === 1 && this.t - (r.overT ??= this.t) > 0.8) || (this.onBase(r) === null && !r.over) || this.mustRetouch(r))); if (h && !act && !h.throwing) { this.idle += dt; if (this.idle > 0.9) this.finish(); } else this.idle = 0; if (this.t - (this.hitT ?? 0) > 22) this.finish();
   }
   finish() {
-    if (this.phase === 'over') return; this.phase = 'over'; const st = this.state; let res; if (!this.batted || this.dead === 'balk') { res = this.dead === 'balk' ? R.balk(st) : this.pitchResult(); this.result = res; this.say('end', { runs: res.runs, outs: this.outs }); this.onEnd?.(res); return; }
+    if (this.phase === 'over') return; this.phase = 'over'; const st = this.state; let res; if (this.o.derby && this.batted) { this.result = { state: st, runs: 0, call: 'derby' }; this.say('end', { runs: 0, outs: this.outs }); this.onEnd?.(this.result); return; } if (!this.batted || this.dead === 'balk') { res = this.dead === 'balk' ? R.balk(st) : this.pitchResult(); this.result = res; this.say('end', { runs: res.runs, outs: this.outs }); this.onEnd?.(res); return; }
     if (this.dead === 'home_run') res = { ...R.homeRun(st), call: 'home_run' }; else if (this.dead === 'ground_rule_double') res = { ...R.groundRuleDouble(st), call: this.dead }; else if (this.dead === 'foul') res = { ...R.applyPitch(st, this.bunt ? 'foul_bunt' : 'foul'), runs: 0, call: 'foul' }; else if (this.dead === 'runnerhit') { const b2 = [...st.bases]; b2[this.hitWho - 1] = false; const s2 = { ...st, bases: b2, outs: st.outs + 1, score: { ...st.score } }; res = s2.outs >= 3 ? { state: R.endHalfIfNeeded(s2), runs: 0, call: 'runnerhit' } : { ...R.awardForced(s2), call: 'runnerhit' }; }
     else { // 마지막에 있던 베이스
       for (const r of this.R) if (!r.out && !r.done && r.touched > r.k) this.ev.push({ t: this.t, type: 'reach', who: r.k || 'B', base: r.touched }); res = { ...R.resolvePlay(st, this.ev), call: 'play' }; }

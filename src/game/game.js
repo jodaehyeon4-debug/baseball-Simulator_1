@@ -26,7 +26,7 @@ export class Game {
   get meTag() { const u = this.sit.user || {}; return u.F ? String(u.F) : u.R || (u.U !== undefined ? 'U' + u.U : null); }
 
   // ── 시작 ──
-  load(sit) { this.series = !!sit.list; this.next = null; this.hist = []; this.all = sit.list ? sit.list.map((x) => ({ ...sit, list: null, ...x })) : [sit]; this.top = sit; this.at = 0; this.got = []; this.sit = this.all[0]; this.reset(); this.mode = 'brief'; this.hud.brief(sit); this.intro = 0; this.marks.clear(); }
+  load(sit) { this.bag = []; this.log_ = []; this.seen = []; this.spot = null; this.series = !!sit.list; this.next = null; this.hist = []; this.all = sit.list ? sit.list.map((x) => ({ ...sit, list: null, ...x })) : [sit]; this.top = sit; this.at = 0; this.got = []; this.sit = this.all[0]; this.reset(); this.mode = 'brief'; this.hud.brief(sit); this.intro = 0; this.marks.clear(); }
   reset() {
     const s = this.sit, P = (this.play = newPlay(s, { input: { assist: this.level, easy: this.level === 0 }, callWait: [6, 3.2, 2][this.level] })); P.onEvent = (e) => this.event(e); this.role = roleOf(s.user); this.tape = null; this.over = 0; this.ts = 1; this.think = 0; this.sel = 0; this.pitched = false; this.dec = null; this.decs = []; this.asking = null; this.asks_ = {}; this.callU = null; this.asked = null; this.keep = 0; this.thrown = false; this.relT = -9; this.call = null; this.early = 0; this.swing = null; this.tv = null; this.in.mode = this.role?.aim ? 'aim' : 'move';
     this.net(true); this.S.fx.clear(); this.S.cast.bind(P, { order: s.order ?? 3 }); this.S.cast.setMe(this.meTag); this.S.cast.sync(0, this.S.cam); const b = this.body; this.eye.reset(b ? b.yaw : 0); this.hud.score(P.state, s.teams); this.board(P.state); s.ready?.(P, this);
@@ -34,7 +34,7 @@ export class Game {
   board(st) { const a = this.S.cast, nm = (t) => a.of(t)?.o?.name || ''; this.S.park.board?.draw({ inning: st.inning, top: st.half === 'top', score: [st.score.away, st.score.home], lines: this.sit.lines || [[0, st.score.away], [st.score.home, 0]], hits: [st.score.away + 3, st.score.home + 2], b: st.balls, s: st.strikes, o: st.outs, bases: st.bases.map(Boolean), pitcher: nm('1'), batter: nm('B'), msg: '' }); }
   callList() { return this.role?.calls?.(this)?.map((v, i, L) => ({ v, ...CALLS[v], k: Umpire.keyName(L.length, i) })) || null; }
   begin() { const s = this.sit; this.mode = 'set'; this.wait = s.wait ?? (this.at ? 0.8 : 1.1); this.role?.start?.(this); this.hud.play(this); this.hud.prompt(this.role?.hello?.(this) || s.cue || s.goal, s.tag); if (this.at === 0) this.dive = this.dive || 0; else this.dive = 1; this.eye.fresh = this.at > 0; this.snd?.play('ready'); }
-  again() { this.at = 0; this.got = []; this.hist = []; this.next = null; if (!this.series) this.all = this.all.slice(0, 1); this.sit = this.all[0]; this.reset(); this.hud.clear(); this.marks.clear(); this.dive = 1; this.from = null; this.begin(); this.eye.fresh = true; }
+  again() { this.bag = []; this.log_ = []; this.seen = []; this.at = 0; this.got = []; this.hist = []; this.next = null; if (!this.series) this.all = this.all.slice(0, 1); this.sit = this.all[0]; this.reset(); this.hud.clear(); this.marks.clear(); this.dive = 1; this.from = null; this.begin(); this.eye.fresh = true; }
   more() { this.at++; this.sit = this.all[this.at]; this.hud.blink(); this.hud.clear(); this.marks.clear(); this.marks.update(1); this.reset(); this.begin(); }
   // 겨누기: 화면의 손가락·마우스 자리 → 홈플레이트 앞에 세운 창 위의 자리 [가로, 높이]
   aimed(a, kind) { const R = this.role; if (!R?.pointer || !['set', 'live'].includes(this.mode)) return; const c = this.onPlane(a, R.aimU ?? 0.3); if (c) { this.aimN = [...a]; R.pointer(this, kind, c); } }
@@ -46,6 +46,7 @@ export class Game {
     const m = this.mode; if (m === 'brief') { if (c === 'Enter' || c === 'Space') this.act('start'); return; } if (m === 'result') { if (c === 'Enter') this.act('next'); if (c === 'KeyR') this.act('again'); return; } if (m === 'replay' || m === 'verdict') { if (c === 'Enter' || c === 'Space' || c === 'Escape') this.act('skip'); return; } if (c === 'Escape') return this.act('pause'); if (m === 'idle') return; const r = this.role?.key?.(this, c); if (r) this.act(...r);
   }
   act(a, v) {
+    if (a === 'opt' && this.mode === 'brief') return this.onAct?.(a, v);
     if (a === 'start' && this.mode === 'brief') return this.begin(); if (a === 'again') return this.again(); if (a === 'skip') return this.mode === 'verdict' ? this.endVerdict() : this.endReplay(); if (['next', 'quit', 'pause', 'whatif'].includes(a)) return this.onAct?.(a, v); if (!this.play || !['set', 'live'].includes(this.mode)) return; this.role?.act?.(this, a, v);
   }
 

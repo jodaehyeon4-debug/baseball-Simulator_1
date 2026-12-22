@@ -1,6 +1,7 @@
 // 경기 화면 위 글과 단추: 점수판, 할 일, 베이스 판, 판정 자막, 다시 보기, 결과.
 import * as THREE from 'three';
 import { B, BAG, BASE_KO, NAME } from '../sim/base.js';
+import { PITCHES } from '../play/pitches.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }, esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 export const STAR = '<svg viewBox="0 0 40 40"><path d="M20 3l5.2 11 12 1.6-8.8 8.3 2.2 11.9L20 30l-10.6 5.8 2.2-11.9L2.8 15.6l12-1.6z"/></svg>';
@@ -35,12 +36,17 @@ export class Hud {
 
   brief(s) {
     this.clear(); this.bug.hidden = false; const st = { outs: 0, bases: [], ...s.state }; this.cueEl.querySelector('span').textContent = s.tag;
-    this.panel = this.root.appendChild(el(`<div class="brief"><div><div class="who">${esc(s.who || s.tag)}</div><h1>${esc(s.title)}</h1><p>${s.text}</p></div><div class="go"><div class="now"><div>${st.outs ? st.outs + '아웃' : '노아웃'}<b>${where(st.bases)}</b></div>${diamond(st.bases)}</div><button class="big" data-a="start">뛰기<kbd>Enter</kbd></button></div></div>`)); this.bug.hidden = true;
+    this.panel = this.root.appendChild(el(`<div class="brief"><div><div class="who">${esc(s.who || s.tag)}</div><h1>${esc(s.title)}</h1><p>${s.text}</p>${s.opts ? `<div class="opts">${s.opts.map((o) => `<fieldset><legend>${o.name}</legend><div>${o.L.map(([v, t], i) => `<button data-a="opt" data-v="${o.id}:${i}" class="${s.opt[o.id] === v ? 'on' : ''}" aria-pressed="${s.opt[o.id] === v}">${t}</button>`).join('')}</div>${o.info ? `<small>${o.info(s.opt[o.id])}</small>` : ''}</fieldset>`).join('')}</div>` : ''}</div><div class="go">${s.opts ? '' : `<div class="now"><div>${st.outs ? st.outs + '아웃' : '노아웃'}<b>${where(st.bases)}</b></div>${diamond(st.bases)}</div>`}<button class="big" data-a="start">뛰기<kbd>Enter</kbd></button></div></div>`)); this.bug.hidden = true;
   }
   play(g) {
     this.panel?.remove(); this.panel = null; this.bug.hidden = false; const R = g.role || {}; this.pad.select(0); this.pad.big(false); this.pad.show(R.pad && (!R.padWhen || R.padWhen(g)) ? R.pad : null); this.move.hidden = !R.move || [1, 2].includes(g.sit.user.F) || this.root.classList.contains('touch') || g.at > 0; this.move.style.opacity = 1; this.buttons(R.buttons?.(g)); this.calls(g.callList?.()); this.tally(g);
   }
   // 여러 번 이어서 할 때: 맞힘·틀림 표
+  // 투구 연습: 구종 열다섯 가지를 고르는 판과 고른 구종의 설명
+  types(L, v) {
+    this.typesEl?.remove(); this.typesEl = null; if (!L) return; const p = PITCHES[v], nm = (k) => PITCHES[k].name.replace(/\(.+/, '').replace('포심 패스트볼', '직구');
+    this.typesEl = this.root.appendChild(el(`<div class="types"><div class="grid">${L.map((k) => `<button data-p="type" data-v="${k}" class="${k === v ? 'on' : ''}">${nm(k)}</button>`).join('')}</div><div class="how"><h3>${nm(v)}<em>${p.kmh}<u>km/h</u></em></h3><p>${p.how}</p></div></div>`));
+  }
   tally(g) { const n = g.series ? g.all.length : 0; this.pips.hidden = n < 2; if (n < 2) return; this.pips.innerHTML = g.all.map((_, i) => { const r = g.got[i]; return `<i class="${r ? (r.ok ? 'ok' : 'no') : i === g.at ? 'now' : ''}">${r ? (r.ok ? '<svg viewBox="0 0 20 20"><path d="M4 10.5l4.2 4L16 6"/></svg>' : '<svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg>') : ''}</i>`; }).join(''); }
   // 공 하나가 끝나고 다음 공으로 넘어갈 때: 짧은 알림과 볼카운트
   between(P, n, g) { this.prompt(null); this.buttons(null); this.pad.show(null); this.move.hidden = true; this.score(P.result?.state && P.result.state.half === P.state.half ? P.result.state : P.state); if (n.say) this.stamp(n.say[0], n.say[1], n.good ? 'ok' : n.bad ? 'no' : ''); }
@@ -48,7 +54,7 @@ export class Hud {
   picked(v) { this.callsEl.querySelectorAll('button').forEach((b) => b.classList.add(b.dataset.v === v ? 'chosen' : 'gone')); }
   blink() { this.dark.classList.remove('go'); void this.dark.offsetWidth; this.dark.classList.add('go'); }
   verdict(r) { this.layer.querySelector('.stamp')?.remove(); this.calls(null); this.buttons(null); this.prompt(null); this.layer.appendChild(el(`<div class="stamp ${r.ok ? 'ok' : 'no'}"><b>${r.head || (r.ok ? '정확해요' : '틀렸어요')}</b><small>${r.line || r.title}</small></div>`)); }
-  clear(keep) { if (!keep) this.pips.hidden = true; this.panel?.remove(); this.panel = null; this.prompt(null); this.pad.show(null); this.buttons(null); this.calls(null); this.stick.hidden = true; this.slow.classList.remove('on'); this.layer.innerHTML = ''; this.move.hidden = true; this.edge.hidden = this.ring.hidden = this.way.hidden = true; for (const e of this.labs.values()) e.remove(); this.labs.clear(); this.box.innerHTML = ''; this.bug.hidden = true; this.rep = null; }
+  clear(keep) { this.types(null); if (!keep) this.pips.hidden = true; this.panel?.remove(); this.panel = null; this.prompt(null); this.pad.show(null); this.buttons(null); this.calls(null); this.stick.hidden = true; this.slow.classList.remove('on'); this.layer.innerHTML = ''; this.move.hidden = true; this.edge.hidden = this.ring.hidden = this.way.hidden = true; for (const e of this.labs.values()) e.remove(); this.labs.clear(); this.box.innerHTML = ''; this.bug.hidden = true; this.rep = null; }
   decide(q) { const on = !!q; this.slow.classList.toggle('on', on); this.pad.big(on); if (on) this.prompt(q); this.pad.time(1); this.root.classList.toggle('asking', on); }
   timer(v) { v = Math.max(0, v); this.pad.time(v); this.cueT.style.transform = `scaleX(${v.toFixed(3)})`; }
   banner(t, sub = '', c = '') { this.layer.querySelector('.call')?.remove(); const e = this.layer.appendChild(el(`<div class="call ${c}"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</div>`)); clearTimeout(this.bt); this.bt = setTimeout(() => e.remove(), 1750); }

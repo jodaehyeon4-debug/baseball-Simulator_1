@@ -1,0 +1,37 @@
+// 화면 없이 게임을 끝까지 돌려 보는 도구: 무대와 화면 글씨를 빈 껍데기로 바꾸고, 사람 대신 손짓을 넣는다.
+import * as THREE from 'three';
+import { Game } from '../src/game/game.js';
+import { atWindow } from '../src/game/roles/batter.js';
+import { deal, byId, ALL } from '../src/game/sits/index.js';
+
+const none = () => {}, hush = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'pad' ? { show: none, big: none, select: none, dots: none, time: none, e: { hidden: true } } : none), set: (t, k, v) => ((t[k] = v), true) });
+export function makeGame({ level = 1 } = {}) {
+  const cast = { on: [], me: null, bind(P) { this.P = P; }, setMe: none, sync: none, of: () => null, clearBats: none, get ballP() { return this.P?.ballAt?.() || [0, 0, 0]; } }, cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.06, 1200);
+  const stage = { cam, scene: new THREE.Scene(), cast, fx: { clear: none, update: none }, park: { net: {}, board: null, follow: none, update: none }, render: none, size: none }, input = { mode: 'move', p: new Map(), keys: new Set(), vec: () => null, takeLook: () => [0, 0], stick: null, touch: false };
+  const g = new Game({ stage, hud: Object.assign(hush), input }); g.level = level; return g;
+}
+const wait = (g, s) => g.think > s;
+// 사람 대신 움직이는 손. plan: 물을 때마다 차례로 고를 것
+export function bot(g, plan) {
+  const P = g.play, s = g.sit, u = s.user || {}, me = g.body; g.in.vec = () => null; if (!['set', 'live'].includes(g.mode)) return; const pre = ['set', 'windup', 'flight'].includes(P.phase) && !P.batted;
+  if (u.pitch && pre) { if (s.pick) { if (P.phase === 'set' && g.wait <= -0.6 && !g.didPick) { g.didPick = 1; g.act(plan[0] || 'pick', 1); } return; } if (P.phase === 'set' && g.wait <= 0) { const t = g.sign?.to || [0.1, 0.6]; g.role.pointer(g, 'move', t); if (g.mode === 'set') g.act('down'); } else if (P.phase === 'windup' && P.t > P.relT - 0.11) g.act('up'); return; }
+  if (u.mask && pre) { if (P.phase === 'flight' && P.t > P.pitchT0 + 0.1) { if (P.recv?.dirt) g.act('block'); else g.role.pointer(g, 'move', [P.p.to[0], P.p.to[1] - 0.03]); } return; }
+  if (s.third) { if (g.asking && wait(g, 0.4)) g.act(plan.length ? plan.shift() : s.c.run ? 'go' : 'stay'); return; }
+  if (u.bat && !P.batted && !P.d3 && !P.awarded) {
+    if (P.phase === 'set' && (plan[0] === 'bunt' || s.bunt && !plan.length) && !P.sq) g.act('bunt'); if (P.phase === 'flight' && !P.swung && plan[0] !== 'take') { const w = atWindow(P); if (w) { g.role.pointer(g, 'move', [w.v, w.h - (s.lift ? 0.03 : 0)]); const bad = P.p.type && !P.o.derby && (Math.abs(P.p.to[0]) > 0.28 || P.p.to[1] > 1.12 || P.p.to[1] < 0.42); if (!P.sq && !bad && P.t > w.t - 0.012) g.act('swing'); } } return;
+  }
+  if (s.steal) { if (g.asking && wait(g, 0.5)) g.act(plan.length ? plan.shift() : s.move === 'home' ? 'go' : 'back'); return; }
+  if (u.F && me) {
+    const G = P.guide; if (G && P.holder !== me) { const d = [G.at[0] - me.x, G.at[1] - me.y], l = Math.hypot(...d), e = g.eye.dir(), r = [-e[1], e[0]], w = [d[0] / Math.max(1, l), d[1] / Math.max(1, l)]; if (l > 0.12) g.in.vec = () => [-(w[0] * r[0] + w[1] * r[1]), w[0] * e[0] + w[1] * e[1]]; }
+    if (P.choice && wait(g, 0.3)) g.act('choose', plan.includes('s') ? 'step' : plan.includes('t') ? 'tag' : P.choice.f ? 'step' : 'tag'); else if (P.holder === me && !P.choice && g.asked && wait(g, 0.3)) { const n = plan.find((x) => /^\d$/.test(x)), o = P.options(me).filter((x) => x.m > -0.3).sort((a, b) => b.m - a.m)[0]; if (n) { plan.splice(plan.indexOf(n), 1); g.act('base', +n); } else if (o) g.act('base', o.k); }
+  }
+  if ((u.R || u.bat) && g.asking && wait(g, 0.3)) g.act(plan.length ? plan.shift() : 'go'); else if (u.bat && P.d3 && !g.did3) { g.did3 = 1; g.act('go'); }
+  if (u.U !== undefined && !g.call) { const a = P.asks.find((x) => !x.done); if (a && P.t - a.t > 0.2) g.act('call', a.truth); else if (s.free && P.t > (P.hitT ?? P.windT ?? 0) + 2.5) g.act('call', s.truth || (s.calls || ['out'])[0]); }
+}
+// 상황 하나를 결과 화면까지. 돌려줌: { res, got, plays, time }
+export function playOut(g, id, { seed = 11, plan = [], opt, max = 240, sit } = {}) {
+  let res = null; g.onResult = (r) => { res = r; }; g.load(sit || deal(byId(id), { seed, level: g.level, opt })); g.didPick = g.did3 = 0; g.act('start'); const P = [g.play], pl = [...plan]; let t = 0;
+  while (t < max && g.mode !== 'result') { if (g.play !== P[P.length - 1]) { P.push(g.play); g.didPick = g.did3 = 0; if (plan.keep) pl.splice(0, pl.length, ...plan); } if (g.mode === 'replay' || g.mode === 'verdict') g.act('skip'); bot(g, pl); g.frame(1 / 60); t += 1 / 60; }
+  return { res, got: [...g.got], plays: P, time: t, done: g.mode === 'result' };
+}
+export { ALL, byId, deal };

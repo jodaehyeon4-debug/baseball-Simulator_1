@@ -7,7 +7,9 @@ import { B, S2, uv, BAG, ZONE } from './base.js';
 import { groundH } from './ground.js';
 
 const UC = -0.50;                                                                 // 포수 미트가 공을 받는 면(홈플레이트 꼭짓점에서 뒤로 0.5m)
-const spinFor = (type, left) => (left ? (v) => { const s = spinVector(type, [v[1], v[0], v[2]]); return [-s[1], -s[0], -s[2]]; } : (v) => spinVector(type, v));
+// 투구 폼: 부르는 이름, 구속 차이(km/h), 팔 각도만큼 기울어지는 회전축(시 단위)
+export const FORM = { Pitch_C: { name: '스리쿼터', kmh: 0, tilt: 0, say: '팔을 비스듬히 올려 던져요. 가장 많은 투수가 쓰는 폼이에요.' }, Pitch_B: { name: '와인드업', kmh: 1, tilt: 0, say: '다리를 크게 들어 힘을 모아 던져요. 주자가 없을 때 써요.' }, Pitch_Over: { name: '오버핸드', kmh: 1, tilt: -0.4, say: '팔을 머리 위로 높이 올려 던져요. 공이 위에서 아래로 꽂혀요.' }, Pitch_Side: { name: '사이드암', kmh: -3, tilt: 0.9, say: '팔을 옆으로 휘둘러 던져요. 공이 옆으로 많이 휘어요.' }, Pitch_Sub: { name: '언더핸드', kmh: -8, tilt: 1.6, say: '허리를 숙여 땅 가까이에서 던져요. 공이 아래에서 떠오르는 것처럼 보여요.' }, Pitch_A: { name: '세트 포지션', kmh: 0, tilt: 0, say: '' } };
+const spinFor = (type, left, form) => { const k = FORM[form]?.tilt || 0; return left ? (v) => { const s = spinVector(type, [v[1], v[0], v[2]], k); return [-s[1], -s[0], -s[2]]; } : (v) => spinVector(type, v, k); };
 const gauss = (r) => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(6.2832 * r());
 
 // 휘두른 결과. e: 때의 어긋남(초, 빠르면 −), W: 봐주는 폭, aim: 방망이를 댄 곳 [가로, 높이] 또는 null(자동), at: 공이 온 곳
@@ -28,7 +30,7 @@ export const Pitching = {
   pitch(p = {}) {
     const P = PITCHES[p.type || 'four'], b = this.F[1], form = p.form || this.o.form || 'Pitch_A', m = MOVE[form]; this.p = { type: 'four', to: [0, 0.8], form, ...p }; this.phase = 'windup'; b.left = !!p.left;
     b.play(form, { hold: true, keep: false, blend: 0.3 }); b.vx = b.vy = 0; this.windT = this.t; this.relT = this.t + m.release;
-    const from = b.at(m.hand), to = [...uv(p.u ?? 0.30, this.p.to[0]), this.p.to[1]], kmh = p.kmh || P.kmh, a = aimWithSpin(from, to, (kmh / 3.6) * 1.045, spinFor(this.p.type, p.left)); this.pt = { from, to, ...a, kmh }; this.contactT = this.relT + a.T;
+    const from = b.at(m.hand), to = [...uv(p.u ?? 0.30, this.p.to[0]), this.p.to[1]], kmh = p.kmh || P.kmh + (FORM[form]?.kmh || 0), a = aimWithSpin(from, to, (kmh / 3.6) * 1.045, spinFor(this.p.type, p.left, form)); this.pt = { from, to, ...a, kmh }; this.contactT = this.relT + a.T;
     const w = MOVE[p.swing?.clip || this.swingClip]; this.swingT = this.batter && w && !p.hbp && !this.sq ? this.contactT - w.contact + (p.swing?.off || 0) : undefined; this.loaded = !!this.sq; this.swung = false; this.crossed = false;
     this.cov = { 1: 3, 2: p.cover2 || (this.batter?.b.left ? 6 : 4), 3: 5, 4: 1 }; this.primary = 2;
     for (const k of p.steal || []) { const r = this.runner('R' + k); if (r) { r.goAt = this.t + (p.jump ?? 0.22); r.steal = true; } }
@@ -43,7 +45,7 @@ export const Pitching = {
     b.play(clip, { from: bunt ? w.contact - 0.2 : w.launch, rate: clamp((bunt ? 0.2 : w.contact - w.launch) / T, 0.5, 2.3), blend: bunt ? 0.18 : 0.07, keep: true, hold: true }); this.loaded = true; this.swingT = undefined; this.swingE = e; this.contact = c; this.bunt = bunt; this.say('swing', { e, kind: c.kind, why: c.why, bunt, user: true }); return c;
   },
   // 던지기 전에 노리는 곳을 바꿈(사람이 투수일 때 손을 놓는 순간의 어긋남까지 넣어서)
-  aimPitch(to) { this.p.to = to; const from = this.pt.from, a = aimWithSpin(from, [...uv(this.p.u ?? 0.30, to[0]), to[1]], (this.pt.kmh / 3.6) * 1.045, spinFor(this.p.type, this.p.left)); Object.assign(this.pt, { to: [...uv(this.p.u ?? 0.30, to[0]), to[1]], ...a }); this.contactT = this.relT + a.T; const w = MOVE[this.p.swing?.clip || this.swingClip]; if (this.batter && w && this.swingT !== undefined) this.swingT = this.contactT - w.contact; },
+  aimPitch(to) { this.p.to = to; const from = this.pt.from, a = aimWithSpin(from, [...uv(this.p.u ?? 0.30, to[0]), to[1]], (this.pt.kmh / 3.6) * 1.045, spinFor(this.p.type, this.p.left, this.p.form)); Object.assign(this.pt, { to: [...uv(this.p.u ?? 0.30, to[0]), to[1]], ...a }); this.contactT = this.relT + a.T; const w = MOVE[this.p.swing?.clip || this.swingClip]; if (this.batter && w && this.swingT !== undefined) this.swingT = this.contactT - w.contact; },
   // 번트 자세: 미리 대고 기다리면 공이 올 때 방망이에 맞음. 한 번 더 부르면 방망이를 뺌
   square(on = true) {
     const b = this.batter?.b; if (!b || !this.batter.box || this.swung || this.crossed || !['set', 'windup', 'flight'].includes(this.phase)) return false; if (on === !!this.sq) return false;
@@ -124,6 +126,11 @@ export const Pitching = {
     if (this.phase === 'windup') return this.balk('start'); const r = this.runner('R' + k), f = this.F[1]; if (this.phase !== 'set' || !r) return false; this.cov = { 1: 3, 2: this.o.cover2 || 6, 3: 5, 4: 2 };
     if (fake) { const b = BAG[k]; f.yaw = yawOf(b[0] - f.x, b[1] - f.y); f.play('ThrowSide', { from: 0.04, rate: 0.7, blend: 0.18, hold: true }); this.later(0.38, () => { f.act && (f.act.rate = 0); f.stop(0.4); }); if (k !== 2) this.later(0.3, () => this.balk('fake')); else { this.say('fake', { base: k }); this.endAt = this.t + 1.4; this.kind = 'fake'; } return true; }
     this.phase = 'live'; this.noBat = true; this.pick = k; this.hitT = this.t; this.fair = 'live'; this.primary = 1; for (const n in this.F) { this.F[n].readyAt = this.t + 0.12; this.F[n].job = null; } this.F[this.cov[k]].job = { k: 'base', base: k }; f.yaw = yawOf(BAG[k][0] - f.x, BAG[k][1] - f.y); this.say('pickoff', { base: k }); this.throwTo(f, k, true); r.reactAt = this.t + 0.24; return true;
+  },
+  // 사람이 주자일 때 도루: 투수가 움직이기 전에 뛰면 투수가 1루로 던짐
+  userSteal() {
+    const r = this.meR; if (!r || r.steal || !['set', 'windup', 'flight'].includes(this.phase)) return; r.steal = true; r.stealT = this.t; this.say('steal', { who: r.id, user: true }); if (this.phase === 'set') { this.later(0.42, () => { if (this.phase === 'set') this.pickoff(r.k); }); return; }
+    const f = this.F[this.cov?.[r.k + 1]]; if (f) f.coverAt = this.t + 0.38;
   },
   balk(why) {
     if (this.dead) return; this.dead = 'balk'; this.balkWhy = why; this.say('balk', { why }); const f = this.F[1]; if (f.act) f.act.rate = 0.25; this.later(0.35, () => f.stop(0.5)); this.holder = f; this.ball = { mode: 'held', by: 1, t: this.t }; const A = {}; for (const r of this.R) if (r.k) A[r.id] = r.k + 1; this.award(A, 1.1); this.endAt = this.t + 4.6; return true;
