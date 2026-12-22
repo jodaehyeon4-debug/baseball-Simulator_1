@@ -198,5 +198,10 @@ export class Park {
     // 그림자 칸에 맞춰 옮겨 떨림을 막음
     const d = this.sunDir || V(0, 1, 0), r = V(0, 1, 0).cross(d).normalize(), up = V().crossVectors(d, r), q = this.focus, a = Math.round(q.dot(r) / tx) * tx, b = Math.round(q.dot(up) / tx) * tx, e = q.dot(d); this.sun.target.position.copy(r.clone().multiplyScalar(a).addScaledVector(up, b).addScaledVector(d, e)); this.sun.position.copy(this.sun.target.position).addScaledVector(d, 45); this.sun.target.updateMatrixWorld();
   }
+  // 가볍게: 비스듬히 멀어지는 땅과 의자의 무늬를 읽는 횟수를 줄임(올려 둔 그림은 그대로 두고 읽는 법만 바꿈)
+  lite(v, r) {
+    const gl = r.getContext(), x = gl.getExtension('EXT_texture_filter_anisotropic'), n = v ? 2 : this.quality > 1 ? 8 : 4; if (!x) return;
+    for (const t of [...this.turf.sharp, this.seat.material.uniforms.tMap.value]) { t.anisotropy = n; const w = r.properties.get(t).__webglTexture; if (w) { r.state.bindTexture(gl.TEXTURE_2D, w); gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, n); } }
+  }
   update(dt) { this.u.uT.value += dt; }
 }

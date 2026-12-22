@@ -34,7 +34,7 @@ export class Stage {
     const cut = !!r && p.every((v, i) => v === b[i]), g = this.r; g.setScissorTest(cut); if (cut) g.setScissor(p[0] * this.w, (1 - p[1] - p[3]) * this.h, p[2] * this.w, p[3] * this.h);          // 판에 가려서 안 보이는 쪽은 그리지 않음
   }
   // 가볍게: 몸을 덜 세밀하게 그리고 그림자를 두 장에 한 번만 새로 그림
-  lite(v) { Actor.view.k = v ? 1.7 : 1; this.half = !!v; this.r.shadowMap.autoUpdate = !v; this.r.shadowMap.needsUpdate = true; }
+  lite(v) { Actor.view.k = v ? 1.7 : 1; this.half = !!v; this.r.shadowMap.autoUpdate = !v; this.r.shadowMap.needsUpdate = true; this.park?.lite(v, this.r); }
   // 경기 중에 처음 그리느라 멈칫하지 않게, 쓸 셰이더를 미리 만들어 둠
   async warm() { const a = this.cast.on[0], hid = []; this.scene.traverse((o) => { if (!o.visible) hid.push(o); }); if (a) { a.a.hideHead(true); this.r.compile(this.scene, this.cam); a.a.hideHead(false); } await this.r.compileAsync(this.scene, this.cam); }
   // 멀리서 당겨 찍을 때는 가까운 쪽 한계를 밀어서, 옷과 살처럼 붙어 있는 면이 섞여 점이 생기지 않게 함

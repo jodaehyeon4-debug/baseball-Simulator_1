@@ -8,7 +8,7 @@ const S2 = Math.SQRT1_2, MX = MOUND_CENTER * S2, FX = RUBBER_FRONT * S2;
 export { groundH };
 
 const HEAD = `
-uniform sampler2D tGrass,tDirt,tDet,tShade,tEdge,tNoise; uniform vec3 uSel,uFog; uniform float uFogD,uWet; varying vec3 vW,vWN; varying float vVD;
+uniform sampler2D tGrass,tDirt,tGrass2,tDirt2,tDet,tShade,tEdge,tNoise; uniform vec3 uSel,uFog; uniform float uFogD,uWet; varying vec3 vW,vWN; varying float vVD;
 float gSun, gAO, gDusk; uniform vec3 uSun,uSunC; vec3 gN;
 float dArea(vec2 p){
   float arc=max(length(p-${FX.toFixed(4)})-${GRASS_ARC.toFixed(2)},max(-${PATH_HALF}-p.x,-${PATH_HALF}-p.y));
@@ -48,13 +48,13 @@ const MAP = `
   float w1=inf>.5?2.35:5.6; float qa=dot(p,inf>.5?vec2(1.,0.):Bv)/w1, qb=dot(p,inf>.5?vec2(0.,1.):A)/w1;
   float ea=max(fwidth(qa),.03), eb=max(fwidth(qb),.03); vec2 tr=abs(fract(vec2(qa,qb)*.5)-.5)*2.-.5; float sa=clamp(tr.x/(ea*2.),-1.,1.)*(1.-smoothstep(.5,1.4,ea)), sb=clamp(tr.y/(eb*2.),-1.,1.)*(1.-smoothstep(.5,1.4,eb));
   float lean=sa*dot(vdir,inf>.5?vec2(0.,1.):A)+sb*dot(vdir,inf>.5?vec2(1.,0.):Bv);
-  vec3 g1=texture2D(tGrass,p/1.5).rgb, g2=texture2D(tGrass,(mat2(.8,.6,-.6,.8)*p)/5.3).rgb; vec3 gm=vec3(.140,.265,.036);
+  vec3 g1=texture2D(tGrass,p/1.5).rgb, g2=texture2D(tGrass2,(mat2(.8,.6,-.6,.8)*p)/5.3).rgb; vec3 gm=vec3(.140,.265,.036);
   vec3 grass=vec3(.072,.142,.028)*mix(vec3(1.),g1/gm,.88)*mix(vec3(1.),g2/gm,.30);
   grass*=1.+.125*lean+.24*big+.10*mid*near; grass=mix(grass,vec3(.125,.135,.040),clamp(.10+big*.8,0.,.28)); grass*=mix(1.,.90,smoothstep(1.2,0.,dd)*near); alb=grass;
 #endif
 #ifdef SOIL
   // ── 흙 ──
-  vec3 d1=texture2D(tDirt,p/1.5).rgb, d2=texture2D(tDirt,(mat2(.28,.96,-.96,.28)*p)/6.1).rgb; vec3 dm=vec3(.448,.183,.078);
+  vec3 d1=texture2D(tDirt,p/1.5).rgb, d2=texture2D(tDirt2,(mat2(.28,.96,-.96,.28)*p)/6.1).rgb; vec3 dm=vec3(.448,.183,.078);
   vec3 soil=vec3(.300,.150,.080)*mix(vec3(1.),d1/dm,.92)*mix(vec3(1.),d2/dm,.45); soil*=1.+.34*big+.12*mid; float track=0.;
   #ifdef EDGE
   track=step(trk,d); soil=mix(soil,vec3(.235,.150,.102)*mix(vec3(1.),d1/dm,.9),track);
@@ -115,7 +115,7 @@ export function patches(edge) {
   const U = 0.16, X0 = -60, N = 2048, L = [], P = [], I = KINDS.map(() => []), at = new Map(), key = (i, j) => i * 4096 + j, pos = (i) => X0 + i * U;
   const cut = (i, j, n) => {
     const h = (n * U) / 2, x = pos(i) + h, y = pos(j) + h, r = h * Math.SQRT2, hill = len(max(abs(x - MX) - h, 0), max(abs(y - MX) - h, 0)) < MOUND_R + 0.02, k = kindOf(x, y, r, edge);
-    if (n === 1 || !hill && (k === G || n <= (k === GSE ? 16 : 8))) return [[i, j, n, k]]; const m = n / 2, R = [cut(i, j, m), cut(i + m, j, m), cut(i, j + m, m), cut(i + m, j + m, m)];
+    if (n === 1 || !hill && (k === G || n <= (k === GSE ? 32 : 16))) return [[i, j, n, k]]; const m = n / 2, R = [cut(i, j, m), cut(i + m, j, m), cut(i, j + m, m), cut(i + m, j + m, m)];
     return !hill && R.every((q) => q.length === 1 && q[0][3] === R[0][0][3]) ? [[i, j, n, R[0][0][3]]] : R.flat();
   };
   const dot = (i, j) => { const k = key(i, j); let v = at.get(k); if (v === undefined) { at.set(k, (v = P.length / 2)); P.push(pos(i), pos(j)); } return v; }, on = new Set();
@@ -136,10 +136,13 @@ function edgeReader(t) {
   return (x, y, r) => { let m = at(x, y); if (m > 15.8) { const h = r * 0.7071; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) m = min(m, at(x + i * h, y + j * h)); return m > 15.8 ? 16 + r / 2 : m; } return m; };
 }
 
+// 넓은 얼룩으로 한 번 더 겹치는 그림: 같은 그림을 작게 줄여 가볍게 읽음
+function small(t, n = 512) { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.translate(0, t.flipY ? 0 : n); g.scale(1, t.flipY ? 1 : -1); g.drawImage(t.image, 0, 0, n, n); const k = new THREE.CanvasTexture(c); k.colorSpace = t.colorSpace; k.wrapS = k.wrapT = THREE.RepeatWrapping; return k; }
+
 export async function makeTurf({ base, quality = 2, u }) {
   const { loadTex, noiseTex } = await import('./park.js'), A = quality > 1 ? 8 : quality ? 4 : 2;
   const [tGrass, tDirt, tDet, tShade, tEdge] = await Promise.all([loadTex(base + 'grass.webp', { repeat: true, aniso: A }), loadTex(base + 'dirt.webp', { repeat: true, aniso: A }), picture(base + 'ground_n.webp', { repeat: true, aniso: A }), picture(base + 'shade.webp', { nomip: true, flip: false }), picture(base + 'edge.png', { nomip: true, flip: false })]);
-  const U = { tGrass: { value: tGrass }, tDirt: { value: tDirt }, tDet: { value: tDet }, tShade: { value: tShade }, tEdge: { value: tEdge }, tNoise: { value: noiseTex() }, uSel: u.uSel, uFog: u.uFog, uFogD: u.uFogD, uWet: { value: 0.8 }, uSkyL: u.uSky, uGndL: u.uGnd, uSun: u.uSun, uSunC: u.uSunC };
+  const U = { tGrass: { value: tGrass }, tDirt: { value: tDirt }, tGrass2: { value: small(tGrass) }, tDirt2: { value: small(tDirt) }, tDet: { value: tDet }, tShade: { value: tShade }, tEdge: { value: tEdge }, tNoise: { value: noiseTex() }, uSel: u.uSel, uFog: u.uFog, uFogD: u.uFogD, uWet: { value: 0.8 }, uSkyL: u.uSky, uGndL: u.uGnd, uSun: u.uSun, uSunC: u.uSunC };
   const make = (kind) => { const m = new THREE.MeshLambertMaterial({ color: 0xffffff }); m.defines = Object.fromEntries(kind.map((k) => [k, 1])); m.customProgramCacheKey = () => 'turf2' + kind.join(); m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vWN; varying float vVD;').replace('#include <project_vertex>', '#include <project_vertex>\n vW=(modelMatrix*vec4(transformed,1.)).xyz; vWN=normal; vVD=-mvPosition.z;');
@@ -149,5 +152,5 @@ export async function makeTurf({ base, quality = 2, u }) {
       .replace('#include <opaque_fragment>', 'outgoingLight=mix(uFog,outgoingLight,exp(-vVD/uFogD));\n#include <opaque_fragment>');
   }; return m; };
   const mesh = new THREE.Mesh(mesh3(edgeReader(tEdge)), KINDS.map(make)); mesh.receiveShadow = true; mesh.name = 'turf'; mesh.matrixAutoUpdate = false; const group = new THREE.Group(); group.add(mesh);
-  return { group, mesh, U, groundH };
+  return { group, mesh, U, groundH, sharp: [tGrass, tDirt, tDet] };
 }
