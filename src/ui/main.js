@@ -21,6 +21,7 @@ async function start() {
   const stage = await Stage.create({ canvas, quality, time: q.get('time') || 'day', preserve: test, onProgress: step }), hud = new Hud($('hud')), input = new Input(canvas), sound = new Sound(), game = new Game({ stage, hud, input, sound });
   const app = new App({ root: $('menu'), game, hud, store, sound, stage }), fix = q.has('dpr') ? +q.get('dpr') : 0; let scale = fix || 1, pace = null;
   const fit = () => { stage.size(innerWidth, innerHeight, scale); hud.size(innerWidth, innerHeight); }; addEventListener('resize', fit);
+  hud.touch(input.touch); addEventListener('pointerdown', (e) => hud.touch(input.touch = e.pointerType !== 'mouse'), true);          // 손가락으로 만지는 기기에서는 자판 표시를 숨기고 손가락 안내를 보여 줌
   // 화면 설정: 기기에 맞는 그림 크기를 스스로 찾고, 찾은 것을 다음에도 씀
   const tune = (look) => { if (fix) return fit(); const f = store.d.fit, L = rungsFor(look, devicePixelRatio || 1); pace = new Pace({ rungs: L, at: f?.look === look ? f.i : 0, set: (r, i) => { scale = r.s; stage.lite(r.lite); fit(); if (pace) { store.d.fit = { look, i }; store.save(); } } }); }; tune(look); app.onLook = (v) => { if (v !== app.look0) { app.look0 = v; tune(v); } }; app.look0 = look; if (q.has('lv')) game.level = +q.get('lv');
   // 주소로 바로 들어가기: ?s=상황 이름, ?match=수비 번호(0은 심판)

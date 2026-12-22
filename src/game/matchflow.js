@@ -20,7 +20,7 @@ export const MatchFlow = {
   say_(X) { this.wire.push({ name: X.name, text: X.text, runs: X.runs, by: X.by, k: X.k }); if (this.wire.length > 40) this.wire.shift(); this.hud.wire(this.wire, this.M); this.hud.score(X.state); if (!this.fast) this.snd?.play(X.runs ? (X.by === 'home' ? 'good' : 'bad') : 'tick'); },
   skipTicker() { if (this.mode !== 'ticker') return; const X = this.X; if (X.half) { this.fast = false; return this.nextStep(); } this.fast = true; if (this.phase === 0) this.say_(X); this.nextStep(); },
   tickerFrame(dt) {
-    const X = this.X, S = this.S, D = this.dir; if (!X) return;
+    const X = this.X, S = this.S, D = this.dir; if (!X) return; S.pane?.(null);
     if (X.half) { X.t += dt; this.play.step(dt); S.cast.sync(dt, S.cam); const t = X.t; D.set(S.cam, [...uv(92 - t * 3, (X.mine ? -30 : 30) * (1 - t * 0.12)), 17 - t * 0.8], [...uv(17, 0), 1.5], 36, dt, 6); S.park.update?.(dt); this.focus(); this.keepCam(); S.render(); if (t > 0.3) this.prepare(); if (t >= X.dur) this.nextStep(); return; }
     const T = this.tape, b = S.cast.ballP; if (this.phase === 0) {
       const live = X.hit !== undefined && X.t > X.hit, v = !live ? (X.hit === undefined ? 1.15 : 1.5) : X.play.primary > 6 ? 2.1 : 1.6, c = live && X.t > X.hit + 0.06 ? (X.play.primary > 6 || X.play.dead ? 'high' : 'home') : X.steal && X.t > X.play.contactT + 0.42 ? 'base' : 'cf'; this.prepare(4); X.t = Math.min(X.t1, X.t + dt * v); T.seek(X.t); S.cast.sync(dt * v, S.cam); if (c !== X.cam) { X.cam = c; D.cut = true; } D.C = [c === 'cf' ? CF : { cam: c, base: 2 }]; D.i = 0; D.camera(dt, b); S.fx.update(dt * v, S.cast, S.cam); this.snd?.listen(this, dt * v, v); if (X.t >= X.t1) { this.phase = 1; this.vt = HOLD + (X.runs ? 0.5 : 0); this.say_(X); }
