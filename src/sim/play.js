@@ -235,7 +235,7 @@ export class Play {
     if (this.fair === 'foul') { r.aim = at(r.k); return; }
     if (this.o.dash === r.id && !this.flyCaught && this.batted && !this.landed) { r.aim = at(r.k + 1); return; }                                        // 뜬공인데도 안타인 줄 알고 냅다 뛰는 주자
     if (this.flyCaught) { // 잡힌 뜬공: 돌아가거나, 밟고 있었다면 달릴지 정함
-      if (r.k === 0) return; if (!r.retouched) { r.aim = at(r.k); return; } if (r.touched === r.k && r.s <= at(r.k) + 0.6 && r.k + 1 < ahead + (ahead === 9 ? 0 : 0) && this.outs < 3) { const m = this.room(r, r.k + 1); if (m > (r.k === 3 ? -0.05 : 0.35)) r.aim = at(r.k + 1); } return; }
+      if (r.k === 0) return; if (!r.retouched) { r.aim = at(r.k); return; } if (r.touched === r.k && r.s <= at(r.k) + 0.6 && r.k + 1 < ahead + (ahead === 9 ? 0 : 0) && this.outs < 3) { const m = this.room(r, r.k + 1); if (m > (r.k === 3 ? -0.05 : 0.35) || this.o.brave?.[r.id]) r.aim = at(r.k + 1); } return; }
     if (r.id === 'B' && this.o.send?.B && this.batRun && !(fly && c && c.slack > 0) && r.touched < 2) { r.through = false; r.round = true; r.aim = at(this.o.send.B); return; }
     if (r.id === 'B') { if (r.touched < 1) { const m = this.primary > 6 && !fly ? this.room(r, 2) : -1; r.through = !(this.primary > 6); if (!r.through) { r.aim = m > 0.35 ? at(2) : at(1); r.round = true; } else r.aim = B + 5; return; } }
     else if (fly) { if (outs >= 2) { r.aim = at(Math.min(4, r.k + 1)); if (r.s > at(r.k) + 15) r.aim = at(Math.min(4, r.k + 2)); return; } const deep = dst > (r.k === 3 ? 62 : r.k === 2 ? 82 : 100); r.aim = deep ? at(r.k) : at(r.k) + clamp(dst * 0.11, 2.5, 9.5); r.tagup = deep; return; }

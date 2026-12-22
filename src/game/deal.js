@@ -19,7 +19,7 @@ export function dealHit(s, { to, kind = 'ground', slack = [0.15, 1.3], spray, sp
   for (let i = 0; i < tries; i++) {
     const hit = { speed: pick(speed || K.speed), angle: pick(angle || K.angle), spray: pick(S), rpm: K.rpm }, p = newPlay({ ...s, user: undefined }, { tape: false }); p.hit(hit, HIT_AT); if (p.primary !== to) continue; const c = p.catchPlan; if (!c || c.dive || c.slack < slack[0] - 0.4) continue;
     const need = c.t - p.t, run = Math.hypot(c.root[0] - p.F[to].x, c.root[1] - p.F[to].y), q = Math.abs(run - (kind === 'fly' || kind === 'deep' ? 9 : 3.2)) + (kind === 'ground' && c.q[2] > 0.5 ? 3 : 0); if (need < 0.6) continue;
-    if (test) { p.run(); if (!test(p)) continue; } if (!best || q < best.q) best = { hit, q }; if (q < 1.6) break;
+    if (test) { let g = p; if (s.pitch) g = ghost({ ...s, hit }); else p.run(); if (!test(g)) continue; } if (!best || q < best.q) best = { hit, q }; if (q < 1.6) break;
   }
   return best ? best.hit : strict ? null : { speed: K.speed[0], angle: (K.angle[0] + K.angle[1]) / 2, spray: (S[0] + S[1]) / 2, rpm: K.rpm };
 }

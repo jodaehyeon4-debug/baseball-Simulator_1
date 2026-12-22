@@ -61,6 +61,10 @@ button:focus-visible { outline: 3px solid var(--team); outline-offset: 3px; }
 .lab { position: absolute; left: 0; top: 0; padding: 2px 10px 3px; background: var(--plate); font-weight: 750; font-size: 16px; white-space: nowrap; will-change: transform; } .lab.base { background: none; font: 400 25px/1 'Black Han Sans'; padding: 0; text-shadow: 0 0 5px #000b, 0 1px 2px #000; } .lab.run { background: var(--foe); } .lab.run.home { background: #1c3f94; } .lab.mine { background: var(--team); color: var(--team-ink); } .lab::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -6px; border: 6px solid transparent; border-top-color: currentColor; border-bottom: 0; opacity: 0; }
 .edge { width: 46px; height: 46px; margin: -23px; } .edge svg { width: 100%; height: 100%; filter: drop-shadow(0 1px 3px #000a); }
 
+/* 공을 알려 주는 고리, 갈 곳 화살표 */
+.ring { left: 0; top: 0; border: 2.5px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px #0a142480, inset 0 0 0 1.5px #0a142480; will-change: transform; }
+.way { left: 50%; bottom: 21vh; width: 104px; height: 104px; margin-left: -52px; perspective: 300px; } .way svg { width: 100%; height: 100%; overflow: visible; } .way path { fill: var(--team); stroke: #1a0d00b0; stroke-width: 4; } .way b { position: absolute; left: 0; right: 0; top: 78%; text-align: center; font: 700 27px/1 'Barlow Condensed'; color: #fff; text-shadow: 0 0 5px #000c, 0 1px 2px #000; }
+
 /* 느린 순간 */
 .slow { inset: 0; box-shadow: inset 0 0 0 4px var(--team), inset 0 0 140px 10px #0a1424b0; opacity: 0; transition: opacity .18s; } .slow.on { opacity: 1; }
 

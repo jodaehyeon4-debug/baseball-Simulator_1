@@ -43,6 +43,8 @@ const cloth = (() => { // 유니폼 짜임(그물눈) 결: 작은 타일 노멀
   };
 })();
 
+// 1인칭: 눈에 너무 가까이 온 내 팔과 장비는 점점이 비쳐 보이게 해서 앞을 가리지 않게 함
+const NEAR = 'if(uFp>.5){ float nd=length(vViewPosition); if(nd<.25&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>smoothstep(.13,.25,nd)) discard; }';
 export function kitMaterial(tex, look, fine) {
   const u = { uMain: { value: C(look.main) }, uAcc: { value: C(look.accent) }, uJer: { value: C(look.jersey) }, uPan: { value: C(look.pants) }, uDecal: { value: look.decal || null }, uFlip: { value: look.flip ? 1 : 0 }, uDirt: { value: 0 }, uFp: { value: 0 }, uWeave: { value: cloth() } };
   const m = new THREE.MeshStandardMaterial({ map: tex.c, normalMap: tex.n, roughness: 1, metalness: 0, envMapIntensity: 1 });
@@ -52,6 +54,7 @@ export function kitMaterial(tex, look, fine) {
     head: `uniform vec3 uMain,uAcc,uJer,uPan; uniform sampler2D uDecal,uWeave; uniform float uDirt,uFp; varying float vLimb; varying vec2 vDq; flat varying float vReg; flat varying float vTag;
 ${RECTS}`,
     map: `
+  ${NEAR}
   if(uFp>.5&&vTag>.5&&vLimb<(vTag>1.5?.74:.55)) discard; // 1인칭에서는 팔다리만 남기고 몸통은 매끈하게 자름
   vec4 tc=texture2D(map,vMapUv), tn=texture2D(normalMap,vNormalMapUv);
   vec3 alb=tc.rgb; float rgh=tn.b;
@@ -71,7 +74,7 @@ ${RECTS}`,
 
 export function skinMaterial(tex, look, fine) {
   const u = {
-    uTone: { value: C(look.tone || '#ffffff') }, uFlip: { value: 0 }, uSleeve: { value: look.sleeve ?? 0 }, uGlove: { value: look.batGloves ? 0.715 : 2 }, uBand: { value: new THREE.Vector2(...(look.band || [2, 2])) },
+    uTone: { value: C(look.tone || '#ffffff') }, uFlip: { value: 0 }, uFp: { value: 0 }, uSleeve: { value: look.sleeve ?? 0 }, uGlove: { value: look.batGloves ? 0.715 : 2 }, uBand: { value: new THREE.Vector2(...(look.band || [2, 2])) },
     uUnder: { value: C(look.under || look.main) }, uGc: { value: C(look.gloveMain || look.main) }, uGd: { value: C(look.gloveDark || '#16181c') }, uBc: { value: C(look.bandColor || look.accent) },
   };
   const m = new THREE.MeshStandardMaterial({ map: tex.c, normalMap: tex.n, roughness: 1, metalness: 0, envMapIntensity: 1 });
@@ -82,8 +85,9 @@ export function skinMaterial(tex, look, fine) {
     .replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', 'reflectedLight.directDiffuse += irrS * BRDF_Lambert( material.diffuseColor );');
   return patch(m, {
     key: 'skin' + (fine ? 1 : 0), uniforms: u, lights: L,
-    head: `uniform vec3 uTone,uUnder,uGc,uGd,uBc; uniform float uSleeve,uGlove; uniform vec2 uBand; varying vec2 vDq; flat varying float vReg; flat varying float vTag; float sssK=1.;`,
+    head: `uniform vec3 uTone,uUnder,uGc,uGd,uBc; uniform float uSleeve,uGlove,uFp; uniform vec2 uBand; varying vec2 vDq; flat varying float vReg; flat varying float vTag; float sssK=1.;`,
     map: `
+  ${NEAR}
   vec4 tc=texture2D(map,vMapUv), tn=texture2D(normalMap,vNormalMapUv);
   vec3 alb=tc.rgb*uTone; float rgh=tn.b, t=tc.a; sssK=tn.a; float flatN=0.;
   float sh=clamp(dot(tc.rgb,vec3(.4,.4,.2))*2.6,.25,1.15);

@@ -30,7 +30,7 @@ export const Batter = {
     const P = g.play; if (!batting(P)) return Runner.pace(g, dt); if (P.sq) P.sqAim = this.aimAt(g); if (P.phase !== 'flight') return 1; if (P.swung && P.contact?.kind !== 'miss' && P.t > P.contactT - 0.02) return 0.25; const s = SWING[g.level].slow; return P.crossed ? 1 : s;
   },
   look(g) {
-    const P = g.play; if (!batting(P)) return P.awarded || P.d3 && !P.runner('B')?.go1 ? (P.awarded ? null : g.S.cast.ballP) : Runner.look(g); const L = P.batter.b.left ? -1 : 1; if (P.crossed && !P.batted) return [...uv(0.2, 0.1 * L), 0.75]; return [...uv(5.4, 1.12 * L), 0.42];
+    const P = g.play; if (!batting(P)) return P.awarded || P.d3 && !P.runner('B')?.go1 ? (P.awarded ? null : g.S.cast.ballP) : Runner.look(g); const L = P.batter.b.left ? -1 : 1; return P.crossed ? [...uv(7, 0.9 * L), 0.5] : [...uv(5.4, 1.12 * L), 0.42];
   },
   fov(g) { const P = g.play; return batting(P) ? 48 : P.t - P.hitT < 0.35 ? 60 : Runner.fov(g); },
   rate(g) { const P = g.play; return batting(P) ? (P.crossed ? 3 : 7) : P.t - P.hitT < 0.5 ? 13 : Runner.rate(g); },

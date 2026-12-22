@@ -2,6 +2,7 @@
 import { B, BAG, BASE_KO, uv } from '../../sim/base.js';
 import { clamp, dist } from '../../sim/body.js';
 import { THINK } from './think.js';
+import { jo } from '../why.js';
 
 const MOUND = uv(18.2, 0);
 const next = (r) => clamp(Math.floor((r.s + 0.45) / B) + 1, 1, 4);
@@ -29,5 +30,5 @@ export const Runner = {
   fov(g) { const P = g.play, r = P.runner(g.sit.user.R); return P.phase !== 'live' ? 56 : g.asking ? 60 : Math.abs(r?.v || 0) > 4 ? 68 : 62; },
   rate(g) { return g.asking ? 7 : 10; },
   guides(g, M) { const P = g.play, r = P.runner(g.sit.user.R); if (P.phase !== 'live' || !r || r.out || r.done || g.level > 1) return; const k = clamp(Math.round(r.aim / B - (r.through ? 0.2 : 0)), 1, 4); if (Math.abs(r.aim - r.s) > 1) M.beam(1, BAG[k]); },
-  cue(g) { const P = g.play, r = P.runner(g.sit.user.R); if (!r || r.out || r.done) return ''; if (P.mustRetouch(r) && r.aim > r.k * B + 1) return `뜬공이 잡혔어요. ${BASE_KO[r.k]}로 돌아가야 해요`; if (P.mustRetouch(r)) return `${BASE_KO[r.k]}로 돌아가는 중이에요`; const k = clamp(Math.round(r.aim / B - (r.through ? 0.2 : 0)), 1, 4), d = r.aim - r.s; return Math.abs(d) < 0.8 ? (P.onBase(r) ? '베이스를 밟고 있어요. 공을 잘 봐요' : '공을 보며 기다려요') : d > 0 ? (d < 4 && Math.abs(r.aim - k * B) > 0.6 && P.onBase(r) !== null ? '몇 걸음 나와서 공을 봐요' : `${BASE_KO[k]}로 달려요`) : `${BASE_KO[Math.max(1, Math.round(r.aim / B))]}로 돌아가요`; },
+  cue(g) { const P = g.play, r = P.runner(g.sit.user.R); if (!r || r.out || r.done) return ''; if (P.mustRetouch(r) && r.aim > r.k * B + 1) return `뜬공이 잡혔어요. ${jo(BASE_KO[r.k], '으로/로')} 돌아가야 해요`; if (P.mustRetouch(r)) return `${jo(BASE_KO[r.k], '으로/로')} 돌아가는 중이에요`; const k = clamp(Math.round(r.aim / B - (r.through ? 0.2 : 0)), 1, 4), d = r.aim - r.s; return Math.abs(d) < 0.8 ? (P.onBase(r) ? '베이스를 밟고 있어요. 공을 잘 봐요' : '공을 보며 기다려요') : d > 0 ? (d < 4 && Math.abs(r.aim - k * B) > 0.6 && P.onBase(r) !== null ? '몇 걸음 나와서 공을 봐요' : `${jo(BASE_KO[k], '으로/로')} 달려요`) : `${jo(BASE_KO[Math.max(1, Math.round(r.aim / B))], '으로/로')} 돌아가요`; },
 };

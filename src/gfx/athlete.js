@@ -135,7 +135,7 @@ export class Athlete {
   }
   // 1인칭: 내 머리(와 모자·마스크)는 그리지 않음
   hideHead(v) {
-    if (!!this.noHead === v) return; this.noHead = v; const l = this.lod; this.lod = -1; this.setLOD(l); for (const k in this.mesh) this.mesh[k].castShadow = !v; const M = this.mats.uniform; M.userData.u.uFp.value = v ? 1 : 0; M.side = v ? THREE.DoubleSide : THREE.FrontSide; M.needsUpdate = true;
+    if (!!this.noHead === v) return; this.noHead = v; const l = this.lod; this.lod = -1; this.setLOD(l); for (const k in this.mesh) this.mesh[k].castShadow = !v; const M = this.mats.uniform; for (const k in this.mats) this.mats[k].userData.u.uFp.value = v ? 1 : 0; M.side = v ? THREE.DoubleSide : THREE.FrontSide; M.needsUpdate = true;
     // 그림자는 온전한 몸으로 드리움
     if (v && !this.shade) { SHADE ||= new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); this.shade = ['skin', 'uniform', 'gear'].map(() => { const m = new THREE.SkinnedMesh(new THREE.BufferGeometry(), SHADE); m.bindMode = THREE.DetachedBindMode; m.bindMatrix.identity(); m.bindMatrixInverse.identity(); m.skeleton = this.skel; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0.95), 2.2); m.frustumCulled = false; m.castShadow = true; return m; }); }
     if (!this.shade) return; if (!v) { for (const m of this.shade) m.removeFromParent(); return; } const O = OUTFIT[this.outfit]; [merge(['head', 'arm_l', 'arm_r'], 2, this.face, { hideHand: O.hideHand }), merge(['jersey', 'pants', 'belt'], 2, 0), merge(O.gear, 2, 0)].forEach((g, i) => { this.shade[i].geometry = g; this.shade[i].updateMorphTargets(); this.rig.add(this.shade[i]); });
