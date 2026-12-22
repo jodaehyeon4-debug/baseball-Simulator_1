@@ -95,7 +95,7 @@ def mesh(fn, lo, hi, h, block=8, slack=1.7):
         q = idx.reshape(-1, 3)
         D[q[:, 0], q[:, 1], q[:, 2]] = d
     v, f, _, _ = marching_cubes(D, 0.0, spacing=(h, h, h))
-    return v + lo, f[:, ::-1]
+    return v + lo, f
 
 
 def grad(fn, p, e=2e-4):

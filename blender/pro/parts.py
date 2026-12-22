@@ -137,7 +137,7 @@ def build(name, D):
     only(ob)
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=np.radians(62), island_margin=0.0, area_weight=0.3)
+    bpy.ops.uv.smart_project(angle_limit=np.radians(76), island_margin=0.0, area_weight=0.5)
     bpy.ops.object.mode_set(mode='OBJECT')
     v, f, uv, fu = read(ob)
     uv = metric_scale(v, f, uv, fu)

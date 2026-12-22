@@ -159,21 +159,21 @@ def brow_canvas(eye_l, seed=3, dark=1.0):
     r = np.random.RandomState(seed)
     ex = eye_l[0]
     for sg in (1, -1):
-        n = 620
+        n = 760
         for i in range(n):
             u = r.rand()
             # 눈썹 가운데 선: 안쪽에서 바깥쪽
             x = ex * (0.42 + 1.36 * u)
             zc = 0.0215 + 0.0052 * np.sin(min(u / 0.68, 1) * np.pi / 2) - 0.012 * max(0, u - 0.68) ** 1.25 * 2.2
-            th = 0.0046 * (0.75 + 0.5 * np.sin(np.pi * min(1, u * 1.15 + 0.12))) * (1 - 0.72 * max(0, u - 0.55) / 0.45)
+            th = 0.0044 * (0.72 + 0.5 * np.sin(np.pi * min(1, u * 1.10 + 0.22))) * (1 - 0.72 * max(0, u - 0.55) / 0.45)
             z = zc + r.normal() * th * 0.55
-            L = r.uniform(0.0045, 0.0085) * (1 - 0.25 * u)
-            a = np.radians(66 - 78 * min(1, u * 1.4) + r.normal() * 9)      # 안쪽 털은 위로, 바깥쪽은 옆으로 누움
+            L = r.uniform(0.0040, 0.0070) * (1 - 0.25 * u) * min(1, 0.55 + u * 2.2)
+            a = np.radians(48 - 58 * min(1, u * 1.4) + r.normal() * 8)      # 안쪽 털은 위로, 바깥쪽은 옆으로 누움
             if z > zc and u > 0.3:
                 a -= np.radians(14)
             x1, z1 = x + np.cos(a) * L, z + np.sin(a) * L * (0.8 if u < 0.4 else 0.5)
             p = [(S / 2 + sg * x * 1e4, S / 2 - z * 1e4), (S / 2 + sg * x1 * 1e4, S / 2 - z1 * 1e4)]
-            d.line(p, fill=int(r.uniform(120, 235) * dark), width=int(r.choice([2, 3, 3])))
+            d.line(p, fill=int(r.uniform(95, 215) * dark * min(1, 0.55 + u * 3)), width=int(r.choice([2, 3, 3])))
     return np.asarray(im.filter(ImageFilter.GaussianBlur(1.6)), np.float32) / 255
 
 
@@ -190,9 +190,10 @@ def hair_mask(p, c, eye_z):
     return k * fade, ang
 
 
-def paint(body, parts, uv, bones, ix, out, size=SIZE, seed=5):
+def paint(body, parts, uv, bones, ix, size=SIZE, zc=None):
     v = body.v
-    fs = parts['head'] + parts['arm_r'] + parts['arm_l']
+    fs = list(parts['head']) + list(parts['arm_l'])
+    nh = sum(len(body.faces[k]) - 2 for k in parts['head'])
     A = Atlas([body.faces[k] for k in fs], [body.fuv[k] for k in fs], uv, size)
     P = A.attr(v)
     N = vertex_normals(body)
@@ -206,8 +207,7 @@ def paint(body, parts, uv, bones, ix, out, size=SIZE, seed=5):
         h, w = im.shape
         return ndi.map_coordinates(im, [(1 - UV0[:, 1]) * h - 0.5, UV0[:, 0] * w - 0.5], order=1, mode='nearest')
     lips, lids, nails, ears, inside = (mask('mpfb_' + n) for n in ('lips', 'eyelids', 'fingernails', 'ears', 'inside-mouth'))
-    is_head = P[:, 2] > 1.47
-    is_head &= np.abs(P[:, 0]) < 0.17
+    is_head = A.tt < nh
     eL, eR = body.joint('joint-l-eye'), body.joint('joint-r-eye')
     eye_z = (eL[2] + eR[2]) / 2
     face_y = v[parts_verts(body, parts['head'])][:, 1].min()
@@ -307,12 +307,34 @@ def paint(body, parts, uv, bones, ix, out, size=SIZE, seed=5):
             d = np.linalg.norm(q - al[:, None] * u - (((q - al[:, None] * u) @ zp)[:, None] * zp), axis=1)
             t = np.exp(-(d / 0.0024) ** 2) * sm(al, 0.015, 0.04) * (1 - sm(al, L - 0.018, L)) * backh
             H += t * 0.0007
-    # 핏줄: 잡음의 등고선을 얇은 능선으로
-    for sc, amp, th in ((17, 0.0009, 0.018), (31, 0.0005, 0.02)):
-        nn = fbm(P + 3.3, sc, 2)
-        g = np.exp(-((nn - 0.5) / th) ** 2)
-        H += g * amp * hand
-        col = mix(col, S('9C7F78'), g * 0.14 * hand)
+    # 핏줄: 팔뚝 안쪽·바깥쪽과 손등에 몇 가닥만 은은하게
+    for s in 'l':
+        fb, hb = B[f'fore_{s}'], B[f'hand_{s}']
+        o, wr = fb['head'], hb['head']
+        L = np.linalg.norm(wr - o)
+        y, z, xx = fb['R'][:, 1], fb['R'][:, 2], fb['R'][:, 0]
+        q = P - o
+        al = q @ y
+        r = q - al[:, None] * y
+        th = np.arctan2(r @ xx, r @ z)
+        rr = np.linalg.norm(r, axis=1)
+        on = hand & (al > 0.02) & (al < L + 0.01)
+        for t0, a1, k1, ph, amp in ((0.35, 0.22, 21, 0.4, 1.0), (1.25, 0.28, 17, 2.0, 0.8), (-0.75, 0.20, 24, 3.1, 0.9), (2.5, 0.25, 19, 1.0, 0.7), (-2.2, 0.24, 15, 5.0, 0.7)):
+            c = t0 + a1 * np.sin(al * k1 + ph) + 0.10 * np.sin(al * 47 + ph * 2)
+            d = np.abs((th - c + np.pi) % (2 * np.pi) - np.pi) * rr
+            g = np.exp(-(d / 0.0021) ** 2) * sm(al, 0.05, 0.11) * (1 - sm(al, L - 0.03, L + 0.005)) * on * amp
+            H += g * 0.00055
+            col = mix(col, S('9A827C'), g * 0.16)
+        q = P - wr
+        a = q @ hb['R'][:, 1]
+        x = q @ hb['R'][:, 0]
+        bk = np.clip(-(Nn @ hb['R'][:, 2]), 0, 1) * hand
+        for x0, x1, w in ((-0.012, -0.018, 1.0), (0.004, 0.012, 1.0), (0.014, 0.034, 0.9), (-0.004, -0.004, 0.7)):
+            t = np.clip((a - 0.008) / 0.085, 0, 1)
+            c = x0 + (x1 - x0) * t + 0.0030 * np.sin(a * 95 + x0 * 900)
+            g = np.exp(-((x - c) / 0.0019) ** 2) * sm(a, 0.0, 0.014) * (1 - sm(a, 0.074, 0.092)) * bk * w
+            H += g * 0.00060
+            col = mix(col, S('97807E'), g * 0.20)
     col = mix(col, S('E0AF9C'), nails * 0.75)
     H += nails * 0.0005
     H += lips * (noise3(P * [2.6, 1, 0.4], 700) - 0.5) * 0.00045
@@ -324,12 +346,35 @@ def paint(body, parts, uv, bones, ix, out, size=SIZE, seed=5):
     col = np.clip(col, 0, 1)
     rough = 0.50 + 0.10 * (n2 - 0.5) + 0.16 * hm - 0.10 * lips - 0.09 * ball(P, [0, face_y + 0.012, eye_z + 0.03], 0.075) * is_head
     rough = np.where(nails > 0.5, 0.32, rough)
-    img = A.image(lin2srgb(col))
-    nor = A.normal_from_height(H, mpp, 1.0)
-    save(out + '_albedo.png', img)
-    save(out + '_normal.png', nor)
-    save(out + '_rough.png', A.image(np.clip(rough, 0, 1)))
-    return A, P
+    # 팔을 따라 0→1(소매·배팅장갑·손목띠를 물들일 때 씀), 목 밑은 0.03(속옷 깃)
+    t = np.zeros(len(P))
+    sh, el, wr = B['uparm_l']['head'], B['fore_l']['head'], B['hand_l']['head']
+    L1, L2 = np.linalg.norm(el - sh), np.linalg.norm(wr - el)
+    a1 = (P - sh) @ ((el - sh) / L1)
+    a2 = (P - el) @ ((wr - el) / L2)
+    a3 = (P - wr) @ B['hand_l']['R'][:, 1]
+    arm = np.where(a3 > -0.02, L1 + L2 + a3, np.where(a2 > 0, L1 + a2, np.minimum(a1, L1)))
+    t = np.where(hand, np.clip(arm / (L1 + L2 + 0.21), 0.06, 1), 0)
+    if zc is not None:
+        # 속옷의 둥근 목둘레: 앞은 쇄골 사이, 옆과 뒤는 목 밑동
+        ang = np.degrees(np.abs(np.arctan2(P[:, 0], -(P[:, 1] - 0.005))))
+        cz = np.interp(ang, [0, 20, 45, 75, 100, 135, 180], [1.512, 1.516, 1.533, 1.573, 1.592, 1.588, 1.580])
+        du = cz - P[:, 2]
+        t = np.where(is_head, 0.044 * sm(du, -0.0028, 0.0028), t)
+        H += is_head * (sm(du, -0.0008, 0.0008) * 0.0009 - np.exp(-((du - 0.0175) / 0.0007) ** 2) * 0.0005 + (du > 0) * (du < 0.0165) * np.sin(ang * np.pi / 180 * 0.062 * 2 * np.pi / 0.0021) * 0.00012)
+    # 산란 마스크: 살 1, 머리카락·손톱 0 / 손은 배팅장갑 무늬(손등 판 1, 마디·손바닥 0)
+    zp = B['hand_l']['R'][:, 2]
+    sss = np.where(is_head, 1 - np.clip(hm + brow, 0, 1), 1.0)
+    pan = np.clip(-(Nn @ zp), 0, 1)
+    knk = np.zeros(len(P))
+    for f in ('index', 'middle', 'ring', 'pinky', 'thumb'):
+        for j in (1, 2, 3):
+            b = B[f'{f}{j}_l']
+            d = P - b['head']
+            al = d @ b['R'][:, 1]
+            knk = np.maximum(knk, np.exp(-(al / 0.0035) ** 2) * (np.linalg.norm(d - al[:, None] * b['R'][:, 1], axis=1) < 0.02))
+    sss = np.where(hand, sm(pan, 0.25, 0.45) * (1 - 0.8 * knk), sss)
+    return dict(A=A, P=P, N=Nn, col=col, H=H, ro=np.clip(rough, 0, 1), t=t, sss=np.clip(sss, 0, 1), mpp=mpp, vn=N, head=is_head)
 
 
 def parts_verts(body, faces):
@@ -397,6 +442,4 @@ def eyeball(c, r, seg=18, rings=8):
         for k in range(seg):
             a, b = 1 + i * seg + k, 1 + i * seg + (k + 1) % seg
             F.append([a, a + seg, b + seg, b])
-    # 바깥을 보게(앞에서 볼 때 시계 반대 방향)
-    F = [f[::-1] for f in F]
     return V * r + c, F, np.array(UV)

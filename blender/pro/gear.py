@@ -76,7 +76,7 @@ def cap(H, short=False):
         x, y = p[..., 0], p[..., 1]
         # 위에서 본 챙: 앞은 둥근 사다리꼴
         yy = fy - y                                                     # 앞으로 +
-        front = (0.040 if short else 0.073) - 5.6 * x ** 2 - 620 * x ** 4
+        front = (0.044 if short else 0.082) - 6.2 * x ** 2 - 640 * x ** 4
         return np.maximum(yy - front, np.abs(x) - 0.0815)
 
     def zb(p):
@@ -88,16 +88,18 @@ def cap(H, short=False):
         o = crown(p, 0.0090)
         i = crown(p, 0.0060)
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
-        sh = np.maximum(np.maximum(o, -i), zf(y) - z)
+        # 챙이 붙는 앞쪽은 테두리가 챙 밑까지 내려와 틈이 없음
+        ze = np.where(y < fy + 0.070, np.minimum(zf(y), zb(p) - 0.0010), zf(y))
+        sh = np.maximum(np.maximum(o, -i), ze - z)
         but = ellipsoid(p, (0, H.cy + 0.004, H.top + 0.0125), (0.0075, 0.0075, 0.0045))
         sh = smin(sh, but, 0.002)
-        br = plate(brim2(p), z - zb(p), 0.0018, 0.0010)
-        br = np.maximum(br, -(crown(p, 0.0070)))
-        br = np.maximum(br, y - (fy + 0.060))
-        return smin(sh, br, 0.0025)
+        br = plate(brim2(p), z - zb(p), 0.0022, 0.0012)
+        br = np.maximum(br, -(crown(p, 0.0066)))
+        br = np.maximum(br, y - (fy + 0.062))
+        return smin(sh, br, 0.0030)
     f.crown, f.zf, f.brim2, f.zb, f.fy = crown, zf, brim2, zb, fy
-    f.box = ((-0.10, fy - 0.085, 1.715), (0.10, 0.085, 1.862), 0.0021)
-    f.keep = lambda c: ~((np.abs(crown(c, 0.0060)) < 0.0010) & (c[:, 2] > zf(c[:, 1]) + 0.004) & (c[:, 1] > fy - 0.004))
+    f.box = ((-0.10, fy - 0.094, 1.710), (0.10, 0.085, 1.862), 0.0021)
+    f.keep = lambda c: ~((np.abs(crown(c, 0.0060)) < 0.0010) & (c[:, 2] > np.where(c[:, 1] < fy + 0.07, 1.775, zf(c[:, 1]) + 0.004)) & (c[:, 1] > fy - 0.004))
     return f
 
 

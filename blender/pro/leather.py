@@ -96,9 +96,8 @@ def fielder(p):
     d = smax(d, -openb, 0.005)
     pipe = np.maximum(pipe, -openb + 0.001)
     # 손목 띠(손등)
-    st = plate(np.abs(y - 0.004 + 1.2 * x ** 2) - 0.0125, np.hypot(x * 0.60, (p[..., 2] - 0.008) * 1.0) - 0.0385, 0.0028, 0.0012)
-    st = np.maximum(st, p[..., 2] - 0.004)
-    st = np.maximum(st, np.abs(x) - 0.062)
+    st = plate(np.abs(y - 0.002) - 0.0125, (p[..., 2] - (-0.0315 + 8.2 * x ** 2)) * 0.80, 0.0024, 0.0012)
+    st = np.maximum(st, np.abs(x) - 0.064)
     d = smin(d, st, 0.002)
     # 테두리 파이핑: 손목 입구
     ring = np.abs(np.hypot((x - 0.001), (p[..., 2] - 0.006) * 1.30) - 0.0345)
@@ -205,8 +204,8 @@ def mitt(p, first=False):
     d = smax(d, -wrist, 0.004)
     openb = ellipsoid(p, (-0.002, 0.044, -0.030), (0.031, 0.020, 0.018))
     d = smax(d, -openb, 0.005)
-    st = plate(np.abs(p[..., 1] - 0.010 + 1.2 * p[..., 0] ** 2) - 0.0130, np.hypot(p[..., 0] * 0.60, (p[..., 2] - 0.006)) - 0.0395, 0.0030, 0.0012)
-    st = np.maximum(np.maximum(st, p[..., 2] - 0.002), np.abs(p[..., 0]) - 0.064)
+    st = plate(np.abs(p[..., 1] - 0.008) - 0.0130, (p[..., 2] - (-0.0325 + 8.0 * p[..., 0] ** 2)) * 0.80, 0.0026, 0.0012)
+    st = np.maximum(st, np.abs(p[..., 0]) - 0.066)
     d = smin(d, st, 0.002)
     # 끈
     lc = []

@@ -101,14 +101,23 @@ def cloth_from_body(body, inflate, smooth_it, cuts, region=None, quads=2000):
             h = (v.co - co).dot(no)
             if h < k * 0.9:
                 v.co += no * (k * 0.9 - h)
-    for c in cuts:
-        iso_cut(bm, c)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.004)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    smooth_loops(bm, 14)
     bm.to_mesh(ob.data)
     bm.free()
     even(ob, quads)
+    # 고르게 다시 짠 뒤에 자름(다시 짜면서 막힌 소매·바짓단 구멍도 여기서 열림)
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=12)
+    for c in cuts:
+        iso_cut(bm, c)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0045)
+    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=12)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    smooth_loops(bm, 8)
+    bm.to_mesh(ob.data)
+    bm.free()
+    print('cut', len(ob.data.vertices), len(ob.data.polygons), 'ngon', sum(len(p.vertices) > 4 for p in ob.data.polygons))
     return ob
 
 
@@ -133,7 +142,6 @@ def even(ob, n):
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    smooth_loops(bm, 6)
     bm.to_mesh(ob.data)
     bm.free()
 
@@ -247,7 +255,7 @@ def jersey(B, bones, W, ix, body):
             sh, el = b[f'uparm_{s}']['head'], b[f'fore_{s}']['head']
             d = (el - sh)
             t = np.dot(np.array(p) - sh, d) / np.dot(d, d)
-            if t > 0.98 and abs(p.x) > 0.24:
+            if t > 1.10 and abs(p.x) > 0.24:
                 return False
         return True
 
@@ -299,17 +307,17 @@ def pants(B, bones, W, ix, body):
     ank = b['foot_l']['head'][2]
 
     def region(p, i):
-        return p.z < waist + 0.05 and p.z > ank - 0.03 and SRC_ARM[i] < 0.5
+        return p.z < waist + 0.06 and p.z > ank - 0.045 and (p.y > -0.085 or p.z > 0.16) and SRC_ARM[i] < 0.5
 
     def infl(p, n):
-        k = 0.007
+        k = 0.0115
         kn = b['shin_l']['head'][2]
-        k += 0.010 * np.exp(-((p.z - (kn - 0.17)) / 0.13) ** 2)            # 종아리 아래로 갈수록 헐렁
+        k += 0.012 * np.exp(-((p.z - (kn - 0.17)) / 0.14) ** 2)            # 종아리 아래로 갈수록 헐렁
         k += 0.021 * max(0, 1 - max(0, p.z - ank) / 0.20) ** 1.3
-        k += 0.006 * np.exp(-((p.z - (kn + 0.18)) / 0.12) ** 2)
-        k *= 0.35 + 0.65 * min(1, max(0, waist - p.z) / 0.06)
+        k += 0.006 * np.exp(-((p.z - (kn + 0.16)) / 0.14) ** 2)
+        k *= 0.25 + 0.75 * min(1, max(0, waist - p.z) / 0.09)
         return k
-    ob = cloth_from_body(body, infl, 16, [lambda p: waist - p.z, lambda p: p.z - (ank + 0.006 + 0.10 * max(-0.05, min(0.06, p.y + 0.01)) * -1)], region, 1500)
+    ob = cloth_from_body(body, infl, 16, [lambda p: waist - p.z, lambda p: p.z - (ank + 0.008)], region, 1500)
 
     def pin(p):
         if p[2] > waist - 0.028:
@@ -329,7 +337,7 @@ if __name__ == '__main__':
     else:
         ob, pin = pants(B, bones, W, ix, body)
         trim_collider(body, 0.10, 1.12)
-        r = simulate(ob, body, pin, n, shrink=-0.035, tension=12, bending=1.6, mass=0.36, quality=4, extra=shoes_mesh())
+        r = simulate(ob, body, pin, n, shrink=-0.050, tension=12, bending=1.3, mass=0.36, quality=4, extra=shoes_mesh())
     poly = r.pop('lo_poly')
     np.savez(out, **r, lo_poly=np.array([np.array(p) for p in poly], dtype=object))
     print(which, 'lo', len(r['lo_v']), 'hi', len(r['hi_v']), 'moved', float(np.linalg.norm(r['hi_v'] - r['hi0'], axis=1).max()))
