@@ -28,6 +28,7 @@ export const Runner = {
     const P = g.play, r = P.runner(g.sit.user.R); if (!r || r.out || r.done || r.sl) return null; if (g.sit.steal) return !g.asks_.move && !r.steal && P.moveT !== undefined && P.t - P.moveT > 0.15 ? { k: 'move', q: g.sit.ask, slow: SLOW.steal[g.level] } : null; if (P.hitT === null) return null; const s = r.s, on = P.onBase(r), out = P.primary > 6;
     if (r.id !== 'B' && P.t - P.hitT > 0.10 && !g.asks_.hit) return { k: 'hit', q: g.sit.ask || '어떻게 할까요?' };
     if (r.id !== 'B' && P.flyCaught && !g.asks_.caught) { if (r.retouched && on) return { k: 'caught', q: '공이 잡혔어요! 지금 뛸까요?' }; if (!r.retouched && r.aim > r.k * B + 1) return { k: 'caught', q: '공이 잡혔어요! 어떻게 할까요?' }; if (!r.retouched) return null; }
+    if (r.id !== 'B' && P.landed && !P.flyCaught && P.fair !== 'foul' && !g.asks_.drop && r.touched === r.k && r.aim < (r.k + 1) * B - 1) { const L = P.log.find((e) => e.k === 'land'); if (L && L.t - P.hitT > 0.9 && P.t - L.t < 1.0) return { k: 'drop', q: '공이 떨어졌어요! 뛸까요?' }; }   // 뜬 공을 보며 기다리다가 공이 떨어졌을 때
     if (P.batted && !P.flyCaught && P.landed && out && r.v > 4) { const k = next(r), d = k * B - s; if (k < 4 && k > r.k && d < 8.5 && d > 2 && r.aim < (k + 1) * B - 1 && !g.asks_['x' + k] && !(r.id === 'B' && k > 1)) return { k: 'x' + k, q: `${BASE_KO[k + 1]}까지 더 뛸까요?`, half: true }; }
     return null;
   },

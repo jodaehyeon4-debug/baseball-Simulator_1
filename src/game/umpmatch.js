@@ -22,7 +22,7 @@ export class UmpMatch extends Match {
   // 지금 주자와 아웃 수에서 나올 수 있는 판정 가운데 하나를 고름. 방금 한 것은 덜 나오게 함
   *ruling() {
     const r = this.r, b = this.st.bases, o = this.st.outs, L = [], add = (k, f, w) => L.push([k, f, w * (this.last === k ? 0.22 : 1)]);
-    add('zone', this.zone, 1.7); add('first', this.first, 1.4); add('line', this.line, 0.65); if (b[0] && !b[1]) add('steal', this.steal, 1.0); if (b[2] && o < 2 || b[1]) add('home', this.home, 1.3); if (o < 2) add('fly', this.iff, b[0] && b[1] ? 1.3 : b[0] ? 0.22 : 0); if (b[0] && !this.balked && !b[2]) add('balk', this.balk, 0.55);
+    add('zone', this.zone, 1.7); add('first', this.first, 1.4); add('line', this.line, 0.4); if (b[0] && !b[1]) add('steal', this.steal, 1.3); if (b[2] && o < 2 || b[1]) add('home', this.home, 1.8); if (o < 2) add('fly', this.iff, b[0] && b[1] ? 1.3 : b[0] ? 0.22 : 0); if (b[0] && !this.balked && !b[2]) add('balk', this.balk, 0.55);
     while (L.length) { let w = r() * L.reduce((s, x) => s + x[2], 0), i = 0; while (i < L.length - 1 && (w -= L[i][2]) > 0) i++; const [k, f] = L.splice(i, 1)[0], s = yield* f.call(this); if (s) { this.last = k; return s; } } return null;
   }
   // 판정 하나를 기록함
@@ -53,20 +53,20 @@ export class UmpMatch extends Match {
   base(u, k, x) { return this.sit({ user: { U: u }, kind: 'base', tag: ['주심', '1루심', '2루심', '3루심'][u], calls: ['out', 'safe'], pitch: P0, ...x, o: { askFor: ['base' + k], ...x.o } }); }
   // 1루: 땅볼을 친 타자. 앞 주자가 있으면 병살을 노리는 공이 2루를 거쳐 오기도 함
   *first() {
-    const r = this.r, b = this.st.bases, dp = b[0] && this.st.outs < 2 && r() < 0.5, x = !dp && r() < 0.18 ? pick(['drop', 'off'], r) : null, s = this.base(1, 1, { goal: dp ? `${this.now()}. 2루를 거쳐 오는 공도 끝까지 봐요` : `${this.now()}. 공과 발 가운데 무엇이 먼저인지 봐요`, trick: x, o: { prefer: dp ? { R1: 3, B: 1 } : { B: 4 } } });
+    const r = this.r, b = this.st.bases, dp = b[0] && this.st.outs < 2 && r() < 0.5, x = !dp && r() < 0.18 ? pick(['drop', 'off'], r) : null, s = this.base(1, 1, { goal: dp ? `${this.now()}. 2루를 거쳐 오는 공도 끝까지 봐요` : `${this.now()}. 공과 발 가운데 무엇이 먼저인지 봐요`, trick: x, o: { askWho: 'B', prefer: dp ? { R1: 3, B: 1 } : { B: 4 } } });
     const d = yield* dealRaceG(s, { base: 1, gap: x ? -0.22 : this.gap(), tries: dp ? 5 : 8, ...(dp ? { kind: 'ground', to: [6, 4, 5] } : {}) }, r); if (!d) return null; Object.assign(s, { hit: d.hit, o: { ...d.o, ...(x === 'drop' ? { drop: { by: 3, thrown: true } } : x === 'off' ? { offBag: 3 } : {}) } }); s.judge = (P, g) => judgeCall(P, g, baseTruth('B', 1)(P, g)); return s;
   }
   // 2루: 도루. 가끔은 공이 먼저 오고도 태그를 하지 않음
   *steal() {
-    const r = this.r, x = r() < 0.2, s = this.base(2, 2, { goal: `${this.now()}. 글러브가 몸에 닿는지, 발이 베이스에 닿는지 봐요`, trick: x ? 'notag' : null, o: { noTag: x } }), d = yield* dealRaceG(s, { base: 2, who: 'R1', gap: x ? -0.2 : this.gap(), tol: 0.05, tries: 6, pitch: { type: 'four', to: [(r() - 0.5) * 0.6, 0.6 + r() * 0.5], steal: [1], jump: 0.1 + r() * 0.1 } }, r);
+    const r = this.r, x = r() < 0.2, s = this.base(2, 2, { goal: `${this.now()}. 글러브가 몸에 닿는지, 발이 베이스에 닿는지 봐요`, trick: x ? 'notag' : null, o: { askWho: 'R1', noTag: x } }), d = yield* dealRaceG(s, { base: 2, who: 'R1', gap: x ? -0.2 : this.gap(), tol: 0.05, tries: 6, pitch: { type: 'four', to: [(r() - 0.5) * 0.6, 0.6 + r() * 0.5], steal: [1], jump: 0.1 + r() * 0.1 } }, r);
     if (!d) return null; Object.assign(s, { pitch: d.pitch, o: d.o, hit: undefined }); s.judge = (P, g) => judgeCall(P, g, baseTruth('R1', 2)(P, g)); return s;
   }
   // 홈: 만루의 땅볼은 밟기만 해도 아웃, 그 밖에는 태그. 안타에 2루 주자가, 뜬공에 3루 주자가 들어오기도 함
   *home() {
     const r = this.r, b = this.st.bases, o = this.st.outs, all = b[0] && b[1] && b[2], K = shuffle([...(b[2] && o < 2 ? ['ground', 'fly'] : []), ...(b[1] ? ['single'] : [])], r);
     for (const k of K) {
-      const id = k === 'single' ? 'R2' : 'R3', force = k === 'ground' && all, x = k === 'ground' && !force && r() < 0.35, s = this.base(0, 4, { base: 4, goal: `${this.now()}. ${force ? '만루에서는 홈을 밟고 공만 받아도 아웃이에요' : k === 'single' ? '2루 주자가 홈까지 올 수 있어요' : k === 'fly' ? '뜬공이 잡히면 3루 주자가 홈으로 뛸 수 있어요' : '홈에서 태그를 하는지 끝까지 봐요'}`, trick: x ? 'notag' : null, o: { noTag: x, prefer: { [id]: 4 }, ...(k === 'single' ? { send: { R2: 4 } } : { brave: { R3: true } }) } });
-      const d = yield* dealRaceG(s, { base: 4, who: id, gap: x ? -0.2 : this.gap(), tol: 0.06, tries: 5, ...(k === 'ground' ? { kind: 'ground', to: [1, 5, 3, 6, 4] } : { kind: k === 'fly' ? 'fly' : 'single', to: [7, 8, 9] }) }, r); if (!d) continue; Object.assign(s, { hit: d.hit, o: d.o });
+      const id = k === 'single' ? 'R2' : 'R3', force = k === 'ground' && all, x = k === 'ground' && !force && r() < 0.35, s = this.base(0, 4, { base: 4, goal: `${this.now()}. ${force ? '만루에서는 홈을 밟고 공만 받아도 아웃이에요' : k === 'single' ? '2루 주자가 홈까지 올 수 있어요' : k === 'fly' ? '뜬공이 잡히면 3루 주자가 홈으로 뛸 수 있어요' : '홈에서 태그를 하는지 끝까지 봐요'}`, trick: x ? 'notag' : null, o: { askWho: id, noTag: x, prefer: { [id]: 4 }, ...(k === 'single' ? { send: { R2: 4 } } : { brave: { R3: true } }) } });
+      const d = yield* dealRaceG(s, { base: 4, who: id, gap: x ? -0.2 : this.gap(), tol: 0.06, tries: 5, ...(force ? { kind: 'slow', to: [6, 4, 5, 3] } : k === 'ground' ? { kind: 'ground', to: [5, 3, 6, 4] } : { kind: k === 'fly' ? 'shallow' : 'single', to: [7, 8, 9], slack: k === 'fly' ? [0, 4] : [-0.6, 9] }) }, r); if (!d) continue; Object.assign(s, { hit: d.hit, o: d.o });
       s.judge = (P, g) => { const T = baseTruth(id, 4)(P, g); if (force && T.truth === 'out') T.why = '만루였어요. 3루 주자는 <b>밀려서 꼭 홈으로 와야 하니까</b> 포수가 홈을 밟고 공을 잡기만 해도 아웃이에요.'; if (x) T.why = '3루 주자는 밀려서 뛴 것이 아니에요. 포수가 홈만 밟고 <b>태그를 하지 않아서</b> 세이프예요.'; return judgeCall(P, g, T); }; return s;
     } return null;
   }

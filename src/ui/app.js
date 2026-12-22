@@ -49,17 +49,17 @@ export class App {
   // 자리 지도: 내 경기(mode: match)와 자리별 연습이 함께 씀
   s_match(a) { this.s_map({ ...a, mode: 'match' }); }
   s_map(a) {
-    const m = a.mode === 'match', at = a.at || (m ? String(this.store.me.pos) : '6'), g = m ? 'field' : Object.keys(SPOTS).find((k) => SPOTS[k].L.includes(at)); this.sky('day'); this.at = at; this.grp = g; this.mode = m; this.back.side(-0.15); this.back.show('map', { at });
-    this.html(`<section class="map">${this.bar(m ? '어느 자리에서 뛸까요?' : '무엇이 되어 볼까요?', m ? '' : `<div class="tabs" role="tablist">${Object.entries(SPOTS).map(([k, x]) => `<button role="tab" data-tab="${k}" aria-selected="${k === g}" class="${k === g ? 'on' : ''}">${x.name}</button>`).join('')}</div>`)}<div class="pins"></div><aside class="spot"></aside></section>`); this.drawPins(); this.drawSpot();
+    const m = a.mode === 'match', at = a.at || (m ? String(this.store.me.pos) : '6'), g = m ? 'field' : Object.keys(SPOTS).find((k) => SPOTS[k].L.includes(at)); this.sky('day'); this.at = at; this.grp = g; this.mode = m; this.aside(); this.back.show('map', { at });
+    this.html(`<section class="map">${this.bar(m ? '어느 자리에서 뛸까요?' : '무엇이 되어 볼까요?', m ? '' : `<div class="tabs" role="tablist">${Object.entries(SPOTS).map(([k, x]) => `<button role="tab" data-tab="${k}" aria-selected="${k === g}" class="${k === g ? 'on' : ''}">${x.name}</button>`).join('')}</div>`)}<div class="pins"></div><aside class="spot"><div class="in"></div></aside></section>`); this.drawPins(); this.drawSpot();
   }
   sitsAt(t) { return ALL.filter((s) => s.role !== 'X' && spotOf(s) === t).sort((a, b) => a.level - b.level); }
   drawPins() {
-    const box = this.root.querySelector('.pins'); box.innerHTML = ''; this.pins = (this.mode ? [...SPOTS.field.L, 'U0'] : SPOTS[this.grp].L).map((t) => { const L = this.sitsAt(t), e = el(`<button class="pin ${t === this.at ? 'on' : ''}" data-spot="${t}"><b>${this.mode && t === 'U0' ? JUDGE.name : ROLE[t].name}</b>${this.mode ? '' : `<i>${L.map((s) => `<u class="${this.store.star(s.id) > 0 ? 'on' : ''}"></u>`).join('')}</i>`}</button>`); box.appendChild(e); return [t, e]; });
+    const box = this.root.querySelector('.pins'); box.innerHTML = ''; this.pins = (this.mode ? [...SPOTS.field.L, 'U0'] : SPOTS[this.grp].L).map((t) => { const L = this.sitsAt(t), e = el(`<button class="pin ${t === this.at ? 'on' : ''} ${this.mode ? { 2: 'l', U0: 'r' }[t] || '' : ''}" data-spot="${t}"><b>${this.mode && t === 'U0' ? JUDGE.name : ROLE[t].name}</b>${this.mode ? '' : `<i>${L.map((s) => `<u class="${this.store.star(s.id) > 0 ? 'on' : ''}"></u>`).join('')}</i>`}</button>`); box.appendChild(e); return [t, e]; });
   }
   drawSpot() {
     const t = this.at, um = this.mode && t === 'U0', r = um ? JUDGE : ROLE[t], box = this.root.querySelector('.spot'), o = this.store.opt; this.root.querySelectorAll('.pin').forEach((e) => e.classList.toggle('on', e.dataset.spot === t));
     const head = `<div class="who"><em>${/^\d/.test(t) ? t : t[0] === 'U' ? '심' : t[0] === 'R' ? t[1] : '타'}</em><h3>${r.name}</h3></div><p>${r.text}</p>`;
-    box.innerHTML = this.mode ? `${head}<div class="set"><label>길이</label>${seg('innings', [[3, '3이닝'], [5, '5이닝']], o.innings)}</div><div class="set"><label>난이도</label>${seg('level', LEVEL.map((x, i) => [i, x]), o.level)}</div><p class="tip">${um ? '틀린 판정은 비디오 판독으로 바로잡아요. 판정할 일이 없는 타석은 중계 화면으로 빠르게 지나가요.' : '내게 오는 공과 내 타석, 내 주루만 직접 해요. 나머지는 중계 화면으로 빠르게 지나가요.'}</p><button class="big" data-start data-first>경기 시작<kbd>Enter</kbd></button>` : `${head}<ul class="sits">${this.sitsAt(t).map((s) => this.row(s)).join('')}</ul>`;
+    box.querySelector('.big')?.remove(); box.querySelector('.in').innerHTML = this.mode ? `${head}<div class="set"><label>길이</label>${seg('innings', [[3, '3이닝'], [5, '5이닝']], o.innings)}</div><div class="set"><label>난이도</label>${seg('level', LEVEL.map((x, i) => [i, x]), o.level)}</div><p class="tip">${um ? '틀린 판정은 비디오 판독으로 바로잡아요. 판정할 일이 없는 타석은 중계 화면으로 빠르게 지나가요.' : '내게 오는 공과 내 타석, 내 주루만 직접 해요. 나머지는 중계 화면으로 빠르게 지나가요.'}</p>` : `${head}<ul class="sits">${this.sitsAt(t).map((s) => this.row(s)).join('')}</ul>`; if (this.mode) box.appendChild(el('<button class="big" data-start data-first>경기 시작<kbd>Enter</kbd></button>'));
   }
   row(s, who = false) { return `<li><button data-sit="${s.id}">${who ? `<em>${ROLE[spotOf(s)].name}</em>` : ''}<b>${s.title}</b>${who ? '' : `<small>${STEP[s.level]}</small>`}${stars(this.store.star(s.id))}</button></li>`; }
 
@@ -137,8 +137,10 @@ export class App {
   }
 
   // ── 매 프레임 ──
-  frame(dt) { if (this.run) return this.game.frame(dt); this.back.frame(dt); if (this.pins) this.place(); }
+  frame(dt) { if (this.run) return this.game.frame(dt); if (this.pins) this.aside(); this.back.frame(dt); if (this.pins) this.place(); }
+  // 자리 설명이 가리지 않는 쪽으로 경기장을 밀어 둠(가로 화면은 왼쪽, 세로 화면은 위쪽)
+  aside() { this.stage.w > this.stage.h ? this.back.side(-0.15) : this.back.side(0, -0.19); }
   place() {
-    const cam = this.stage.cam, W = this.stage.w, H = this.stage.h; for (const [t, e] of this.pins) { const b = this.back.body(t); if (!b) { e.hidden = true; continue; } V.set(b.x, (b.h || 0) + (t === '2' ? 1.5 : 2.15), -b.y).project(cam); const x = (V.x * 0.5 + 0.5) * W, y = (0.5 - V.y * 0.5) * H; e.style.transform = `translate(${x.toFixed(1)}px,${Math.max(112, y).toFixed(1)}px) translate(-50%,-100%)`; }
+    const cam = this.stage.cam, W = this.stage.w, H = this.stage.h; for (const [t, e] of this.pins) { const b = this.back.body(t); if (!b) { e.hidden = true; continue; } V.set(b.x, (b.h || 0) + (t === '2' ? 1.5 : 2.15), -b.y).project(cam); const x = (V.x * 0.5 + 0.5) * W, y = (0.5 - V.y * 0.5) * H; e.style.transform = `translate(${x.toFixed(1)}px,${Math.max(112, y).toFixed(1)}px) translate(${e.classList.contains('l') ? 'calc(-100% - 1px)' : e.classList.contains('r') ? '1px' : '-50%'},-100%)`; }
   }
 }

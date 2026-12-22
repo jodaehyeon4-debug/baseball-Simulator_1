@@ -18,7 +18,8 @@ export const Umpires = {
   nearUmp(p) { let b = 1, d = 1e9; for (const k of [1, 2, 3]) { const e = dist(this.U[k].p, p); if (e < d) { d = e; b = k; } } return b; },
   // 판정 동작. 사람이 맡은 심판이면 물음(asks)만 남기고 기다림
   signal(k, clip, o = {}) {
-    const u = this.U[k], F = this.o.askFor; if (this.user.U === k && !o.user && (!F || F.includes(o.what) || F.includes(o.what + (o.base || '')))) { // 사람이 심판: 부를 때까지(hold) 플레이를 끝내지 않음. 조금 먼저 부른 것도 받아 줌
+    const u = this.U[k], F = this.o.askFor, W = this.o.askWho; if (this.user.U === k && !o.user && W && o.what === 'base' && o.who !== W) return null;                       // 물어볼 주자가 정해져 있으면 다른 주자의 일은 묻지 않음
+    if (this.user.U === k && !o.user && (!F || F.includes(o.what) || F.includes(o.what + (o.base || '')))) { // 사람이 심판: 부를 때까지(hold) 플레이를 끝내지 않음. 조금 먼저 부른 것도 받아 줌
       const a = { t: this.t, k, clip, ...o, done: false }, p = this.preCall; this.asks.push(a); this.hold = this.t + (this.o.callWait ?? 3); if (p && this.t - p.t < 0.8) this.answer(a, p.what); this.onAsk?.(a); return a; }
     if (u.act && o.weak) return; u.halt(); const e = o.at; if (e) u.yaw = yawOf(e[0] - u.x, e[1] - u.y); u.play(clip, { blend: 0.18 }); this.say('call', { u: k, clip, voice: o.voice, base: o.base, who: o.who }); return null;
   },
@@ -31,7 +32,7 @@ export const Umpires = {
     else if (e.k === 'out' && e.how === 'strikeout') return;
     else if (e.k === 'out') { const b = e.base || (e.at ? 0 : this.baseNear(e)), k = e.how === 'fly' ? (e.at && Math.hypot(...e.at) < 12 ? 0 : this.nearUmp(e.at || [20, 20])) : UMP_OF[b] ?? this.nearUmp(this.F[e.by]?.p || [20, 20]); L(e.how === 'fly' ? 0.12 : 0.26, () => this.signal(k, 'UmpOut', { voice: 'out', at: e.at || at(b), base: b, who: e.who, what: e.how === 'fly' ? 'fly' : 'base', truth: 'out', ev: e })); }
     else if (e.k === 'safe' && (e.close || this.user.U === UMP_OF[e.base])) { const k = UMP_OF[e.base]; L(0.26, () => { if (this.calledAt?.[e.base] > this.t - 1.2) return; this.signal(k, 'UmpSafe', { voice: 'safe', at: at(e.base), base: e.base, who: e.who, what: 'base', truth: 'safe', ev: e }); }); }
-    else if (e.k === 'score' && (e.close || this.user.U === 0 && this.o.askFor?.includes('base4'))) L(0.26, () => this.signal(0, 'UmpSafe', { voice: 'safe', at: at(4), base: 4, who: e.who, what: 'base', truth: 'safe', ev: e }));
+    else if (e.k === 'score' && (e.close || this.user.U === 0 && this.o.askFor?.includes('base4') && (this.o.askWho || e.who) === e.who)) L(0.26, () => this.signal(0, 'UmpSafe', { voice: 'safe', at: at(4), base: 4, who: e.who, what: 'base', truth: 'safe', ev: e }));
     else if (e.k === 'foul') { const k = this.lineUmp(); L(0.05, () => this.signal(k, 'UmpFoul', { voice: 'foul', what: 'line', truth: 'foul', ev: e })); }
     else if (e.k === 'fair' && this.nearLine()) { const k = this.lineUmp(); L(0.05, () => this.signal(k, 'UmpFair', { what: 'line', truth: 'fair', ev: e })); }
     else if (e.k === 'infieldfly') for (const k of [0, 1, 2, 3]) L(k ? 0.25 + k * 0.08 : 0.02, () => this.signal(k, 'UmpInfieldFly', { voice: k ? null : 'infieldfly', what: 'infieldfly', truth: 'infieldfly', ev: e, weak: true }));

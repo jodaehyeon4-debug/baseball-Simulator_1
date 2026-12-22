@@ -1,5 +1,5 @@
 // 내가 심판: 눈과 귀로 확인하고 판정을 부른다. 부를 때까지 경기가 기다려 준다.
-import { BAG, uv } from '../../sim/base.js';
+import { B, BAG, uv } from '../../sim/base.js';
 import { clamp } from '../../sim/body.js';
 
 const HOME = [0.4, 0.4, 1.0];
@@ -18,12 +18,13 @@ export const Umpire = {
   look(g) {
     const P = g.play, u = g.sit.user.U, ball = g.S.cast.ballP || P.ballAt(); { const l = g.sit.look?.(P, g, ball); if (l) return l; } if (u === 0 && P.phase !== 'live') return [...uv(3.2, 0), 0.95];
     if (P.phase !== 'live') return HOME; const k = g.sit.base || u, bl = P.ball; if (!k) return ball; const mine = [BAG[k][0], BAG[k][1], 0.45];
-    if (bl.thrown && bl.k === k && bl.mode === 'live') { const t = bl.to?.grab?.t, w = t ? clamp((t - P.t - 0.12) / 0.4, 0, 1) : 0; return [mine[0] + (ball[0] - mine[0]) * w * 0.35, mine[1] + (ball[1] - mine[1]) * w * 0.35, 0.55 + w * 0.5]; } if (P.races.some((r) => r.base === k) || (P.holder && Math.hypot(P.holder.x - mine[0], P.holder.y - mine[1]) < 4)) return mine; return ball;
+    if (bl.thrown && bl.k === k && bl.mode === 'live') { const t = bl.to?.grab?.t, w = t ? clamp((t - P.t - 0.12) / 0.4, 0, 1) : 0; return [mine[0] + (ball[0] - mine[0]) * w * 0.35, mine[1] + (ball[1] - mine[1]) * w * 0.35, 0.55 + w * 0.5]; } if (P.races.some((r) => r.base === k && (P.o.askWho || r.who) === r.who) || (P.holder && Math.hypot(P.holder.x - mine[0], P.holder.y - mine[1]) < 4)) return mine; return ball;
   },
-  fov(g) { const P = g.play, u = g.sit.user.U, k = g.sit.base || u; { const f = typeof g.sit.fov === 'function' ? g.sit.fov(P, g) : g.sit.fov; if (f) return f; } if (P.phase !== 'live') return u === 0 ? 46 : 34; if (P.ball.thrown && P.ball.k === k || P.races.some((r) => r.base === k)) return 44; if (P.t - P.hitT < 0.5) return 54; const q = g.S.cast.ballP || P.ballAt(), b = g.body, D = Math.hypot(q[0] - b.x, q[1] - b.y); return clamp(1050 / D, 22, 46); },   // 멀리 있는 수비수는 당겨 봄
+  fov(g) { const P = g.play, u = g.sit.user.U, k = g.sit.base || u; { const f = typeof g.sit.fov === 'function' ? g.sit.fov(P, g) : g.sit.fov; if (f) return f; } if (P.phase !== 'live') return u === 0 ? 46 : 34; if (P.ball.thrown && P.ball.k === k || P.races.some((r) => r.base === k && (P.o.askWho || r.who) === r.who)) return 44; if (P.t - P.hitT < 0.5) return 54; const q = g.S.cast.ballP || P.ballAt(), b = g.body, D = Math.hypot(q[0] - b.x, q[1] - b.y); return clamp(1050 / D, 22, 46); },   // 멀리 있는 수비수는 당겨 봄
+  sight(g) { const P = g.play, k = g.sit.base || g.sit.user.U || 4; if (g.sit.kind === 'zone' && g.mode === 'verdict' && !P.batted) return { at: uv(0.5, 0), keep: (b) => b !== P.F[2] }; if (P.phase !== 'live' || g.sit.kind === 'zone' || g.sit.kind === 'line') return null; return { at: BAG[k], keep: (b) => b === P.holder || b === P.ball.to || b === P.F[P.cov?.[k]] || P.R.some((r) => r.b === b && !r.done && !r.out && Math.abs(k * B - r.s) < 12) }; },   // 판정할 베이스와, 가려도 비치지 않게 둘 사람(플레이하는 사람)
   camKey: () => 'ump',
   out(g) { const n = g.body?.act?.name || ''; if (/^Ump(Str|Out|Safe|Foul|Fair|HR|Inf|Point)/.test(n) && g.body.act.t < g.body.act.dur - 0.28) return { b: 2.4, r: -1.05, u: 0.15, f: 50, k: 10, x: 5 }; return g.backs.ump ? { b: 2.6, r: -1.1, u: 0.35, f: 48, k: 6 } : null; },   // 판정 동작을 하는 내 모습
   rate() { return 9; }, guides(g, M) { g.sit.guides?.(g, M); },
-  event(g, e) { if (e.k === 'hit' && g.sit.kind === 'zone') { g.hud.calls(null); g.hud.prompt('타자가 쳤어요!', g.sit.tag); } },   // 주심이 공을 판정하던 타석에서 타자가 치면 그 뒤는 지켜봄
+  event(g, e) { if (e.k === 'hit' && g.sit.kind === 'zone') { g.hud.calls(null); g.hud.prompt('타자가 쳤어요!', g.sit.tag); if (g.M) g.watch(); } },   // 주심이 공을 판정하던 타석에서 타자가 치면 그 뒤는 중계 화면으로 지켜봄
   cue(g) { if (g.sit.kind === 'zone' && g.play.batted) return null; return g.call ? '' : g.play.asks.some((a) => !a.done) ? (g.sit.now || '지금 판정을 불러요!') : null; },
 };

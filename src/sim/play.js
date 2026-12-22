@@ -95,7 +95,8 @@ export class Play {
     if (J.k === 'base') { const [x, y] = this.spotFor(J.base, f), h = n === 2 && J.base === 4 && this.runner('B'); if (h && !h.out && w0(this) < 1.3 && dist(h.b.p, f.p) < 2.4) { f.halt(); return; } f.go(x, y, { shuffle: 1.2 }); }                 // 포수는 타자가 뛰어나간 다음에 홈 앞으로 나옴
     else if (J.k === 'cut') { const c = this.catchPlan; if (c) { const lead = this.R.filter((r) => !r.out && !r.done).sort((a, b) => b.s - a.s)[0], tb = BAG[lead ? clamp(Math.ceil((lead.s + 6) / B), 2, 4) : 2], k = clamp(26 / Math.max(30, dist(c.q, tb)), 0.25, 0.6); f.go(c.q[0] + (tb[0] - c.q[0]) * (1 - k) * 0.62, c.q[1] + (tb[1] - c.q[1]) * (1 - k) * 0.62, {}); } }
     else if (J.k === 'back') { const c = this.catchPlan; if (c) { const d = Math.hypot(c.q[0], c.q[1]), k = (d + 9) / d, w = n === 8 ? 0.55 : 0.4; f.go(f.x + (c.q[0] * k - f.x) * w, f.y + (c.q[1] * k - f.y) * w, { v: f.vmax * 0.75 }); } }
-    else if (J.k === 'pback') { const q = this.R.some((r) => r.k >= 2 && !r.out && !r.done) ? uv(-5.5, 0) : [B * 0.5, -3]; f.go(q[0], q[1], { v: 5 }); }
+    else if (J.k === 'pback') { // 투수의 뒷받침: 홈으로 올 공이면 1루 쪽 파울 지역으로 돌아서 포수 뒤, 송구 길의 연장선에 섬(홈의 접전과 주심의 눈앞을 지나지 않음)
+      if (this.R.some((r) => r.k >= 2 && !r.out && !r.done)) { const u = (f.x + f.y) * S2, v = (f.x - f.y) * S2, c = this.catchPlan?.q || this.ballAt(), d = Math.hypot(c[0], c[1]) || 1, q = u > 1.2 && !J.turned ? uv(-0.5, 6.4) : uv(-8.6, clamp((-(c[0] - c[1]) * S2 / d) * 8.6, -1.5, 4.5)); if (u <= 1.2 || v > 5 && u < 3) J.turned = true; f.go(q[0], q[1], { v: 5.6 }); } else f.go(B * 0.5, -3, { v: 5 }); }
     if (this.ball.mode === 'live' && !this.ball.thrown && !this.ball.pitched && this.t - this.ball.t0 > 0.15) this.tryGrab(f, 0.5);                 // 지나가던 공이 닿으면 잡음
   }
   crowded(k) { if (this.phase !== 'live' || this.ball.thrown && this.ball.k === k || this.holder?.throwing?.k === k) return null; return this.R.find((r) => !r.out && !r.done && !r.box && Math.abs(r.s - k * B) < 5.5 && Math.abs(r.aim - k * B) < 1.5); }        // 던질 공이 없는데 주자가 들어오면 베이스를 비켜 줌
@@ -149,7 +150,7 @@ export class Play {
   prepOf(f, side) { const a = f.act, c = a ? (CUT[a.name] ?? a.dur) : 0, wait = a ? Math.max(0, c - a.t) : 0; return wait + 0.36; }
   decide(f) { // o.caution: 앞 주자를 노릴 때 바라는 여유(초). 크면 확실한 1루를 고름
     const L = this.options(f), outs = this.outs; if (!L.length) return null; let best = null;
-    for (const o of L) { if (o.m < (this.noBat ? -0.75 : -0.25) && !(o.k === 1 && o.m > -0.7)) continue; const p = clamp(0.5 + (o.m - (o.k === 1 ? 0 : this.o.caution ?? 0.06)) * 3.2, 0.02, 1); let v = p * ({ 1: 1, 2: 1.08, 3: 1.14, 4: 1.55 }[o.k]); if (outs < 2 && o.k !== 1 && o.forced && this.R.some((r) => r.id === 'B' && !r.out)) { const b = L.find((q) => q.r.id === 'B'); if (b && o.how === 'throw') { const t2 = b.m - 0.95; v += clamp(0.5 + t2 * 3, 0, 1) * 0.6; } } if (outs === 2) v = p + (o.how === 'foot' ? 0.05 : 0) - o.w * 0.002; if (o.tag) v -= 0.12; v += this.o.prefer?.[o.r.id] || 0; if (!best || v > best.v) best = { ...o, v }; }
+    for (const o of L) { const must = (this.o.prefer?.[o.r.id] || 0) >= 4; if (o.m < (this.noBat || must ? -0.75 : -0.25) && !(o.k === 1 && o.m > -0.7)) continue; const p = clamp(0.5 + (o.m - (o.k === 1 ? 0 : this.o.caution ?? 0.06)) * 3.2, 0.02, 1); let v = p * ({ 1: 1, 2: 1.08, 3: 1.14, 4: 1.55 }[o.k]); if (outs < 2 && o.k !== 1 && o.forced && this.R.some((r) => r.id === 'B' && !r.out)) { const b = L.find((q) => q.r.id === 'B'); if (b && o.how === 'throw') { const t2 = b.m - 0.95; v += clamp(0.5 + t2 * 3, 0, 1) * 0.6; } } if (outs === 2) v = p + (o.how === 'foot' ? 0.05 : 0) - o.w * 0.002; if (o.tag) v -= 0.12; v += this.o.prefer?.[o.r.id] || 0; if (!best || v > best.v) best = { ...o, v }; }
     return best;
   }
   holdThink(f, dt, me) {

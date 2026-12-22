@@ -42,11 +42,13 @@ export { ALL, byId, deal };
 const RIGHT = { 'ss-1b': [1], 'ss-dp': [2], '2b-pivot': [1], '3b-step': [3], 'cf-tagup': [4], 'lf-home': [4], 'rf-back': [1], 'p-bunt': [3], 'p-come': [2], 'c-steal': [2], 'c-force': [4] };
 const RUN = { 'r1-ground': 'go', 'r1-fly': 'back', 'r1-liner': 'back', 'r1-two': 'go', 'r1-iff': 'back', 'r2-struck': 'back', 'r3-tagup': 'back' };
 // 늘 옳게 고르는 손. think: 물음이 뜬 뒤 몇 초 만에 고를지
+// 경기 속 주자의 옳은 선택: 엔진의 주자라면 어떻게 할지 물어봄
+function runBrain(P, r, k) { const K = ['aim', 'through', 'round', 'tagup'], old = K.map((x) => r[x]); P.think(r, P.aheadOf(r)?.k ?? 9); const a = r.aim; K.forEach((x, i) => (r[x] = old[i])); const n = k[0] === 'x' ? +k[1] + 1 : r.k + 1; return a >= n * 27.43 - 1 ? 'go' : k === 'hit' || k === 'caught' ? (a <= r.k * 27.43 + 0.1 ? 'back' : null) : null; }
 export function ace(g, st, think = 0.3) {
   const P = g.play, s = g.sit, u = s.user || {}, me = g.body; if (st.P !== P) { st.P = P; st.n = 0; g.didPick = g.did3 = 0; } if (!['set', 'live'].includes(g.mode)) return;
   if (u.F && me && P.choice) { if (g.think >= think) g.act('choose', rightChoice(P)); return; }
   if (u.F && me && P.holder === me && (P.phase === 'live' || P.batted)) { g.in.vec = () => null; if (g.asked && g.think >= think && !me.throwing) { const L = P.options(me), n = (RIGHT[s.id] || [])[st.n], o = L.find((x) => x.k === n) || L.filter((x) => x.m > -0.5).sort((a, b) => b.m - a.m)[0]; if (o) { st.n++; g.act('base', o.k); } } return; }
-  if (u.R && g.asking && !s.steal && !s.third) { if (g.think < think * (g.asking.half ? 0.6 : 1)) return; const k = g.asking.k, a = k === 'caught' ? (s.id === 'r3-tagup' ? 'go' : 'back') : k === 'hit' ? (s.c ? (s.c.stay ? 'back' : 'go') : RUN[s.id]) : s.id === 'b-first' ? (s.two ? 'go' : null) : null; if (a) g.act(a); return; }
+  if (u.R && g.asking && !s.steal && !s.third) { if (g.think < think * (g.asking.half ? 0.6 : 1)) return; const k = g.asking.k, a = g.sit.goal && !s.id ? runBrain(P, P.runner(u.R), k) : k === 'caught' ? (s.id === 'r3-tagup' ? 'go' : 'back') : k === 'hit' ? (s.c ? (s.c.stay ? 'back' : 'go') : RUN[s.id]) : s.id === 'b-first' ? (s.two ? 'go' : null) : null; if (a) g.act(a); return; }
   if (u.U !== undefined && s.free && !g.call) { const y = P.ifly ? 'infieldfly' : P.dead === 'balk' ? 'balk' : null; if (y) g.act('call', y); else if (P.t > (P.hitT ?? P.windT ?? s.wait ?? 0) + 3.4) g.act('call', 'none'); return; }
   if ((u.steal || s.steal && u.R || s.third) && g.asking && g.think < think) return; bot(g, []);
 }

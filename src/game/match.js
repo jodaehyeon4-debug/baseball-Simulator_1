@@ -103,9 +103,10 @@ export class Match {
   }
   // 타석이 이어질 때: 그사이 바뀐 주자까지 옮겨 적고 다음 공으로
   on_(P, n) { if (!n) return null; const x = this.settle(P); if (x.flip || this.done) return null; this.kept = P; return { ...n, state: { ...this.st, bases: this.st.bases.map(Boolean) }, cast: this.cast() }; }
+  // 내가 주자일 때의 타구: 뛰어서 나아갈 수 있는 공이 절반쯤, 잡히는 뜬공과 땅볼이 나머지
   *running(k) {
-    const r = this.r; for (let i = 0; i < 40; i++) {
-      yield; const hit = { speed: clamp(37 + gauss(r) * 6, 18, 46), angle: clamp(10 + gauss(r) * 18, -14, 60), spray: 45 + gauss(r) * 25 }, s = this.sit({ hit: Object.assign(hit, { rpm: backspin(hit.angle) }), user: { R: 'R' + k }, tag: `${k}루 주자` }), P = newPlay({ ...s, user: undefined }, { tape: false }); P.hit(hit, HIT_AT); if (!P.primary) continue; yield* runG(P); if (P.dead === 'foul' || P.fair === 'foul') continue;
+    const r = this.r, u = r(), want = u < 0.55 ? 'go' : u < 0.75 ? 'fly' : null; for (let i = 0; i < 40; i++) {
+      yield; const hit = { speed: clamp(37 + gauss(r) * 6, 18, 46), angle: clamp(10 + gauss(r) * 18, -14, 60), spray: 45 + gauss(r) * 25 }, s = this.sit({ hit: Object.assign(hit, { rpm: backspin(hit.angle) }), user: { R: 'R' + k }, tag: `${k}루 주자` }), P = newPlay({ ...s, user: undefined }, { tape: false }); P.hit(hit, HIT_AT); if (!P.primary) continue; yield* runG(P); if (P.dead === 'foul' || P.fair === 'foul') continue; const me = P.runner('R' + k); if (want && i < 16 && (want === 'go' ? me.out || spot(P, me) <= k || P.dead : !P.flyCaught)) continue;
       const a = hit.angle; s.ask = (a < 6 ? '땅볼이에요!' : a < 18 ? '낮게 뻗는 공이에요!' : '뜬공이에요!') + ' 어떻게 할까요?'; s.goal = `${this.now()}. ${k < 3 ? '공을 보고 뛸지 정해요' : '홈으로 뛸 때를 노려요'}`; return s;
     } return this.sit({ hit: { speed: 34, angle: 9, spray: 60, rpm: 1500 }, user: { R: 'R' + k }, tag: `${k}루 주자`, ask: '어떻게 할까요?', goal: this.now() });
   }
@@ -133,7 +134,7 @@ export class Match {
     return { title: J.title, why: J.stars < 3 ? J.why : '', good: J.stars >= 2, v: P.dead === 'home_run' ? 5 : safe ? 2.6 + 0.3 * B_.touched + 0.4 * P.result.runs : 0 };
   }
   ran(P, g) {
-    const r = P.runner(g.sit.user.R), o = P.log.find((e) => e.k === 'out' && e.who === r.id), k = r.k; if (P.dead === 'home_run') return { title: '홈런이에요! 천천히 홈으로 들어와요', good: true, v: 1 }; if (o) return { title: o.base ? `${BASE_KO[o.base]}에서 아웃` : '아웃', why: outWhy(P, o), good: false, v: 0 };
+    const r = P.runner(g.sit.user.R), o = P.log.find((e) => e.k === 'out' && e.who === r.id), k = r.k; if (P.dead === 'home_run') return { title: '홈런이에요! 천천히 홈으로 들어와요', good: true, v: 1 }; if (o && o.how === 'force' && g.decs?.[0]?.a === 'go' && !P.flyCaught) return { title: `${BASE_KO[o.base]}에서 아웃. 그래도 잘 뛰었어요`, sub: '뒤 주자에게 밀려서 꼭 뛰어야 하는 상황이었어요', good: null, v: 0 }; if (o) return { title: o.base ? `${BASE_KO[o.base]}에서 아웃` : '아웃', why: outWhy(P, o), good: false, v: 0 };
     if (P.outs >= 3) return { title: '세 번째 아웃. 공격이 끝났어요', good: null, v: 0 }; if (r.done) return { title: '홈에 들어왔어요! 한 점!', good: true, v: 2.4 }; const w = spot(P, r); return w > k ? { title: `${BASE_KO[w]}까지 갔어요`, good: true, v: 1 } : { title: `${jo(BASE_KO[k], '을/를')} 지켰어요`, good: null, v: 0 };
   }
   stolen(P, g) {
