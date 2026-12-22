@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { picture } from './pic.js';
 import { groundH } from '../sim/ground.js';
-import { BASE, RUBBER_FRONT, MOUND_CENTER, MOUND_R, GRASS_ARC, HOME_CIRCLE, CUTOUT, PATH_HALF } from '../play/field.js';
+import { BASE, RUBBER_FRONT, MOUND_CENTER, MOUND_R, GRASS_ARC, HOME_CIRCLE, CUTOUT, PATH_HALF, perimeterRadius } from '../play/field.js';
 
 const S2 = Math.SQRT1_2, MX = MOUND_CENTER * S2, FX = RUBBER_FRONT * S2;
 export { groundH };
@@ -107,14 +107,20 @@ export function dirtDist(x, y) {
 // 선과 매트가 있는 곳까지의 거리. 1루 쪽과 3루 쪽이 같은 모양이라 한쪽만 적음: [x0, y0, x1, y1] 네모
 const LINES = [[1.6, 0, 98, 0.08], [13.6, -1, 27.5, 0], [21.2, -6.2, 27.6, -4.5], [6.5, -10, 8.3, -8.2]], box = ([a, b, c, d], x, y) => len(max(a - x, x - c, 0), max(b - y, y - d, 0));
 const lineDist = (x, y) => LINES.reduce((m, b) => min(m, box(b, x, y), box(b, y, x)), min(len(x - 0.3, y - 0.3) - 4.2, len(x - MX, y - MX) - 3));
+// 담장까지의 거리(밖은 0). 셰이더가 읽는 그림(edge.png)과 0.3m 안에서 같음
+let ring = null;
+export function wallDist(x, y) {
+  if (len(x, y) >= perimeterRadius(x, y)) return 0; ring ||= Array.from({ length: 720 }, (_, i) => { const a = (i / 360) * Math.PI, c = Math.cos(a), s = Math.sin(a), r = perimeterRadius(c, s); return [r * c, r * s]; });
+  let m = 1e9; for (const [a, b] of ring) { const u = a - x, v = b - y, q = u * u + v * v; if (q < m) m = q; } return Math.sqrt(m);
+}
 // 칸(한가운데 x, y, 반지름 r)에 필요한 셰이더. 풀은 흙에서 1.2m까지 조금 어둡고, 경계는 0.2m쯤 들쭉날쭉하므로 그만큼 넉넉하게 봄
-const kindOf = (x, y, r, edge) => { if (lineDist(x, y) < r + 0.7) return ALL; const e = edge(x, y, r), d = dirtDist(x, y); return e - r < 6 ? GSE : d - r > 1.36 ? G : d + r < -0.5 ? S : GS; };
+const kindOf = (x, y, r) => { if (lineDist(x, y) < r + 0.7) return ALL; const d = dirtDist(x, y); return wallDist(x, y) - r < 6.5 ? GSE : d - r > 1.36 ? G : d + r < -0.5 ? S : GS; };
 
 // 큰 칸부터 시작해 섞인 곳만 네 조각으로 나눔. 마운드는 볼록하므로 촘촘하게. 이웃한 칸의 점을 빠짐없이 이어 틈이 생기지 않음
-export function patches(edge) {
+export function patches() {
   const U = 0.16, X0 = -60, N = 2048, L = [], P = [], I = KINDS.map(() => []), at = new Map(), key = (i, j) => i * 4096 + j, pos = (i) => X0 + i * U;
   const cut = (i, j, n) => {
-    const h = (n * U) / 2, x = pos(i) + h, y = pos(j) + h, r = h * Math.SQRT2, hill = len(max(abs(x - MX) - h, 0), max(abs(y - MX) - h, 0)) < MOUND_R + 0.02, k = kindOf(x, y, r, edge);
+    const h = (n * U) / 2, x = pos(i) + h, y = pos(j) + h, r = h * Math.SQRT2, hill = len(max(abs(x - MX) - h, 0), max(abs(y - MX) - h, 0)) < MOUND_R + 0.02, k = kindOf(x, y, r);
     if (n === 1 || !hill && (k === G || n <= (k === GSE ? 32 : 16))) return [[i, j, n, k]]; const m = n / 2, R = [cut(i, j, m), cut(i + m, j, m), cut(i, j + m, m), cut(i + m, j + m, m)];
     return !hill && R.every((q) => q.length === 1 && q[0][3] === R[0][0][3]) ? [[i, j, n, R[0][0][3]]] : R.flat();
   };
@@ -124,18 +130,11 @@ export function patches(edge) {
   for (const [i, j, n, k] of L) { const o = []; side(i, j, n, 0, o); side(i + n, j, 0, n, o); side(i + n, j + n, -n, 0, o); side(i, j + n, 0, -n, o); if (o.length === 4) I[k].push(o[0], o[1], o[2], o[0], o[2], o[3]); else { const c = dot(i + n / 2, j + n / 2); o.forEach((v, q) => I[k].push(c, v, o[(q + 1) % o.length])); } }
   return { P, I };
 }
-function mesh3(edge) {
-  const { P: Q, I } = patches(edge), n = Q.length / 2, P = new Float32Array(n * 3), N = new Float32Array(n * 3), e = 0.05, g = new THREE.BufferGeometry();
+function grid() {
+  const { P: Q, I } = patches(), n = Q.length / 2, P = new Float32Array(n * 3), N = new Float32Array(n * 3), e = 0.05, g = new THREE.BufferGeometry();
   for (let k = 0; k < n; k++) { const x = Q[k * 2], y = Q[k * 2 + 1], gx = (groundH(x + e, y) - groundH(x - e, y)) / (2 * e), gy = (groundH(x, y + e) - groundH(x, y - e)) / (2 * e), l = len(gx, 1, gy); P.set([x, groundH(x, y), -y], k * 3); N.set([-gx / l, 1 / l, gy / l], k * 3); }
   let a = 0; I.forEach((L, k) => { if (L.length) g.addGroup(a, L.length, k); a += L.length; }); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(I.flat()); return g;
 }
-// 담장까지의 거리 그림(edge.png)에서 칸 안의 가장 작은 값을 어림함(16m에서 멈춘 값)
-function edgeReader(t) {
-  const c = document.createElement('canvas'), W = (c.width = t.image.width), H = (c.height = t.image.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(t.image, 0, 0); const D = g.getImageData(0, 0, W, H).data;
-  const at = (x, y) => D[(min(H - 1, max(0, Math.floor(((y + 60) / 260) * H))) * W + min(W - 1, max(0, Math.floor(((x + 60) / 260) * W)))) * 4] / 15.94;
-  return (x, y, r) => { let m = at(x, y); if (m > 15.8) { const h = r * 0.7071; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) m = min(m, at(x + i * h, y + j * h)); return m > 15.8 ? 16 + r / 2 : m; } return m; };
-}
-
 // 넓은 얼룩으로 한 번 더 겹치는 그림: 같은 그림을 작게 줄여 가볍게 읽음
 function small(t, n = 512) { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.translate(0, t.flipY ? 0 : n); g.scale(1, t.flipY ? 1 : -1); g.drawImage(t.image, 0, 0, n, n); const k = new THREE.CanvasTexture(c); k.colorSpace = t.colorSpace; k.wrapS = k.wrapT = THREE.RepeatWrapping; return k; }
 
@@ -151,6 +150,6 @@ export async function makeTurf({ base, quality = 2, u }) {
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directDiffuse*=gSun; if(uSel.y>.5) reflectedLight.directDiffuse+=diffuseColor.rgb*RECIPROCAL_PI*uSunC*gDusk*max(0.,dot(gN,uSun)); reflectedLight.indirectDiffuse+=diffuseColor.rgb*RECIPROCAL_PI*mix(uGndL,uSkyL,gN.y*.5+.5)*gAO;')
       .replace('#include <opaque_fragment>', 'outgoingLight=mix(uFog,outgoingLight,exp(-vVD/uFogD));\n#include <opaque_fragment>');
   }; return m; };
-  const mesh = new THREE.Mesh(mesh3(edgeReader(tEdge)), KINDS.map(make)); mesh.receiveShadow = true; mesh.name = 'turf'; mesh.matrixAutoUpdate = false; const group = new THREE.Group(); group.add(mesh);
+  const mesh = new THREE.Mesh(grid(), KINDS.map(make)); mesh.receiveShadow = true; mesh.name = 'turf'; mesh.matrixAutoUpdate = false; const group = new THREE.Group(); group.add(mesh);
   return { group, mesh, U, groundH, sharp: [tGrass, tDirt, tDet] };
 }
