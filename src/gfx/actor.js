@@ -26,8 +26,10 @@ class Seam {
   static gap(A, B, o, out) { q1.fromArray(B.q, o).conjugate(); q2.fromArray(A.q, o).multiply(q1); const k = q2.w < 0 ? -1 : 1, s = Math.hypot(q2.x, q2.y, q2.z), a = s > 1e-6 ? (2 * Math.atan2(s, q2.w * k) * k) / s : 2 * k; return out.set(q2.x * a, q2.y * a, q2.z * a); }
   // last, prev: 마지막 두 장의 자세, dt: 그 사이 시간. now, was: 새 동작이 그 두 때에 하고 있었을 자세
   // cap: 관절마다 넘지 않을 빠르기(rad/s). 크게 달라지는 관절은 이음매를 조금 더 길게 잡아서, 뛰던 몸이 한순간에 꺾이지 않게 함
-  start(last, prev, dt, now, was, T, cap = null) {
-    const { n, x, v } = this; this.t = 0; this.dur = T; this.on = true; const k = dt > 1e-4 ? 1 / dt : 0;
+  // rest: 동작을 마치고 가만히 서는 자세로 돌아갈 때. 깊이 숙인 몸이 벌떡 서지 않게, 가장 많이 달라지는 관절에 맞춰 온몸을 함께 천천히 돌려보냄
+  start(last, prev, dt, now, was, T, cap = null, rest = false) {
+    const { n, x, v } = this; if (rest && cap) { let m = T; for (let i = 0; i < n; i++) m = Math.max(m, (1.9 * Seam.gap(last, now, i * 4, c1).length()) / (cap[i] * 0.42)); T = Math.min(0.72, m); }
+    this.t = 0; this.dur = T; this.on = true; const k = dt > 1e-4 ? 1 / dt : 0;
     for (let i = 0; i < n; i++) {
       const a = Seam.gap(last, now, i * 4, c1), l = a.length(), b = Seam.gap(prev, was, i * 4, c2); if (l > 2.4 && a.dot(b) < 0) b.addScaledVector(a, (2 * Math.PI) / l); b.subVectors(a, b).multiplyScalar(k).clampLength(0, 26);
       const Ti = cap ? Math.max(T, Math.min(0.36, (1.9 * l) / cap[i])) : T; if (Ti > this.dur) this.dur = Ti; this.T[i] = Ti; a.toArray(x, i * 3); b.toArray(v, i * 3);
@@ -186,7 +188,7 @@ export class Actor {
     const { T, P } = this;
     this.source(dt, T);
     const lr = this.lastRoot, st = this.stride, r = this.ldt > 0 ? dt / this.ldt : 1;
-    if (this.pend && !this.first) { const v = { x: lr.x + st.x * r, y: lr.y + st.y * r, yaw: lr.yaw + st.yaw * r }; this.rebase(this.last, v); this.rebase(this.prev, v); this.seam.start(this.last, this.prev, this.ldt, this.back(dt, this.B1), this.back(dt + this.ldt, this.B2), this.pend, /^(Swing|Bunt|Take|Pitch)/.test(this.act?.name || '') ? null : (CAPS ||= Float32Array.from(this.def.names, (n) => (/^(root|pelvis|spine|chest|neck|head)/.test(n) ? 6 : 13)))); }                 // 달리던 몸이 한 장 멈칫하지 않도록, 뿌리가 하던 대로 나아간 만큼은 어긋남으로 세지 않음
+    if (this.pend && !this.first) { const v = { x: lr.x + st.x * r, y: lr.y + st.y * r, yaw: lr.yaw + st.yaw * r }; this.rebase(this.last, v); this.rebase(this.prev, v); this.seam.start(this.last, this.prev, this.ldt, this.back(dt, this.B1), this.back(dt + this.ldt, this.B2), this.pend, /^(Swing|Bunt|Take|Pitch)/.test(this.act?.name || '') ? null : (CAPS ||= Float32Array.from(this.def.names, (n) => (/^(root|pelvis|spine|chest|neck|head)/.test(n) ? 6 : 13))), !this.act && this.mode.startsWith('base')); }                 // 달리던 몸이 한 장 멈칫하지 않도록, 뿌리가 하던 대로 나아간 만큼은 어긋남으로 세지 않음
     else if (dt > 0) { st.x = clamp(this.x - lr.x, -12 * dt, 12 * dt); st.y = clamp(this.y - lr.y, -12 * dt, 12 * dt); st.yaw = clamp(wrap(this.yaw - lr.yaw), -16 * dt, 16 * dt); }
     const first = this.first; if (first) { this.seam.on = false; this.first = false; this.feet.reset(); this.rt = 9; this.ro.set(0, 0, 0); for (const L of this.limb) L.on = false; } this.pend = 0;
     P.copy(T); this.seam.apply(P, dt);
