@@ -76,16 +76,24 @@ def catmull(P, n=8, closed=False):
     return np.array(out)
 
 
-def mesh(fn, lo, hi, h):
+def mesh(fn, lo, hi, h, block=8, slack=1.7):
+    """등고면 메시. 먼저 성긴 칸으로 표면이 지나갈 만한 곳만 골라 촘촘히 계산"""
     lo, hi = np.asarray(lo, float), np.asarray(hi, float)
-    n = np.ceil((hi - lo) / h).astype(int) + 1
-    ax = [lo[i] + np.arange(n[i]) * h for i in range(3)]
-    D = np.empty(n, np.float32)
-    # 메모리를 아끼려 얇게 나눠 계산
-    Y, Z = np.meshgrid(ax[1], ax[2], indexing='ij')
-    for i in range(n[0]):
-        P = np.stack([np.full_like(Y, ax[0][i]), Y, Z], -1)
-        D[i] = fn(P)
+    nb = np.ceil((hi - lo) / (h * block)).astype(int)
+    n = nb * block + 1
+    c = np.stack(np.meshgrid(*[lo[i] + (np.arange(nb[i]) + 0.5) * h * block for i in range(3)], indexing='ij'), -1)
+    dc = fn(c.reshape(-1, 3)).reshape(nb)
+    D = np.repeat(np.repeat(np.repeat(dc, block, 0), block, 1), block, 2).astype(np.float32)
+    D = np.pad(D, ((0, 1), (0, 1), (0, 1)), mode='edge')
+    near = np.argwhere(np.abs(dc) < h * block * 0.87 * slack)
+    o = np.arange(block + 1)
+    O = np.stack(np.meshgrid(o, o, o, indexing='ij'), -1).reshape(-1, 3)
+    for k in range(0, len(near), 256):
+        idx = near[k:k + 256, None] * block + O[None]
+        P = lo + idx * h
+        d = fn(P.reshape(-1, 3))
+        q = idx.reshape(-1, 3)
+        D[q[:, 0], q[:, 1], q[:, 2]] = d
     v, f, _, _ = marching_cubes(D, 0.0, spacing=(h, h, h))
     return v + lo, f[:, ::-1]
 
@@ -106,3 +114,34 @@ def project(fn, p, it=4):
         d = fn(p)
         p = p - grad(fn, p) * np.clip(d, -0.004, 0.004)[:, None]
     return p
+
+
+def poly2(x, y, pts):
+    """2D 다각형까지의 부호 거리(안쪽 음수)"""
+    pts = np.asarray(pts, float)
+    d = np.full(x.shape, 1e9)
+    s = np.ones(x.shape)
+    n = len(pts)
+    for i in range(n):
+        a, b = pts[i], pts[i - 1]
+        ex, ey = b[0] - a[0], b[1] - a[1]
+        wx, wy = x - a[0], y - a[1]
+        t = np.clip((wx * ex + wy * ey) / (ex * ex + ey * ey + 1e-15), 0, 1)
+        bx, by = wx - ex * t, wy - ey * t
+        d = np.minimum(d, bx * bx + by * by)
+        c1, c2, c3 = y >= a[1], y < b[1], ex * wy > ey * wx
+        s = np.where((c1 & c2 & c3) | (~c1 & ~c2 & ~c3), -s, s)
+    return s * np.sqrt(d)
+
+
+def plate(d2, h, t, rnd=0.0):
+    """2D 거리 d2와 높이 h로 두께 2t인 판(모서리 둥글게)"""
+    a, b = d2 + rnd, np.abs(h) - (t - rnd)
+    return np.minimum(np.maximum(a, b), 0) + np.hypot(np.maximum(a, 0), np.maximum(b, 0)) - rnd
+
+
+def seg2(x, y, a, b):
+    ex, ey = b[0] - a[0], b[1] - a[1]
+    wx, wy = x - a[0], y - a[1]
+    t = np.clip((wx * ex + wy * ey) / (ex * ex + ey * ey + 1e-15), 0, 1)
+    return np.hypot(wx - ex * t, wy - ey * t)

@@ -55,7 +55,8 @@ def setup(face=0):
     keep = [k for k, g in enumerate(B.fgrp) if g == 'body']
     v, f, fu, src = bl.sub_mesh(B.v, B.faces, B.fuv, keep)
     body = bl.mesh_obj('Body', v, f)
-    global SRC_NECK, SRC_ARM
+    global SRC_NECK, SRC_ARM, SRC_HEAD
+    SRC_HEAD = W[:, ix['head']][src]
     SRC_NECK = (W[:, ix['neck']] + W[:, ix['head']])[src]
     SRC_ARM = W[:, [ix[n] for n in ix if n.startswith(('fore', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky', 'uparm'))]].sum(1)[src]
     return B, bones, W, ix, body
@@ -71,7 +72,7 @@ def trim_collider(body, zlo, zhi):
     bm.free()
 
 
-def cloth_from_body(body, inflate, smooth_it, cuts, region=None):
+def cloth_from_body(body, inflate, smooth_it, cuts, region=None, quads=2000):
     """몸 메시 복사 → 부드럽게 → 부풀림 → 자르기"""
     ob = body.copy()
     ob.data = body.data.copy()
@@ -102,14 +103,42 @@ def cloth_from_body(body, inflate, smooth_it, cuts, region=None):
                 v.co += no * (k * 0.9 - h)
     for c in cuts:
         iso_cut(bm, c)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0008)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.004)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    smooth_loops(bm, 14)
     bm.to_mesh(ob.data)
     bm.free()
+    even(ob, quads)
     return ob
 
 
-def simulate(ob, body, pin, frames, shrink, tension=12, bending=0.4, mass=0.25, dist=0.004, gravity=1.0, quality=6):
+def smooth_loops(bm, it):
+    """테두리 선을 매끈하게"""
+    B = [(v, [e.other_vert(v) for e in v.link_edges if e.is_boundary]) for v in bm.verts if v.is_boundary]
+    B = [(v, n) for v, n in B if len(n) == 2]
+    for i in range(it):
+        new = [(v, v.co * 0.5 + (n[0].co + n[1].co) * 0.25) for v, n in B]
+        for v, c in new:
+            v.co = c
+
+
+def even(ob, n):
+    """고른 네모 그물로 다시 짬(QuadriFlow). 몸 메시의 촘촘한 곳(유두·배꼽)이 천에 남지 않게"""
+    bpy.context.view_layer.objects.active = ob
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    ob.select_set(True)
+    r = bpy.ops.object.quadriflow_remesh(use_mesh_symmetry=False, use_preserve_sharp=False, use_preserve_boundary=True, smooth_normals=False, mode='FACES', target_faces=n, seed=1)
+    print('quadriflow', r, len(ob.data.vertices), 'quads', sum(len(p.vertices) == 4 for p in ob.data.polygons), '/', len(ob.data.polygons))
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    smooth_loops(bm, 6)
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+def simulate(ob, body, pin, frames, shrink, tension=12, bending=0.4, mass=0.25, dist=0.004, gravity=1.0, quality=6, extra=()):
     sub = ob.modifiers.new('sub', 'SUBSURF')
     sub.levels = 1
     bpy.context.view_layer.objects.active = ob
@@ -122,9 +151,10 @@ def simulate(ob, body, pin, frames, shrink, tension=12, bending=0.4, mass=0.25, 
     w = np.array([pin(p) for p in v0])
     for i in np.nonzero(w > 0.001)[0]:
         vg.add([int(i)], float(w[i]), 'REPLACE')
-    cm = body.modifiers.new('col', 'COLLISION')
-    body.collision.thickness_outer = 0.003
-    body.collision.cloth_friction = 12
+    for o in (body, *extra):
+        o.modifiers.new('col', 'COLLISION')
+        o.collision.thickness_outer = 0.003
+        o.collision.cloth_friction = 12
     c = ob.modifiers.new('cloth', 'CLOTH')
     s = c.settings
     s.quality = quality
@@ -142,7 +172,9 @@ def simulate(ob, body, pin, frames, shrink, tension=12, bending=0.4, mass=0.25, 
     s.use_dynamic_mesh = False
     c.collision_settings.distance_min = dist
     c.collision_settings.collision_quality = 2
-    c.collision_settings.use_self_collision = False
+    c.collision_settings.use_self_collision = True
+    c.collision_settings.self_distance_min = 0.0035
+    c.collision_settings.self_friction = 3
     sc = bpy.context.scene
     sc.frame_start, sc.frame_end = 1, frames
     c.point_cache.frame_start, c.point_cache.frame_end = 1, frames
@@ -154,8 +186,52 @@ def simulate(ob, body, pin, frames, shrink, tension=12, bending=0.4, mass=0.25, 
     ev.data.vertices.foreach_get('co', hv)
     hv = hv.reshape(-1, 3)
     hf = [tuple(p.vertices) for p in ob.data.polygons]
+    hv = relax(hv, hf, v0, body, 3)
     return dict(lo_v=hv[:lo_n], lo_f=np.array([list(f) + [-1] * (4 - len(f)) if len(f) <= 4 else list(f)[:4] for f in lo_f]), lo_poly=lo_f,
                 hi_v=hv, hi_f=np.array([list(f) for f in hf]), src=lo_v, hi0=v0)
+
+
+def relax(v, f, v0, body, it, lam=0.5):
+    """뾰족하게 접힌 곳을 풀어 줌(테두리는 고정). 몸을 뚫은 점은 밖으로"""
+    f = np.array(f)
+    E = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 3]], f[:, [3, 0]]])
+    key = np.sort(E, 1)
+    u, cnt = np.unique(key, axis=0, return_counts=True)
+    edge = np.zeros(len(v), bool)
+    edge[u[cnt == 1].ravel()] = True
+    deg = np.bincount(u.ravel(), minlength=len(v)).astype(float)
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    T = BVHTree.FromBMesh(bm)
+    bm.free()
+    # 늘어난 정도가 심한 곳(접힌 곳)일수록 세게
+    for i in range(it):
+        s = np.zeros_like(v)
+        for a, b in ((0, 1), (1, 0)):
+            np.add.at(s, u[:, a], v[u[:, b]])
+        m = s / deg[:, None]
+        L = np.linalg.norm(m - v, axis=1)
+        k = np.clip(L / 0.0012, 0.25, 1.0) * lam
+        k[edge] = 0
+        v = v + (m - v) * k[:, None]
+    for i in range(len(v)):
+        co, no, j, d = T.find_nearest(Vector(v[i]))
+        if co is not None and d < 0.05:
+            h = (Vector(v[i]) - co).dot(no)
+            if h < 0.0025:
+                v[i] += np.array(no) * (0.0025 - h)
+    return v
+
+
+def shoes_mesh():
+    """바짓단이 걸릴 신발(양발)"""
+    import gear, sdf
+    S = gear.Shoe()
+    lo, hi, h = S.box
+    v, f = sdf.mesh(S.upper, (lo[0], lo[1], -0.012), hi, 0.006)
+    a = bl.mesh_obj('ShoeL', v, f)
+    b = bl.mesh_obj('ShoeR', v * [-1, 1, 1], f[:, ::-1])
+    return a, b
 
 
 def jersey(B, bones, W, ix, body):
@@ -165,7 +241,7 @@ def jersey(B, bones, W, ix, body):
     waist = b['pelvis']['head'][2] + 0.045
 
     def region(p, i):
-        if p.z < waist - 0.09 or SRC_NECK[i] > 0.93 or p.z > 1.66:
+        if p.z < waist - 0.09 or SRC_HEAD[i] > 0.35 or p.z > 1.625:
             return False
         for s in 'lr':
             sh, el = b[f'uparm_{s}']['head'], b[f'fore_{s}']['head']
@@ -183,16 +259,15 @@ def jersey(B, bones, W, ix, body):
         k += 0.012 * min(1, r / 0.10)
         return k
 
+    NA = np.radians([0, 10, 22, 38, 58, 80, 100, 120, 140, 160, 180])
+    NZ = np.array([1.450, 1.458, 1.479, 1.506, 1.542, 1.573, 1.585, 1.574, 1.548, 1.520, 1.509])
+
     def neck_cut(p):
-        q = np.array(p) - (nb + np.array([0, 0.002, -0.02]))
-        al = q @ ax
-        rad = q - al * ax
-        a = np.arctan2(rad[0], -rad[1])                        # 0 = 앞
-        r = np.linalg.norm(rad)
-        R = 0.079 + 0.030 * np.exp(-(a / 0.42) ** 2) - 0.004 * np.cos(a)     # 앞은 V자로 조금 깊게
-        if al < -0.10:
+        """목둘레 선 아래면 양수. 앞은 둥근 V, 옆과 뒤는 목 밑동을 따라감"""
+        x, y = p[0], p[1] - 0.005
+        if np.hypot(x, y) > 0.20 or p[2] < 1.38:
             return 1.0
-        return (r - R) * 1.0
+        return float(np.interp(abs(np.arctan2(x, -y)), NA, NZ)) - p[2]
 
     def sleeve(s):
         sh, el = b[f'uparm_{s}']['head'], b[f'fore_{s}']['head']
@@ -212,8 +287,8 @@ def jersey(B, bones, W, ix, body):
         if p[2] < waist + 0.004:
             q = 1.0
         c = neck_cut(Vector(p))
-        if c < 0.012 and p[2] > 1.42:
-            q = max(q, 1.0 - max(0, c) / 0.012 * 0.6)
+        if c < 0.016 and p[2] > 1.42:
+            q = max(q, 1.0 - max(0, c) / 0.016 * 0.5)
         return q
     return ob, pin
 
@@ -230,30 +305,31 @@ def pants(B, bones, W, ix, body):
         k = 0.007
         kn = b['shin_l']['head'][2]
         k += 0.010 * np.exp(-((p.z - (kn - 0.17)) / 0.13) ** 2)            # 종아리 아래로 갈수록 헐렁
-        k += 0.013 * max(0, 1 - max(0, p.z - ank) / 0.22)
+        k += 0.021 * max(0, 1 - max(0, p.z - ank) / 0.20) ** 1.3
         k += 0.006 * np.exp(-((p.z - (kn + 0.18)) / 0.12) ** 2)
         k *= 0.35 + 0.65 * min(1, max(0, waist - p.z) / 0.06)
         return k
-    ob = cloth_from_body(body, infl, 16, [lambda p: waist - p.z, lambda p: p.z - (ank + 0.012)], region)
+    ob = cloth_from_body(body, infl, 16, [lambda p: waist - p.z, lambda p: p.z - (ank + 0.006 + 0.10 * max(-0.05, min(0.06, p.y + 0.01)) * -1)], region, 1500)
 
     def pin(p):
         if p[2] > waist - 0.028:
             return 1.0
-        return 0.0
+        return max(0.0, 1.0 - max(0.0, p[2] - ank - 0.030) / 0.035)
     return ob, pin
 
 
 if __name__ == '__main__':
     which, out = sys.argv[1], sys.argv[2]
     B, bones, W, ix, body = setup()
+    n = int(sys.argv[3]) if len(sys.argv) > 3 else 30
     if which == 'jersey':
         ob, pin = jersey(B, bones, W, ix, body)
         trim_collider(body, 0.9, 1.62)
-        r = simulate(ob, body, pin, int(sys.argv[3]) if len(sys.argv) > 3 else 30, shrink=-0.075, tension=9, bending=0.2, mass=0.30, quality=4)
+        r = simulate(ob, body, pin, n, shrink=-0.055, tension=10, bending=1.0, mass=0.30, quality=4)
     else:
         ob, pin = pants(B, bones, W, ix, body)
-        trim_collider(body, 0.02, 1.12)
-        r = simulate(ob, body, pin, int(sys.argv[3]) if len(sys.argv) > 3 else 30, shrink=-0.06, tension=11, bending=0.4, mass=0.36, quality=4)
+        trim_collider(body, 0.10, 1.12)
+        r = simulate(ob, body, pin, n, shrink=-0.035, tension=12, bending=1.6, mass=0.36, quality=4, extra=shoes_mesh())
     poly = r.pop('lo_poly')
     np.savez(out, **r, lo_poly=np.array([np.array(p) for p in poly], dtype=object))
     print(which, 'lo', len(r['lo_v']), 'hi', len(r['hi_v']), 'moved', float(np.linalg.norm(r['hi_v'] - r['hi0'], axis=1).max()))
