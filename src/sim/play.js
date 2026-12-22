@@ -86,9 +86,14 @@ export class Play {
     if (f.act || this.phase !== 'live') return; const n = f.no, J = f.job, w = this.t - (this.hitT ?? this.t); let b = n > 6 ? 'ReadyOF' : 'Ready';
     if (f === this.holder) b = 'Set'; else if (this.ball.mode === 'live' && this.ball.batted && !this.landed && f.speed < 2.6 && (J?.k === 'ball' && J.c?.air && dist(f.p, J.c.root) < 1.6 || this.user.F === n && !this.auto && this.guide?.air && dist(f.p, this.guide.at) < 1.8)) b = 'TrackFly'; else if (J?.k === 'base' && J.base && w > 0.45 && f.speed < 0.8 && dist(f.p, BAG[J.base]) < 1.4 && this.due(J.base)) b = 'Target'; else if (w > 0.9 && !f.grab && (J?.k === 'rest' || this.primary !== n && J?.k !== 'ball') || this.dead) b = 'Idle'; f.base = b;
   }
+  // 플레이가 끝나면 베이스에 선 주자와 몸이 겹치지 않게 한 걸음 물러남
+  giveRoom(f, me) {
+    if (me || f.grab || f.throwing || f.act && f.act.t < (CUT[f.act.name] ?? 0) + 0.25) return; const r = this.R.find((r) => !r.done && dist(r.b.p, f.p) < 0.86); if (!r) return;
+    const dx = f.x - r.b.x, dy = f.y - r.b.y, d = Math.hypot(dx, dy) || 1; if (f.act) f.stop(0.34); f.go(f.x + dx / d * 0.75, f.y + dy / d * 0.75, { v: 1.5, face: yawOf(-dx, -dy), shuffle: 9 });
+  }
   due(k) { const h = this.holder?.throwing; return this.ball.thrown && this.ball.k === k || h?.k === k || this.R.some((r) => !r.out && !r.done && !r.box && (this.heading(r) === k && r.touched < k && k * B - r.s < 40 || this.mustRetouch(r) && r.k === k)); }        // 그 베이스로 공이 올 만한 일이 있나
   fielderThink(f, dt) {
-    const n = f.no, J = f.job, me = this.user.F === n; f.eye = f !== this.holder ? this.ballAt() : this.phase === 'live' || this.dead ? null : [0, 0]; if (me && !this.auto && !this.dead && n > 2 && (this.phase === 'windup' || this.phase === 'flight') && (this.sq && (n === 3 || n === 5) || this.R.some((r) => r.steal && r.aim > r.k * B + 6))) { this.userField(f, dt); return; } if (this.phase !== 'live' || this.t < (f.readyAt || 0) || this.dead) return; if (f.act?.hold && !f.throwing && f.act.t >= f.act.dur - 0.02) f.stop(0.35); if (f.grab || f.throwing || f.busy(0.02) && f !== this.holder) return;
+    const n = f.no, J = f.job, me = this.user.F === n; f.eye = f !== this.holder ? this.ballAt() : this.phase === 'live' || this.dead ? null : [0, 0]; if (me && !this.auto && !this.dead && n > 2 && (this.phase === 'windup' || this.phase === 'flight') && (this.sq && (n === 3 || n === 5) || this.R.some((r) => r.steal && r.aim > r.k * B + 6))) { this.userField(f, dt); return; } if (this.phase === 'over') this.giveRoom(f, me); if (this.phase !== 'live' || this.t < (f.readyAt || 0) || this.dead) return; if (f.act?.hold && !f.throwing && f.act.t >= f.act.dur - 0.02) f.stop(0.35); if (f.grab || f.throwing || f.busy(0.02) && f !== this.holder) return;
     if (f === this.holder) return this.holdThink(f, dt, me);
     if (me && !this.auto) { this.userField(f, dt); return; } if (!J) return;
     if (J.k === 'ball') {
@@ -361,7 +366,13 @@ export class Play {
     const h = this.state.half === 'bottom' ? [16, -9.5] : [-9.5, 16];
     if (!r.free && r.off !== null && Math.abs(r.v) > 1.4) { // 아웃된 타자는 달리던 쪽으로 힘을 빼며 더 가다가 더그아웃 쪽으로 휘어 감
       const g = Math.sign(r.v), v = Math.max(0, Math.abs(r.v) - 4.4 * dt), y = (r.veer ??= yawOf(r.d[0] * g, r.d[1] * g)) + clamp(wrap(yawOf(h[0] - b.x, h[1] - b.y) - (r.veer ?? 0)), -0.8 * dt, 0.8 * dt); r.veer = y; r.v = g * v; b.vx = Math.sin(y) * v; b.vy = -Math.cos(y) * v; b.x += b.vx * dt; b.y += b.vy * dt; b.turn(y, dt, 8); return; }
-    r.free = true; b.acc = 4.5; b.base = 'Idle'; b.go(...h, { v: 2.3 }); b.want = null; b.step(dt, this.t);
+    r.free = true; b.acc = 4.5; b.base = 'Idle'; b.go(...this.around(b, h), { v: 2.3 }); b.want = null; b.step(dt, this.t);
+  }
+  // 걸어 나가는 길을 막고 선 사람이 있으면 옆으로 비켜 돌아감
+  around(b, to) {
+    const L = Math.hypot(to[0] - b.x, to[1] - b.y) || 1, d = [(to[0] - b.x) / L, (to[1] - b.y) / L]; let near = 1.7, w = null;
+    for (const o of [...Object.values(this.F), ...Object.values(this.U)]) { const x = o.x - b.x, y = o.y - b.y, fw = x * d[0] + y * d[1], sd = y * d[0] - x * d[1]; if (fw > -0.2 && fw < near && Math.abs(sd) < 0.8) { near = fw; w = [o, sd > 0 ? -1 : 1]; } }
+    return w ? [w[0].x + (d[0] * 0.25 - d[1] * w[1]) * 1.0, w[0].y + (d[1] * 0.25 + d[0] * w[1]) * 1.0] : to;
   }
   batRunOK(r, k) { return this.phase === 'live' || this.phase === 'steal'; }
   close(r, k) { // 접전인가: 공이 그 베이스로 오고 있거나 와 있음
