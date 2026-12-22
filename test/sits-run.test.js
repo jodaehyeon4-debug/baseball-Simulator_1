@@ -1,7 +1,8 @@
 // 주자와 심판의 상황: 옳게 고르면 별 셋, 반대로 고르면 별이 줄고 까닭을 알려 주는지
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkSits, makeGame, playOut, deal, byId } from './headless.js';
+import { checkSits } from './checks.js';
+import { makeGame, playOut, deal, byId } from './headless.js';
 
 checkSits(test, ['R', 'U']);
 

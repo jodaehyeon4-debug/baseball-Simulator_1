@@ -1,7 +1,8 @@
 // 내야수와 외야수의 상황: 옳게 고르면 별 셋, 엉뚱하게 고르면 별이 줄고 까닭을 알려 주는지
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkSits, makeGame, playOut } from './headless.js';
+import { checkSits } from './checks.js';
+import { makeGame, playOut } from './headless.js';
 
 checkSits(test, ['SS', '1B', '2B', '3B', 'CF', 'LF', 'RF']);
 

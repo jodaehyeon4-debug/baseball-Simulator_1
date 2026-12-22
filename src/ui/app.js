@@ -147,7 +147,11 @@ export class App {
   // ── 매 프레임 ──
   frame(dt) { if (this.run) return this.game.frame(dt); if (this.pins) this.aside(); this.back.frame(dt); if (this.pins) this.place(); }
   // 자리 설명이 가리지 않는 쪽으로 경기장을 밀어 둠(가로 화면은 왼쪽, 세로 화면은 위쪽)
-  aside() { this.stage.w > this.stage.h ? this.back.side(-0.15) : this.back.side(0, -0.19); }
+  // 지도는 설명 판과 위쪽 단추가 가리지 않는 곳에 들어오게 맞춤
+  aside() {
+    const { w, h } = this.stage; if (w > h) { this.back.side(-0.15); return; } this.back.side(0); const o = this.back.o, k = w + '/' + h, q = (s) => this.root.querySelector('.map ' + s); if (!o || o.boxK === k) return;
+    const a = q('.bar'), b = q('.spot'); if (a && b) { o.boxK = k; o.box = [a.offsetTop + a.offsetHeight + 38, b.offsetTop - 12]; }
+  }
   place() {
     const cam = this.stage.cam, W = this.stage.w, H = this.stage.h; for (const [t, e] of this.pins) { const b = this.back.body(t); if (!b) { e.hidden = true; continue; } V.set(b.x, (b.h || 0) + (t === '2' ? 1.5 : 2.15), -b.y).project(cam); const x = (V.x * 0.5 + 0.5) * W, y = (0.5 - V.y * 0.5) * H; e.style.transform = `translate(${x.toFixed(1)}px,${Math.max(112, y).toFixed(1)}px) translate(${e.classList.contains('l') ? 'calc(-100% - 1px)' : e.classList.contains('r') ? '1px' : '-50%'},-100%)`; }
   }

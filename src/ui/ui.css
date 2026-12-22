@@ -117,12 +117,14 @@ button:focus-visible { outline: 3px solid var(--team); outline-offset: 3px; }
 
 /* 세워서 볼 때(휴대 전화, 태블릿): 위는 경기, 아래는 글 */
 @media (max-aspect-ratio: 1/1) {
-  .res, .res.box { left: 0; top: auto; width: auto; height: 60vh; box-shadow: 0 -1px 0 var(--line); animation-name: rise; } .res .in { padding: 22px 24px 10px; } .res .foot { padding: 12px 24px 18px; }
+  .half { grid-template-columns: minmax(0, 1fr) auto; padding: 80px 18px 28px; gap: 2px 14px; } .half h2 { font-size: 60px; } .half p { font-size: 22px; margin: 0; } .half .line { grid-column: 1 / -1; grid-row: 3; justify-self: stretch; width: 100%; margin-top: 16px; } .half button { grid-column: 2; }
+  .wire, .live .bat { left: 14px; bottom: 92px; } .wire { max-width: calc(100vw - 28px); } .wire p.last { font-size: 19px; padding: 9px 16px 10px 20px; } .wire p.last b { font-size: 21px; } .live > button { right: 14px; bottom: 26px; }
+  .res, .res.box { left: 0; top: auto; width: auto; min-height: 44vh; max-height: 74vh; box-shadow: 0 -1px 0 var(--line); animation-name: rise; } .res .in { padding: 22px 24px 10px; } .res .foot { padding: 12px 24px 18px; }
   .brief { grid-template-columns: 1fr; gap: 18px; padding: 90px 24px 28px; } .brief .now { justify-content: flex-start; } .brief .now svg { order: -1; }
 }
 @media (max-width: 700px) and (max-aspect-ratio: 1/1) {
   .top { left: 10px; right: 10px; top: 10px; grid-template-columns: 1fr auto; gap: 10px; } .bug { zoom: min(.8, calc((100vw - 126px) / 380px)); justify-self: start; } .menu { width: 46px; height: 46px; } .top .tm { grid-row: 2; grid-column: 1 / -1; } .cue { max-width: 100%; font-size: 17px; }
-  #hud:has(.pad[hidden]) .acts { bottom: 24px; } .pad { right: 50%; margin-right: calc(var(--s) * -118px); bottom: 14px; } .acts, .acts.near { right: 12px; left: 12px; bottom: 268px; justify-content: center; } .act { min-width: 0; padding: 0 16px; font-size: 21px; } .calls { left: 12px; right: 12px; } .calls .act { min-width: 0; flex: 1; font-size: 28px; padding: 0 8px; }
+  #hud:has(.pad[hidden]) .acts { bottom: 24px; } .pad { right: 50%; margin-right: calc(var(--s) * -118px); bottom: 14px; } .acts, .acts.near { right: 12px; left: 12px; bottom: 268px; justify-content: center; } .act { min-width: 0; padding: 0 16px; font-size: 21px; } .acts:not(.pick, .alone):has(> .act:only-child) { left: auto; right: 10px; bottom: 26px; } .acts:not(.pick, .alone) > .act:only-child { padding: 0 11px; font-size: 20px; } .acts:has(> .act:nth-child(4)) { flex-wrap: wrap; gap: 8px; } .acts > .act:nth-child(-n + 4):has(~ .act:nth-child(4)), .acts > .act:nth-child(4) { flex: 1; height: 50px; padding: 0 4px; font-size: 18px; line-height: 50px; } .acts > .act:nth-child(5) { flex: 1 0 100%; } .acts.pick, .acts.pick.near { left: 14px; right: 14px; bottom: 34px; gap: 12px; } .acts.pick .act { flex: 1; min-width: 0; padding: 0 6px; height: 80px; line-height: 80px; font-size: 26px; } .calls { left: 12px; right: 12px; } .calls .act { min-width: 0; flex: 1; font-size: 28px; padding: 0 8px; }
 }
 @keyframes rise { from { transform: translateY(60px); opacity: 0; } }
 

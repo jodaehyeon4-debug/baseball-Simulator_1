@@ -1,7 +1,8 @@
 // 투수, 포수, 타자의 상황과 연습장: 옳게 하면 별 셋이고 끝까지 가는지
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkSits, makeGame, playOut } from './headless.js';
+import { checkSits } from './checks.js';
+import { makeGame, playOut } from './headless.js';
 
 checkSits(test, ['P', 'C', 'B', 'X']);
 

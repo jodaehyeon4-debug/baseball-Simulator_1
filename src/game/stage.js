@@ -11,10 +11,16 @@ Cast.lib = { merge };
 
 export const FONTS = ['100px Yellowtail', '100px Graduate', '100px "Black Han Sans"', '600 40px "Barlow Condensed"', '700 40px "Barlow Condensed"', 'italic 800 40px "Barlow Condensed"'];
 
+// 세워 든 화면에서는 위아래를 더 넓게 봐서, 좌우가 너무 좁아 옆 사람이 잘리는 일이 없게 함. 화각(fov)은 가로로 든 화면을 기준으로 적고, 여기서 한 번만 바꿈
+export const widen = (aspect) => (aspect < 1 ? Math.min(1.45, aspect ** -0.5) : 1);
+class Lens extends THREE.PerspectiveCamera {
+  updateProjectionMatrix() { const f = this.fov, k = widen(this.aspect); if (k > 1) this.fov = 2 * THREE.MathUtils.RAD2DEG * Math.atan(Math.tan(f * THREE.MathUtils.DEG2RAD / 2) * k); super.updateProjectionMatrix(); this.fov = f; }
+}
+
 export class Stage {
   static async create({ canvas, base = 'assets/pro/', quality = 2, time = 'day', preserve = false, onProgress } = {}) {
     const S = new Stage(), step = (() => { let n = 0; return (p) => p.then((v) => { onProgress?.(++n / 5); return v; }); })(); S.quality = quality; S.base = base;
-    S.r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: preserve, powerPreference: 'high-performance', stencil: false }); S.r.shadowMap.enabled = true; S.r.shadowMap.type = THREE.PCFShadowMap; S.scene = new THREE.Scene(); S.cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.06, 1200);
+    S.r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: preserve, powerPreference: 'high-performance', stencil: false }); S.r.shadowMap.enabled = true; S.r.shadowMap.type = THREE.PCFShadowMap; S.scene = new THREE.Scene(); S.cam = new Lens(50, 16 / 9, 0.06, 1200);
     const [, clips, park] = await Promise.all([step(loadAthletes({ base, size: quality > 1 ? 2048 : 1024, aniso: quality > 1 ? 8 : 4 })), step(loadClips(base + 'anim.bin')), step(Promise.all(FONTS.map((f) => document.fonts.load(f, '홍길동 Waves 27'))).then(() => Park.load({ base, quality, times: [time] })))]);
     S.clips = clips; S.park = park; S.scene.add(park.group); S.props = await step(Props.load({ base, park })); S.scene.add(S.props.group); await step(park.setTime(time, S.r, S.scene)); S.cast = new Cast({ scene: S.scene, clips, props: S.props }); S.fx = new Fx(S.scene); return S;
   }
