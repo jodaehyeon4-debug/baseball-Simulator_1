@@ -244,7 +244,7 @@ export function simulate(p0, v0, opts = {}) {
     if (t >= nextSample) { push(); nextSample += sampleEvery; }
   }
   push();
-  return { samples, events: ev, end: { t, x: px, y: py, h: pz } };
+  return { samples, events: ev, end: { t, x: px, y: py, h: pz, v: [vx, vy, vz], w: [wx, wy, wz] } };   // v·w: 끝난 순간의 속도와 회전(담장을 넘은 공을 이어 날릴 때 씀)
 }
 
 // 한 순간의 위치(재생용 보간)

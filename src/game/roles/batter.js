@@ -14,6 +14,13 @@ export function atWindow(P, u = WIN) {
   const q = sampleAt(tr, b); P.winTr = tr; return (P.win = { t: P.pitchT0 + b, v: (q.x - q.y) * S2, h: q.h });
 }
 const batting = (P) => !P.batted && !P.d3 && !P.awarded, driving = (P) => P.o.derby && P.batted;
+// 타격 연습에서 멀리 뜬 공: 스윙을 다 보여 준 다음 카메라가 공을 뒤쫓아 담장까지 날아가고, 공이 관중석에 닿으면 그 자리에 멈춰 지켜봄. 땅볼과 파울은 타석에서 그대로 바라봄
+function chase(P, g, o) {
+  o = { ...o, q: 0.72 };                                                                 // 당겨 친 공을 볼 때도 내가 화면 끝에 잘리지 않게 카메라가 함께 돎
+  const h = P.h, up = h.speed * Math.sin(h.angle * Math.PI / 180); if (up < 9 || h.angle > 52 || Math.abs(h.spray - 45) > 50) return { ...o, f: 50 };
+  const L = P.ball.tr.past?.hits[0], b = L && P.t - P.ball.t0 > L.t ? [L.x, L.y, L.h] : g.S.cast.ballP, x = clamp((P.t - P.hitT - 0.62) / 1.15, 0, 1), e = x * x * (3 - 2 * x), D = Math.hypot(b[0], b[1]) || 1, k = Math.max(0, D - 12) / D, t = [b[0] * k, b[1] * k, Math.max(2.4 + b[2] * 0.92, L ? (L.k === 'ground' ? 14 : L.h + 2.6) : 0)], w = clamp(x * 3, 0, 1);
+  return x ? { ...o, at: o.at.map((v, i) => v + (t[i] - v) * e), b: o.b * (1 - e), r: o.r * (1 + 0.5 * w), u: o.u * (1 - w), tall: { ...o.tall, b: o.tall.b * (1 - e), u: o.tall.u * (1 - w) }, f: 50, q: undefined, m: 0.9 } : o;
+}
 
 export const Batter = {
   aim: true, pad: 'view', padWhen: (g) => !batting(g.play),
@@ -42,7 +49,7 @@ export const Batter = {
   camKey: (g) => (batting(g.play) || driving(g.play) ? 'bat' : 'run'),
   out(g) {
     const P = g.play; if (g.sit.third) return g.dec === 'go' && P.d3 ? Runner.out(g) : g.backs.bat && !(P.kind && P.t > P.contactT + 0.36) ? boxCam(P) : (P.kind && !g.asks_.turn && (g.asks_.turn = 1, g.over_.reset()), null); const near = P.batted ? P.t - P.hitT < 0.75 : P.swung && P.t - (P.contactT ?? P.t) < 1.0, fly = driving(P) ? Math.max(34, Math.min(50, this.fov(g))) : 50;
-    const slow = P.awarded && Math.abs(P.runner('B')?.v || 0) < 0.4; if (g.backs.bat && !(P.d3 || P.awarded && !slow) || driving(P) || P.batted && !P.bunt && near) { if (!P.batted) return boxCam(P); return driving(P) || near ? boxCam(P, fly) : Runner.out(g); }
+    const slow = P.awarded && Math.abs(P.runner('B')?.v || 0) < 0.4; if (g.backs.bat && !(P.d3 || P.awarded && !slow) || driving(P) || P.batted && !P.bunt && near) { if (!P.batted) return boxCam(P); return driving(P) ? chase(P, g, boxCam(P, fly)) : near ? boxCam(P, fly) : Runner.out(g); }
     return !P.batted && batting(P) && P.swung && !P.sq && near ? { ...boxCam(P), k: 17 } : batting(P) ? null : Runner.out(g);
   },
   rate(g) { const P = g.play; if (driving(P)) return 11; return batting(P) ? (P.crossed ? 3 : 7) : P.t - P.hitT < 0.5 ? 13 : Runner.rate(g); },

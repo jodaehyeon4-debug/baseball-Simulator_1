@@ -45,7 +45,7 @@ export const Runner = {
   back(g) { return 0.10 * this.sprint(g); }, sprint(g) { const v = Math.hypot(g.body.vx, g.body.vy); return g.play.phase !== 'live' || g.asking ? 0 : clamp((v - 3) / 3, 0, 1); },
   camKey: () => 'run',
   out(g) { // 미끄러져 들어갈 때와 홈런을 치고 베이스를 돌 때는 내 뒷모습이 보임
-    const P = g.play, r = P.runner(g.sit.user.R), n = g.body?.act?.name || ''; if (r?.sl || /^Slide/.test(n)) { const k = clamp(Math.round((r.sl?.s1 ?? r.s) / B), 1, 4), t = BAG[k], f = BAG[k - 1] || BAG[4], w = r.sl?.head || n === 'SlideHead' ? BAG[k + 1] || BAG[1] : f; return { b: 2.6, r: 1.8, u: 0.02, f: 52, k: 12, x: 3.5, y: yawOf(t[0] - w[0], t[1] - w[1]), l: [t[0], t[1], 0.4] }; } if (P.dead === 'home_run' && r && !r.done) return { b: 3.3, r: 0.95, u: 0.3, f: 50, k: 2.5 };
+    const P = g.play, r = P.runner(g.sit.user.R), n = g.body?.act?.name || ''; if (r?.sl || /^(Slide|Rise)/.test(n)) { const h = /^(SlideUp|RiseHead)$/.test(n) ? clamp((g.body.act.t - 0.2) / 0.65, 0, 1) : 0, e = h * h * (3 - 2 * h), k = clamp(Math.round((r.sl?.s1 ?? r.s) / B), 1, 4), t = BAG[k], f = BAG[k - 1] || BAG[4], w = r.sl?.head || n === 'SlideHead' ? BAG[k + 1] || BAG[1] : f; return { b: 2.6 + 0.7 * e, r: 1.8, u: 0.02 + 0.22 * e, f: 52, k: 12, x: 3.5, y: yawOf(t[0] - w[0], t[1] - w[1]), l: [t[0], t[1], 0.4 + 0.72 * e] }; } if (P.dead === 'home_run' && r && !r.done) return { b: 3.3, r: 0.95, u: 0.3, f: 50, k: 2.5 };          // 미끄러진 뒤 일어나면 카메라도 따라 올라가 얼굴까지 담음
     if (g.sit.user.R === 'B' && (!P.batted && !P.d3 && !P.awarded && (!P.crossed || !P.kind) || P.batted && !P.bunt && P.t - P.hitT < 0.75)) return boxCam(P);
     return g.backs.run ? { b: 3.1, r: 0.8, u: 0.45, f: g.sit.steal && P.phase !== 'live' ? 34 : P.phase === 'live' ? 58 : 46, k: 6 } : null;
   },

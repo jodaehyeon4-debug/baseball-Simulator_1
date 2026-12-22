@@ -19,7 +19,7 @@ const throwBP = (s, i) => { const o = s.opt || {}, r = rng(s.seed * 17 + i * 101
 const EASE = { early: ['조금 빨랐어요', '공이 오기를 조금 더 기다려요'], late: ['조금 늦었어요', '공이 손을 떠나면 바로 준비해요'], aim: ['방망이가 비켜 갔어요', '공이 오는 자리를 끝까지 봐요'], under: ['공 아래를 휘둘렀어요', '방망이를 조금 더 높게 대요'], over: ['공 위를 휘둘렀어요', '방망이를 조금 더 낮게 대요'] };
 // 공 하나의 결과: 홈런·안타성·파울·헛스윙·지켜봄
 function swingOf(P) {
-  const D = P.drive, v = Math.round((P.h?.speed || 0) * 3.6); if (D?.hr) return { k: 'hr', d: D.d, v, say: ['홈런!', `${Math.round(D.d)}m, 시속 ${v}km`], good: true };
+  const D = P.drive, v = Math.round((P.h?.speed || 0) * 3.6); if (D?.hr) return { k: 'hr', d: D.d, v, say: [D.far ? '장외 홈런!' : '홈런!', `${D.sign ? '전광판을 맞혔어요! ' : ''}${Math.round(D.d)}m, 시속 ${v}km`], good: true };
   if (D && D.fair === 'fair') return { k: 'fair', d: D.d, v, say: [`${Math.round(D.d)}m`, D.d > 85 ? `담장 앞까지 날아갔어요 · 시속 ${v}km` : P.h.angle < 6 ? `땅볼이에요. 공의 아래쪽을 맞혀 봐요` : P.h.angle > 42 ? `높이 떴어요. 공의 가운데를 맞혀 봐요` : `잘 맞은 타구예요 · 시속 ${v}km`], good: D.d > 60 };
   if (D) return { k: 'foul', d: 0, v, say: ['파울', (EASE[P.contact?.why] || ['', '라인 밖으로 나갔어요'])[1]] }; if (P.truth?.swung) return { k: 'miss', d: 0, v: 0, say: EASE[P.contact?.why] || ['헛스윙', '공을 끝까지 봐요'], bad: true }; return { k: 'take', d: 0, v: 0, say: P.truth?.zone ? ['지켜봤어요', '칠 수 있는 공이었어요'] : ['잘 참았어요', '존을 벗어난 공이에요'], good: !P.truth?.zone };
 }

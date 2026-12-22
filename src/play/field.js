@@ -64,6 +64,24 @@ export function perimeterRadius(x, y) {
 
 export const isFair = (x, y) => x >= 0 && y >= 0;
 
+// 파울 지역의 벽: 홈 바로 뒤에서 시작해 두 폴대까지 가는 두 줄 [x, y, 벽을 따라 잰 거리]
+const SIDES = [(a) => a >= 225, (a) => a >= 90 && a <= 225].map((on, i) => {
+  const L = PERIM.map(([a, r]) => [a < 0 ? a + 360 : a, r]).filter(([a]) => on(a)).sort((p, q) => (i ? q[0] - p[0] : p[0] - q[0])).map(([a, r]) => [r * Math.cos((a * Math.PI) / 180), r * Math.sin((a * Math.PI) / 180), 0]);
+  for (let k = 1; k < L.length; k++) L[k][2] = L[k - 1][2] + Math.hypot(L[k][0] - L[k - 1][0], L[k][1] - L[k - 1][1]);
+  return L;
+});
+// 파울 지역 벽 바깥의 자리: [벽에서 떨어진 거리, 홈 바로 뒤에서 벽을 따라 잰 거리]
+export function foulLine(x, y) {
+  let d = 1e9, s = 0;
+  const L = SIDES[x > y ? 0 : 1];
+  for (let k = 1; k < L.length; k++) {
+    const [ax, ay, as] = L[k - 1], [bx, by, bs] = L[k], ux = bx - ax, uy = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * ux + (y - ay) * uy) / (ux * ux + uy * uy || 1)));
+    const e = Math.hypot(x - ax - ux * t, y - ay - uy * t);
+    if (e < d) { d = e; s = as + (bs - as) * t; }
+  }
+  return [d, s];
+}
+
 // 땅 종류: 'grass' | 'dirt' | 'track' | 'outside'
 export function surfaceAt(x, y) {
   const r = Math.hypot(x, y);

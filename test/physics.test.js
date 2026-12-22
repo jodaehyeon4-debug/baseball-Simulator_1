@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { simulate, launch, aimPitch, fairFoulInput, SURFACE, R } from '../src/play/physics.js';
-import { surfaceAt } from '../src/play/field.js';
+import { surfaceAt, wallRadius, perimeterRadius } from '../src/play/field.js';
+import { beyond, below } from '../src/play/stands.js';
 import { fairFoul } from '../src/rules.js';
 
 test('땅 종류: 마운드·홈 주변은 흙, 외야는 잔디, 담장 앞은 트랙', () => {
@@ -118,4 +119,22 @@ test('너클볼은 씨앗마다 다른 곳으로 흔들림(같은 씨앗이면 �
 });
 test('이퓨스는 아주 느려서 홈까지 0.7초 넘게 걸림', () => {
   assert.ok(breakOf('eephus').real.t > 0.7);
+});
+
+test('담장과 그물을 넘은 공은 공중에 멈추지 않고 관중석이나 땅에 떨어져 멈춤', () => {
+  let n = 0, seat = 0, sign = 0;
+  for (let i = 0; i < 90; i++) {
+    const foul = i % 3 === 2, L = launch({ speed: 36 + (i % 7) * 2.4, angle: foul ? 40 + (i % 5) * 7 : 20 + (i % 9) * 2, spray: foul ? (i % 2 ? -14 - i : 104 + i) : 4 + ((i * 17) % 83), rpm: 2100 });
+    const tr = simulate(L.p0, L.v0, { spin: L.spin, maxT: 11 }), E = tr.events; if (!E.overFence && !E.outOfPlay && !E.hitPole) continue;
+    const from = { ...tr.end }, P = beyond(tr); n++; seat += P.hits.some((h) => h.k === 'seat'); sign += P.sign;
+    assert.equal(beyond(tr), P, '두 번 불러도 한 번만 이어짐'); assert.ok(P.rest > from.t && P.rest - from.t < 14.9, '멈춤'); assert.ok(P.hits.length < 25, `너무 많이 부딪힘 ${i}: ${P.hits.length}`); assert.ok(P.carry >= Math.hypot(from.x, from.y) - 0.5, '비거리');
+    for (let k = 1; k < tr.samples.length; k++) { const a = tr.samples[k - 1], b = tr.samples[k]; assert.ok(b.t >= a.t); assert.ok(Math.hypot(b.x - a.x, b.y - a.y, b.h - a.h) < 0.75, `순간 이동 ${i}`); }
+    const e = tr.end; assert.ok(e.h - below(e.x, e.y, e.h).z < 0.12, `공중에 멈춤 ${i}: ${e.h.toFixed(1)}m`);
+  }
+  assert.ok(n > 40 && seat > 15, `${n} ${seat} ${sign}`);
+});
+test('관중석 높이: 앞줄은 담장 높이, 뒤로 갈수록 높아지고, 그 너머는 땅', () => {
+  const at = (th, d) => { const r = wallRadius(th) + d, a = (th * Math.PI) / 180; return below(r * Math.cos(a), r * Math.sin(a)); };
+  assert.equal(at(20, 0.3).z, 3); assert.ok(at(20, 11).z > at(20, 4).z + 2); assert.equal(at(20, 20).k, 'ground'); assert.equal(at(45, 3.6).z, 9.5); assert.equal(at(45, -3).z, 0);
+  const r = perimeterRadius(-10, -10); assert.ok(r > 10); assert.equal(below(-24, -24).k, 'roof'); assert.equal(below(-24, -24, 6).k, 'seat');
 });
