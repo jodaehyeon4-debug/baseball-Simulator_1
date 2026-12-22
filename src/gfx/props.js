@@ -1,7 +1,8 @@
 // 소품: 베이스·홈플레이트·투수판·공·떨어지는 지점 표시. 좌표는 경기장(x = 1루 쪽, y = 3루 쪽).
 import * as THREE from 'three';
 import { BASE, RUBBER_FRONT } from '../play/field.js';
-import { loadTex, dataTex, noiseTex } from './park.js';
+import { loadTex, noiseTex } from './park.js';
+import { picture } from './pic.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), S2 = Math.SQRT1_2;
 export const BAG = 0.4572;          // 베이스 한 변(2024년 KBO 확대 베이스 18인치)
@@ -53,7 +54,7 @@ export class Props {
     P.bags = {}; for (const [k, [x, y]] of Object.entries(BAGS)) { const m = new THREE.Mesh(bag, mat); m.position.set(x, 0, -y); m.castShadow = m.receiveShadow = true; P.bags[k] = m; P.group.add(m); }
     P.plate = new THREE.Mesh(plateGeo(), white(0.5, { vc: true })); P.plate.receiveShadow = true; P.plate.position.y = 0.002; P.group.add(P.plate);
     const rb = new THREE.Mesh(new THREE.BoxGeometry(0.6096, 0.03, 0.1524), white(0.55)), c = (RUBBER_FRONT + 0.0762) * S2; rb.position.set(c, gH(c, c) - 0.004, -c); rb.rotation.y = -Math.PI / 4; rb.receiveShadow = rb.castShadow = true; P.rubber = rb; P.group.add(rb);
-    const [bc, bn] = await Promise.all([loadTex(base + 'ball_c.webp', { repeatX: true, aniso: 4 }), dataTex(base + 'ball_n.webp', { repeat: true, aniso: 4 })]);
+    const [bc, bn] = await Promise.all([loadTex(base + 'ball_c.webp', { repeatX: true, aniso: 4 }), picture(base + 'ball_n.webp', { repeat: true, aniso: 4 })]);
     P.ballGeo = new THREE.SphereGeometry(BALL_R, 40, 28); P.ballMat = new THREE.MeshStandardMaterial({ map: bc, normalMap: bn, roughness: 0.58, envMapIntensity: 1 }); P.ballMat.normalScale.set(1, 1);
     P.ball = P.newBall(); P.group.add(P.ball); return P;
   }

@@ -308,7 +308,7 @@ export class Play {
 
   // ── 판정 ──
   out(who, how, by, base = 0, o = {}) {
-    const r = this.runner(who); if (r) { if (r.out || r.done) return; r.out = true; r.outT = this.t; r.outHow = how; r.keep = how === 'force' || how === 'batter_before_first' ? base : 0; }
+    if (this.outs >= 3) return; const r = this.runner(who); if (r) { if (r.out || r.done) return; r.out = true; r.outT = this.t; r.outHow = how; r.keep = how === 'force' || how === 'batter_before_first' ? base : 0; }
     if (this.retired.includes(who)) return; this.retired.push(who); this.outs++; this.ev.push({ t: this.t, type: 'out', who: who === 'B' ? 'B' : +who[1], how: how === 'infield_fly' ? 'fly' : how }); this.say('out', { who, how, by, base, outs: this.outs, ...o }); if (this.outs >= 3) this.endAt = this.t + 1.6; for (const q of this.R) q.think = 0;
   }
   judgeFair(at, air) { const E = this.ball.tr.events, tb = this.t - this.ball.t0, f = {}; if (E.hitPole && tb >= E.hitPole.t) f.hitPole = true; if (E.firstLand && tb >= E.firstLand.t) f.firstLand = [E.firstLand.x, E.firstLand.y]; if (E.passedBase && tb >= E.passedBase.t) f.passedBase = E.passedBase.side; if (E.hitBase && tb >= E.hitBase.t) f.hitBase = true; if (at) { if (air && !f.firstLand) f.touchedInAir = at; else f.touchedAt = at; } if (E.settled && tb >= E.settled.t) f.settled = [E.settled.x, E.settled.y]; this.fair = R.fairFoul(f); this.fairWhy = f; this.say(this.fair, { why: f }); return this.fair; }

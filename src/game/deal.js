@@ -19,11 +19,11 @@ export const all = (g) => { let x; do x = g.next(); while (!x.done); return x.va
 export function* runG(p, max = 25) { const end = p.t + max; let i = 0; while (p.phase !== 'over' && p.t < end) { p.step(1 / 60); if (++i % 45 === 0) yield; } return p; }
 // 타구 고르기. to: 잡을 선수, kind: 타구 종류, slack: [최소, 최대] 여유(초), test(play): 더 볼 조건
 export const dealHit = (...a) => all(dealHitG(...a));
-export function* dealHitG(s, { to, kind = 'ground', slack = [0.15, 1.3], spray, speed, angle, test, tries = 60, strict = false }, r = rng(s.seed || 1)) {
+export function* dealHitG(s, { to, kind = 'ground', slack = [0.15, 1.3], spray, speed, angle, far, test, tries = 60, strict = false }, r = rng(s.seed || 1)) { // far: 야수가 달려갈 거리(m)
   const K = RANGE[kind], S = spray || SPRAY[to] || [10, 80], pick = (a) => a[0] + (a[1] - a[0]) * r(); let best = null;
   for (let i = 0; i < tries; i++) {
     yield; const hit = { speed: pick(speed || K.speed), angle: pick(angle || K.angle), spray: pick(S), rpm: K.rpm }, p = newPlay({ ...s, user: undefined }, { tape: false }); p.hit(hit, HIT_AT); if (p.primary !== to) continue; const c = p.catchPlan; if (!c || c.dive || c.slack < slack[0] - 0.4) continue;
-    const need = c.t - p.t, run = Math.hypot(c.root[0] - p.F[to].x, c.root[1] - p.F[to].y), q = Math.abs(run - (kind === 'fly' || kind === 'deep' ? 9 : 3.2)) + (kind === 'ground' && c.q[2] > 0.5 ? 3 : 0); if (need < 0.6) continue;
+    const need = c.t - p.t, run = Math.hypot(c.root[0] - p.F[to].x, c.root[1] - p.F[to].y), q = Math.abs(run - (far ?? (kind === 'fly' || kind === 'deep' ? 9 : 3.2))) + (kind === 'ground' && c.q[2] > 0.5 ? 3 : 0); if (need < 0.6) continue;
     if (test) { let g = p; if (s.pitch) g = yield* ghostG({ ...s, hit }); else yield* runG(p); if (!test(g)) continue; } if (!best || q < best.q) best = { hit, q }; if (q < 1.6) break;
   }
   return best ? best.hit : strict ? null : { speed: K.speed[0], angle: (K.angle[0] + K.angle[1]) / 2, spray: (S[0] + S[1]) / 2, rpm: K.rpm };
@@ -55,12 +55,14 @@ export function* dealWithG(s, { to, tries = 40, ok, q = s, ...x }, r) {
 }
 
 // 접전 만들기: 그 베이스에서 공과 발이 닿는 때의 차이(공 − 발, 초. +면 발이 먼저)가 바라는 값이 되도록 주자의 빠르기를 맞춤
+const DEEP = { 4: [16, 40], 5: [62, 82], 6: [56, 76] };
 export const dealRace = (...a) => all(dealRaceG(...a));
 export function* dealRaceG(s, { base = 1, who = 'B', gap = 0.08, tries = 24, ...q }, r = rng(s.seed || 1)) {
-  for (let i = 0; i < tries; i++) {
-    const hit = q.pitch ? null : yield* dealHitG(s, { slack: [-0.1, 1.5], ...q, to: Array.isArray(q.to || (q.to = [6, 5, 4, 6])) ? q.to[Math.floor(r() * q.to.length)] : q.to, kind: q.kind || 'slow', strict: true, tries: 12 }, r); if (!q.pitch && !hit) continue; const t = { ...s, hit: hit || undefined, pitch: q.pitch || s.pitch, o: { ...s.o, speed: { ...s.o?.speed } } }; let v = who === 'B' ? 7.7 : 7.9, best = null; if (hit) t.o.delay = 0.05 + r() * 0.1;
+  for (let i = 0; i < tries; i++) { // 1루의 접전은 야수가 멀리 달려가 잡는 땅볼에서 나옴
+    const to = Array.isArray(q.to || (q.to = [6, 5, 4, 6])) ? q.to[Math.floor(r() * q.to.length)] : q.to, deep = base === 1 && !q.kind ? { far: 7.5, spray: DEEP[to], kind: r() < 0.6 ? 'slow' : 'ground' } : { kind: q.kind || 'slow' };
+    const hit = q.pitch ? null : yield* dealHitG(s, { slack: [-0.1, 1.5], ...q, to, ...deep, strict: true, tries: 12 }, r); if (!q.pitch && !hit) continue; const t = { ...s, hit: hit || undefined, pitch: q.pitch || s.pitch, o: { ...s.o, speed: { ...s.o?.speed } } }; let v = who === 'B' ? 7.7 : 7.9, best = null; if (hit) t.o.delay = 0.05 + r() * 0.1;
     for (let k = 0; k < 9; k++) { // 태그는 주자를 기다렸다가 하므로, 태그한 때가 아니라 공이 온 때를 보고 고침
-      yield; t.o.speed[who] = v; const p = yield* ghostG(t), x = p.races.find((e) => e.who === who && e.base === base && e.ballT); if (!x) break; let d = x.ballT - x.footT; if (!best || Math.abs(d - gap) < Math.abs(best.d - gap)) best = { v, d, delay: t.o.delay, out: x.out }; if (Math.abs(d - gap) < 0.012) break; if (x.tag && d < 0 && gap > d) { const c = p.log.filter((e) => e.k === 'catch' && e.base === base && e.thrown).pop(); if (c) d = Math.min(d, c.t + 0.14 - x.footT); } if (k < 3 && hit && Math.abs(d - gap) > 0.28) { const e = t.o.delay + (gap - d); if (e < 0.02 || e > 1.15) { if (k > 1) break; } t.o.delay = Math.max(0.02, Math.min(0.75, e)); if (k === 0) v = gap - d > 0.7 ? 8.6 : v; if (k < 2) continue; } if (Math.abs(d - gap) > 0.6) break; const T = Math.max(1.5, x.footT - (p.batted ? p.hitT : 0.7)); v = Math.max(6.7, Math.min(8.9, (v * T) / Math.max(1, T + (d - gap)))); // 발이 닿는 때를 (d − gap)만큼 옮김
+      yield; t.o.speed[who] = v; const p = yield* ghostG(t), x = p.races.find((e) => e.who === who && e.base === base && e.ballT); if (!x) break; let d = x.ballT - x.footT; if (!best || Math.abs(d - gap) < Math.abs(best.d - gap)) best = { v, d, delay: t.o.delay, out: x.out }; if (Math.abs(d - gap) < 0.012) break; if (k === 0 && deep.far && gap > d) { const u = Math.min(1, (gap - d) / 1.1); v += (8.6 - v) * u; t.o.arm = 1 - 0.16 * u; t.o.delay += 0.6 * u; continue; } if (x.tag && d < 0 && gap > d) { const c = p.log.filter((e) => e.k === 'catch' && e.base === base && e.thrown).pop(); if (c) d = Math.min(d, c.t + 0.14 - x.footT); } if (k < 3 && hit && Math.abs(d - gap) > 0.28) { const e = t.o.delay + (gap - d); if (e < 0.02 || e > 1.15) { if (k > 1) break; } t.o.delay = Math.max(0.02, Math.min(0.75, e)); if (k === 0) v = gap - d > 0.7 ? 8.6 : v; if (k < 2) continue; } if (Math.abs(d - gap) > 0.6) break; const T = Math.max(1.5, x.footT - (p.batted ? p.hitT : 0.7)); v = Math.max(6.7, Math.min(8.9, (v * T) / Math.max(1, T + (d - gap)))); // 발이 닿는 때를 (d − gap)만큼 옮김
     }
     if (best && Math.abs(best.d - gap) < (q.tol || 0.03) && best.out === gap < 0) { t.o.speed[who] = best.v; if (hit) t.o.delay = best.delay; return { hit: t.hit, pitch: t.pitch, o: t.o, gap: best.d }; }
   }

@@ -2,25 +2,20 @@
 import * as THREE from 'three';
 import { RigDef, Pose, Solver, FlatSkeleton } from './rig.js';
 import { kitMaterial, skinMaterial } from './look.js';
+import { picture } from './pic.js';
 
 let DATA = null;
 export const data = () => DATA;
 
-async function image(url) {
-  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
-  return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' });
-}
-
 export async function loadAthletes({ base = 'assets/pro/', size = 2048, aniso = 4 } = {}) {
   const [buf, ...im] = await Promise.all([
     fetch(base + 'player.bin').then((r) => r.arrayBuffer()),
-    ...['skin', 'uniform', 'gear'].flatMap((k) => ['c', 'n'].map((c) => image(`${base}${k}_${c}_${size}.webp`))),
+    ...['skin', 'uniform', 'gear'].flatMap((k) => ['c', 'n'].map((c) => picture(`${base}${k}_${c}_${size}.webp`, { srgb: c === 'c', aniso }))),
   ]);
   const hl = new DataView(buf).getUint32(4, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl)));
-  const tex = (b, srgb) => { const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso; t.needsUpdate = true; return t; };
   DATA = {
     buf, base: 8 + hl, head, def: new RigDef(head.bones), cache: new Map(),
-    tex: { skin: { c: tex(im[0], true), n: tex(im[1]) }, uniform: { c: tex(im[2], true), n: tex(im[3]) }, gear: { c: tex(im[4], true), n: tex(im[5]) } },
+    tex: { skin: { c: im[0], n: im[1] }, uniform: { c: im[2], n: im[3] }, gear: { c: im[4], n: im[5] } },
   };
   return DATA;
 }

@@ -6,7 +6,7 @@ import { ALL, byId, deal, makeGame, playAce } from '../../test/headless.js'; imp
 
 const OUT = fileURLToPath(new URL('../../src/game/deals.js', import.meta.url)), trim = (o) => JSON.parse(JSON.stringify(o, (k, v) => (typeof v === 'number' ? +v.toFixed(5) : v)));
 function make(id, lv, k) { // k번째 후보. 옳게 골랐을 때 별 셋이 아니면 버림
-  const s = byId(id), seed = 1000 + lv * 5000 + k * 7, raw = rawDeal(s, seed, lv); if (!raw || (s.rounds ? raw.length < 3 || raw.some((x) => !x || 'hit' in x && !x.hit) : 'hit' in raw && !raw.hit)) return null;
+  const s = byId(id), seed = 1000 + lv * 5000 + k * 7, raw = rawDeal(s, seed, lv); if (!raw || (s.rounds ? raw.length < 3 || raw.some((x) => !x || x.hit === null) : raw.hit === null)) return null;
   const e = { s: seed, v: trim(raw) }; for (const l of byLevel(s) ? [lv] : [0, 1, 2]) for (const f of [0.1, 0.8]) { const o = playAce(makeGame({ level: l }), deal(s, { level: l, set: e }), { think: Math.max(0.3, f * THINK[l]) }); if (!o.done || o.res.stars !== 3) return null; } return e;
 }
 if (process.argv[2] === 'worker') { process.on('message', ([id, lv, k]) => { let e = null; try { e = make(id, lv, k); } catch (x) { console.error(id, x.message); } process.send([id, lv, k, e]); }); process.send('ready'); }

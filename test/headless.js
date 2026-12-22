@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { Game } from '../src/game/game.js';
 import { atWindow } from '../src/game/roles/batter.js';
 import { deal, byId, ALL } from '../src/game/sits/index.js';
+import { Match } from '../src/game/match.js';
+import assert from 'node:assert/strict';
 
 const none = () => {}, hush = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'pad' ? { show: none, big: none, select: none, dots: none, time: none, e: { hidden: true } } : none), set: (t, k, v) => ((t[k] = v), true) });
 export function makeGame({ level = 1 } = {}) {
@@ -53,3 +55,29 @@ export function ace(g, st, think = 0.3) {
   if ((u.steal || s.steal && u.R || s.third) && g.asking && g.think < think) return; bot(g, []);
 }
 export function playAce(g, d, { think, max = 240 } = {}) { let res = null; g.onResult = (r) => { res = r; }; g.load(d); g.act('start'); const st = {}; let t = 0; while (t < max && g.mode !== 'result') { if (g.mode === 'replay' || g.mode === 'verdict') g.act('skip'); ace(g, st, think); g.frame(1 / 60); t += 1 / 60; } return { res, done: g.mode === 'result', t }; }
+
+// 상황마다 검사 하나: 옳게 고르면 별 셋이고, 결과 화면에 제목과 까닭이 있어야 한다
+export function checkSits(test, roles, { seed = 5, level = 1 } = {}) {
+  for (const s of ALL.filter((x) => roles.includes(x.role))) test(`${s.id} ${s.title}`, () => {
+    const g = makeGame({ level }), r = playAce(g, deal(s, { seed, level }), { think: 0.6 }); assert.ok(r.done, '결과 화면까지 가지 못함'); assert.equal(r.res.stars, 3, r.res.title + ' / ' + r.res.why);
+    assert.ok(r.res.title?.length > 1, '제목이 없음'); assert.doesNotMatch(JSON.stringify(r.res), /undefined|NaN|\[object/, JSON.stringify(r.res).slice(0, 300));
+  });
+}
+// 내 경기 한 판을 옳게 고르는 손으로 끝까지. each(M, 이번 차례 또는 중계)마다 불림
+export function playMatch(M, { level = 1, think = 0.5, hand = ace, max = 300, turn = 150, each } = {}) {
+  const g = makeGame({ level }); let steps = 0, turns = 0; g.lag = 3;
+  while (!M.done && steps++ < max) {
+    const W = M.stepG(); let x; do x = W.next(); while (!x.done); x = x.value; each?.(M, x); if (x.over) break; if (!x.sit) continue;
+    turns++; g.M = null; const s = x.sit, A = {}; let over = false, t = 0; g.load(s); g.M = M; g.act('start'); g.mineDone = () => { g.mode = 'x'; over = true; };
+    while (t < turn && !over) { if (g.mode === 'verdict' || g.mode === 'replay') g.act('skip'); hand(g, A, think); g.frame(1 / 60); t += 1 / 60; } if (!over) throw new Error(`내 차례가 끝나지 않음: ${s.tag} ${s.goal} ${g.mode} ${g.play.phase}`); each?.(M, { after: M.after(g.play, g), sit: s });
+  }
+  return { turns, steps, result: M.done ? M.result() : null };
+}
+// 수비수로 한 판: 반 이닝마다 아웃 셋, 점수판의 합과 점수, 기록이 서로 맞는지
+export function checkMatch({ pos, seed, level }) {
+  const M = new Match({ pos, seed, level }); let half = '', outs = 0, mine = 0; const r = playMatch(M, { level, each: (M, x) => {
+    const S = M.st, k = S.inning + S.half; if (x.half || k !== half) { half = k; outs = 0; } assert.ok(S.outs >= outs && S.outs < 3, `아웃 ${outs} → ${S.outs}`); outs = S.outs; assert.equal(new Set(M.on.filter((v) => v !== null)).size, M.on.filter((v) => v !== null).length, '한 선수가 두 베이스에 있음 ' + M.on);
+    S.bases.forEach((b, i) => assert.equal(!!b, M.on[i] !== null, `주자 표시가 다름 ${S.bases} ${M.on}`)); for (const t of ['away', 'home']) assert.equal(M.runs[t].reduce((a, v) => a + (v || 0), 0), S.score[t], '점수판의 합이 다름'); if (x.after) { mine++; assert.ok(x.after.title, '플레이 뒤의 한마디가 없음'); assert.doesNotMatch(JSON.stringify([x.after.title, x.after.sub, x.after.why]), /undefined|NaN/); }
+  } });
+  assert.ok(r.result, '경기가 끝나지 않음'); assert.ok(mine >= 4, '내 차례가 너무 적음 ' + mine); assert.ok(['win', 'walkoff', 'lose', 'tie'].includes(r.result.res)); const m = r.result.my; assert.ok(m.h <= m.ab && m.ab <= m.pa, JSON.stringify(m)); assert.doesNotMatch(JSON.stringify(r.result), /undefined|NaN/);
+}

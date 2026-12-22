@@ -135,3 +135,9 @@ button:focus-visible { outline: 3px solid var(--team); outline-offset: 3px; }
 .res .acc td.b { width: 46%; padding: 7px 14px; }
 .res .acc td.b i { display: block; height: 8px; background: #ff8b2c; box-shadow: 0 0 0 1px rgba(246, 243, 234, 0.25); }
 .res .acc td:last-child { text-align: right; font: 600 20px/1 'Barlow Condensed', sans-serif; }
+
+/* 카메라 구멍과 홈 막대가 있는 휴대 전화: 가장자리에 붙은 것만 그만큼 안쪽으로 들임 */
+:root { --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); }
+.top { margin: var(--st) var(--sr) 0 var(--sl); }
+.pad, .acts:not(.pick), .skip, .live > button { translate: calc(-1 * var(--sr)) calc(-1 * var(--sb)); } .wire, .live .bat, .hintmove { translate: var(--sl) calc(-1 * var(--sb)); } .acts.pick, .calls, .sub, .lesson, .race { translate: 0 calc(-1 * var(--sb)); } .types { translate: var(--sl) var(--st); } .rtag { translate: var(--sl) 0; }
+.brief, .half { border: 0 solid transparent; border-width: 0 var(--sr) var(--sb) var(--sl); background-origin: border-box; } .res { border: 0 solid var(--ink); border-width: 0 var(--sr) var(--sb) 0; }

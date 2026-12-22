@@ -58,7 +58,7 @@ export class UmpMatch extends Match {
   }
   // 2루: 도루. 가끔은 공이 먼저 오고도 태그를 하지 않음
   *steal() {
-    const r = this.r, x = r() < 0.2, s = this.base(2, 2, { goal: `${this.now()}. 글러브가 몸에 닿는지, 발이 베이스에 닿는지 봐요`, trick: x ? 'notag' : null, o: { askWho: 'R1', noTag: x } }), d = yield* dealRaceG(s, { base: 2, who: 'R1', gap: x ? -0.2 : this.gap(), tol: 0.05, tries: 6, pitch: { type: 'four', to: [(r() - 0.5) * 0.6, 0.6 + r() * 0.5], steal: [1], jump: 0.1 + r() * 0.1 } }, r);
+    const r = this.r, x = r() < 0.2, s = this.base(2, 2, { goal: `${this.now()}. 글러브가 몸에 닿는지, 발이 베이스에 닿는지 봐요`, trick: x ? 'notag' : null, o: { askWho: 'R1', noTag: x } }), d = yield* dealRaceG(s, { base: 2, who: 'R1', gap: x ? -0.12 : this.gap(), tol: 0.05, tries: 6, pitch: { type: 'four', to: [(r() - 0.5) * 0.6, 0.6 + r() * 0.5], steal: [1], jump: 0.1 + r() * 0.1 } }, r);
     if (!d) return null; Object.assign(s, { pitch: d.pitch, o: d.o, hit: undefined }); s.judge = (P, g) => judgeCall(P, g, baseTruth('R1', 2)(P, g)); return s;
   }
   // 홈: 만루의 땅볼은 밟기만 해도 아웃, 그 밖에는 태그. 안타에 2루 주자가, 뜬공에 3루 주자가 들어오기도 함

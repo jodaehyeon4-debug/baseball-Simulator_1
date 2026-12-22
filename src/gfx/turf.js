@@ -1,5 +1,6 @@
 // 땅: 잔디 결·흙·마운드·분필 선·워닝트랙을 한 장의 그물과 셰이더로 그린다. 치수는 play/field.js.
 import * as THREE from 'three';
+import { picture } from './pic.js';
 import { groundH } from '../sim/ground.js';
 import { BASE, RUBBER_FRONT, MOUND_CENTER, MOUND_R, GRASS_ARC, HOME_CIRCLE, CUTOUT, PATH_HALF } from '../play/field.js';
 
@@ -74,8 +75,8 @@ function grid() {
 }
 
 export async function makeTurf({ base, quality = 2, u }) {
-  const { loadTex, dataTex, noiseTex } = await import('./park.js'), A = quality > 1 ? 8 : quality ? 4 : 2;
-  const [tGrass, tDirt, tDet, tShade, tEdge] = await Promise.all([loadTex(base + 'grass.webp', { repeat: true, aniso: A }), loadTex(base + 'dirt.webp', { repeat: true, aniso: A }), dataTex(base + 'ground_n.webp', { repeat: true, aniso: A }), dataTex(base + 'shade.webp', { nomip: true, flip: false }), dataTex(base + 'edge.png', { nomip: true, flip: false })]);
+  const { loadTex, noiseTex } = await import('./park.js'), A = quality > 1 ? 8 : quality ? 4 : 2;
+  const [tGrass, tDirt, tDet, tShade, tEdge] = await Promise.all([loadTex(base + 'grass.webp', { repeat: true, aniso: A }), loadTex(base + 'dirt.webp', { repeat: true, aniso: A }), picture(base + 'ground_n.webp', { repeat: true, aniso: A }), picture(base + 'shade.webp', { nomip: true, flip: false }), picture(base + 'edge.png', { nomip: true, flip: false })]);
   const U = { tGrass: { value: tGrass }, tDirt: { value: tDirt }, tDet: { value: tDet }, tShade: { value: tShade }, tEdge: { value: tEdge }, tNoise: { value: noiseTex() }, uSel: u.uSel, uFog: u.uFog, uFogD: u.uFogD, uWet: { value: 0.8 }, uSkyL: u.uSky, uGndL: u.uGnd, uSun: u.uSun, uSunC: u.uSunC };
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
   m.onBeforeCompile = (s) => {

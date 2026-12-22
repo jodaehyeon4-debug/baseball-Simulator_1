@@ -1,6 +1,7 @@
 // 야구장: 구운 관중석·지붕·조명탑·전광판, 하늘, 낮·노을·밤의 빛. 땅은 turf.js가 맡는다.
 import * as THREE from 'three';
 import { makeTurf } from './turf.js';
+import { picture } from './pic.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rad = Math.PI / 180;
 // 경기장 방위(1루 쪽 0°, 3루 쪽 90°)와 높이각 → three 방향
@@ -82,14 +83,6 @@ const loadTex = (url, o = {}) => new Promise((ok, no) => new THREE.TextureLoader
 }, undefined, () => no(new Error('못 읽음: ' + url))));
 export { loadTex };
 
-// 데이터가 담긴 그림(알파까지 그대로)
-export async function dataTex(url, o = {}) {
-  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
-  const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: o.flip === false ? 'none' : 'flipY' });
-  const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = o.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (o.repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = o.aniso || 1; if (o.nomip) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } t.needsUpdate = true; return t;
-}
-
 export const noiseTex = (() => { let t = null; return () => {
   if (t) return t; const n = 256, d = new Uint8Array(n * n * 4); let s = 12345; for (let i = 0; i < d.length; i++) { s = (s * 1664525 + 1013904223) >>> 0; d[i] = s >>> 24; }
   t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; }; })();
@@ -150,7 +143,7 @@ export class Park {
   static async load({ base = 'assets/pro/', quality = 2, times = ['day'] } = {}) {
     const P = new Park(), A = quality > 1 ? 8 : 4; P.base = base; P.quality = quality;
     const [buf, seat, sky0, turf] = await Promise.all([
-      fetch(base + 'park.bin').then((r) => { if (!r.ok) throw new Error('park.bin ' + r.status); return r.arrayBuffer(); }), dataTex(base + 'seat.webp', { srgb: true, repeat: true, aniso: A }),
+      fetch(base + 'park.bin').then((r) => { if (!r.ok) throw new Error('park.bin ' + r.status); return r.arrayBuffer(); }), picture(base + 'seat.webp', { srgb: true, repeat: true, aniso: A }),
       P.skyTex(times[0]), makeTurf({ base, quality, u: P.u }),
     ]);
     const hl = new DataView(buf).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl))), off = 8 + hl; P.head = H; P.board = new Board();

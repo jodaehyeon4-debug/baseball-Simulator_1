@@ -17,13 +17,21 @@ const seg = (id, L, v) => `<div class="seg" role="group">${L.map(([k, t]) => `<b
 // 내 경기에서만 고를 수 있는 자리: 한 경기를 심판으로 뜀
 const JUDGE = { name: '심판', text: '주심으로 볼과 스트라이크를 가리다가, 아슬아슬한 플레이가 나오면 그 베이스의 심판이 돼요.' };
 
+// 지나온 화면들. 보통은 브라우저의 '뒤로'와 함께 움직이고, 다른 페이지 안에 담겨 있을 때는(미리 보기 따위) 바깥 페이지가 넘어가지 않게 스스로만 기억함
+class Trail {
+  constructor(go) { this.go = go; this.n = 0; this.own = window.top !== window ? [] : null; if (!this.own) addEventListener('popstate', (e) => { this.n = e.state?.n || 0; go(e.state || { s: 'home' }); }); }
+  put(s) { s.n = this.n; if (this.own) this.own[this.n] = s; else history.replaceState(s, ''); }
+  add(s) { this.n++; if (!this.own) s.n = this.n, history.pushState(s, ''); else this.put(s); }
+  back() { if (!this.n) return this.go({ s: 'home' }); if (this.own) this.go(this.own[--this.n]); else history.back(); }
+}
+
 export class App {
   constructor({ root, game, hud, store, sound, stage }) {
     Object.assign(this, { root, game, hud, store, sound, stage, back: new Backdrop(game), scr: null, args: {}, run: null, held: false });
     game.onAct = (a, v) => this.act(a, v); game.onResult = (r, s) => this.result(r, s); game.onMatch = (r) => { store.match(r); }; game.onHalf = (M, X) => { const f = (X.state.inning - 1) / Math.max(1, M.N - 1); this.sky(f < 0.4 ? 'day' : f < 0.7 ? 'dusk' : 'night'); };   // 하늘이 '자동'이면 낮에 시작해 밤에 끝남
     game.onView = (b) => { store.opt.backs = b; store.save(); }; hud.nextName = () => this.nextName();
     root.addEventListener('click', (e) => this.click(e)); root.addEventListener('input', (e) => this.typed(e)); root.addEventListener('submit', (e) => { e.preventDefault(); this.go('home'); });
-    addEventListener('keydown', (e) => this.key(e), true); addEventListener('popstate', (e) => { const s = e.state || { s: 'home' }; if (this.run) this.leave(false); this.show(s.s, s.a || {}, false); });
+    addEventListener('keydown', (e) => this.key(e), true); this.trail = new Trail((s) => { if (this.run) this.leave(false); s = this.to || s; this.to = null; this.show(s.s, s.a || {}, false); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(true); }); this.dress(); this.apply();
   }
   // 저장된 설정을 게임에 옮김
@@ -34,7 +42,7 @@ export class App {
   // ── 화면 바꾸기 ──
   go(s, a = {}) { this.show(s, a, true); }
   show(s, a = {}, push = false) {
-    this.scr = s; this.args = a; this.pins = null; const f = this['s_' + s]; this.root.innerHTML = ''; this.root.hidden = false; this.root.className = 'app at-' + s; f.call(this, a); if (push) history.pushState({ s, a }, ''); else history.replaceState({ s, a }, ''); this.sound?.scene?.('menu'); const b = this.root.querySelector('[data-first]') || this.root.querySelector('nav button, .sits button'); if (this.keyed) b?.focus({ preventScroll: true });
+    this.scr = s; this.args = a; this.pins = null; const f = this['s_' + s]; this.root.innerHTML = ''; this.root.hidden = false; this.root.className = 'app at-' + s; f.call(this, a); this.trail[push ? 'add' : 'put']({ s, a }); this.sound?.scene?.('menu'); const b = this.root.querySelector('[data-first]') || this.root.querySelector('nav button, .sits button'); if (this.keyed) b?.focus({ preventScroll: true });
   }
   html(h) { this.root.appendChild(el(h)); }
   bar(t, sub = '') { return `<header class="bar"><button class="back" data-back aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h2>${t}</h2>${sub}</header>`; }
@@ -84,12 +92,12 @@ export class App {
 
   // ── 경기로 ──
   enter() { this.root.hidden = true; this.root.innerHTML = ''; this.pins = null; this.back.stop(); this.sound?.scene?.('game'); }
-  begin(run) { if (!this.run) history.pushState({ s: this.scr, a: this.args, run: 1 }, ''); this.run = run; this.hud.blink(); this.enter(); }
+  begin(run) { if (!this.run) this.trail.add({ s: this.scr, a: this.args }); this.run = run; this.hud.blink(); this.enter(); }
   // 상황 하나. L: 이어서 할 목록
   async sit(id, L, seed) { const s = byId(id); this.begin({ id, L, from: this.run?.from || { s: this.scr, a: this.args } }); this.sky('day'); this.pick ||= {}; const m = this.store.me; if (s.opts?.some((o) => o.id === 'left') && !this.pick[id]) this.pick[id] = { left: m.left ? 1 : 0 }; this.game.load(deal(s, { seed, level: this.game.level, opt: this.pick[id] })); }
   match(ump = this.run ? this.run.ump : this.at === 'U0') { const o = this.store.opt, m = this.store.me; this.begin({ match: true, ump, from: this.run?.from || { s: 'match', a: { at: ump ? 'U0' : String(m.pos) } } }); const M = ump ? new UmpMatch({ level: o.level, innings: o.innings }) : new Match({ pos: m.pos, level: o.level, left: m.left, innings: o.innings }); this.dress(); this.game.startMatch(M); }
   // 경기에서 메뉴로. pop: 뒤로 가기를 눌러서 온 것이 아니면 기록을 한 칸 되돌림
-  leave(pop = true) { const f = this.run?.from; this.run = null; this.closePause(); this.game.paused = false; this.game.quit(); if (pop) history.back(); else return f; }
+  leave(pop = true) { const from = this.run?.from; this.run = null; this.closePause(); this.game.paused = false; this.game.quit(); if (pop) { this.to = from; this.trail.back(); } }
   act(a, v) {
     const g = this.game, R = this.run; if (a === 'pause') return this.pause(); if (!R) return; if (a === 'quit') return this.leave(); if (R.match) { if (a === 'next') this.match(); return; }
     if (a === 'opt') { const [k, n] = v.split(':'), s = byId(R.id), o = s.opts.find((x) => x.id === k); ((this.pick ||= {})[R.id] ||= {})[k] = o.L[+n][0]; return g.load(deal(s, { seed: g.top.seed, level: g.level, opt: this.pick[R.id] })); }
@@ -110,13 +118,13 @@ export class App {
   // ── 누르기 ──
   click(e) {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset, st = this.store; this.sound?.ui?.(d.back !== undefined ? 'back' : 'ok'); this.keyed = e.detail === 0;
-    if (d.go) return this.go(d.go); if (d.back !== undefined) return this.home(); if (d.spot) { this.at = d.spot; this.args.at = d.spot; history.replaceState({ s: this.scr, a: this.args }, ''); this.back.o.at = d.spot; if (this.mode && POS[d.spot]) { st.set('me', { pos: +d.spot }); this.dress(); } return this.drawSpot(); }
+    if (d.go) return this.go(d.go); if (d.back !== undefined) return this.home(); if (d.spot) { this.at = d.spot; this.args.at = d.spot; this.trail.put({ s: this.scr, a: this.args }); this.back.o.at = d.spot; if (this.mode && POS[d.spot]) { st.set('me', { pos: +d.spot }); this.dress(); } return this.drawSpot(); }
     if (d.tab) { this.grp = d.tab; this.at = SPOTS[d.tab].L[d.tab === 'field' ? 5 : 0]; this.args.at = this.at; this.back.o.at = this.at; this.root.querySelectorAll('.tabs button').forEach((x) => { const on = x.dataset.tab === d.tab; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); this.drawPins(); return this.drawSpot(); }
     if (d.inn !== undefined) { this.args.k = +d.inn; return this.show('course', this.args); } if (d.sit) { const L = this.scr === 'course' ? COURSE[this.k].ids : this.scr === 'cage' ? CAGE : this.sitsAt(this.at).map((s) => s.id); return this.sit(d.sit, L); } if (d.start !== undefined) return this.match();
     if (d.set) return this.setting(d.set, d.v, b); if (d.resume !== undefined) return this.resume(); if (d.again !== undefined) { this.resume(); return this.game.again(); } if (d.quit !== undefined) return this.leave();
     if (d.wipe !== undefined) { if (d.sure) { st.wipe(); return this.show('set'); } b.dataset.sure = 1; b.textContent = '한 번 더 누르면 모두 지워져요'; b.classList.add('sure'); }
   }
-  home() { history.length > 1 && history.state && this.scr !== 'home' && this.deep !== 0 ? history.back() : this.show('home'); }
+  home() { this.trail.back(); }
   setting(k, v, b) {
     const S = this.store, val = v === 'true' ? true : v === 'false' ? false : isNaN(v) ? v : +v; if (['pos', 'left'].includes(k)) { S.set('me', { [k]: val }); this.dress(); if (k === 'pos') return this.show('me'); } else { S.set('opt', { [k]: val }); this.apply(); if (k === 'sky') this.sky(this.run ? 'day' : 'dusk'); if (k === 'sfx' || k === 'voice') this.sound?.sample?.(k); }
     b.parentNode.querySelectorAll('button').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
