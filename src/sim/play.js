@@ -47,13 +47,13 @@ export class Play {
   clipFor(h, lat = 0) { if (h < 0.62) return lat > 0.36 ? 'FieldFH' : lat < -0.34 ? 'FieldBH' : 'Field'; return h < 1.62 ? 'Receive' : h < 2.32 ? 'CatchHigh' : 'JumpCatch'; }
   // 이 선수가 공을 가장 빨리 잡을 수 있는 곳
   intercept(f, { late = 0, air = null } = {}) {
-    const b = this.ball; if (b.mode !== 'live') return null; const tb = this.t - b.t0, tr = b.tr, E = tr.events, react = Math.max(0, (f.readyAt || 0) - this.t), land = E.firstLand?.t ?? 1e9, stop = E.overFence?.t ?? E.outOfPlay?.t ?? 1e9; let dive = null, jump = null;
+    const b = this.ball; if (b.mode !== 'live') return null; const tb = this.t - b.t0, tr = b.tr, E = tr.events, react = Math.max(0, (f.readyAt || 0) - this.t), land = E.firstLand?.t ?? 1e9, stop = E.overFence?.t ?? E.outOfPlay?.t ?? 1e9; const far = this.user.F === f.no && !this.auto ? 0.46 : f.no > 6 ? 0.22 : 0.34; let dive = null, jump = null; // far: 몸을 날려서 버는 시간
     for (let s = tb + 0.1; s < tr.end.t + 6; s += 1 / 30) {
       if (s >= stop) break; const q = s <= tr.end.t ? sampleAt(tr, s) : tr.end; if (q.h > 2.62) continue; const bounced = s > land; if (air === true && bounced) break; if (air === false && !bounced) continue;
       const v = s < tr.end.t - 0.05 ? sampleAt(tr, s + 0.04) : null, vx = v ? (v.x - q.x) / 0.04 : 0, vy = v ? (v.y - q.y) / 0.04 : 0, sp = Math.hypot(vx, vy), clip = this.clipFor(q.h), g = MOVE[clip].glove, yaw = !bounced && q.h > 1.6 ? yawOf(-q.x, -q.y) : sp > 1.5 ? yawOf(-vx, -vy) : yawOf(q.x - f.x, q.y - f.y);
       const root = f.rootFor([g[0], g[1]], [q.x, q.y], yaw), need = react + f.eta(root), slack = s - tb - need;
-      if (slack >= late) { const R_ = { t: this.t + s - tb, q: [q.x, q.y, q.h], clip, root, yaw, air: !bounced, slack, sp }; if (clip !== 'JumpCatch') return R_; jump ||= R_; continue; } // 뛰어서 잡기는 다른 수가 없을 때만
-      if (s - tb - (react + Math.max(0, f.eta(root) - 0.30)) >= 0 && !dive && q.h < 1.1 && dist(root, f.p) > 1.6) dive = { t: this.t + s - tb, q: [q.x, q.y, q.h], clip: 'Dive', root, yaw, air: !bounced, slack, sp, dive: true };
+      if (slack >= late) { const R_ = { t: this.t + s - tb, q: [q.x, q.y, q.h], clip, root, yaw, air: !bounced, slack, sp }; if (clip !== 'JumpCatch') return dive && R_.t - dive.t > 0.9 ? dive : R_; jump ||= R_; continue; } // 뛰어서 잡기는 다른 수가 없을 때만
+      if (s - tb - (react + Math.max(0, f.eta(root) - far)) >= 0 && !dive && q.h < 1.25 && dist(root, f.p) > 1.6) dive = { t: this.t + s - tb, q: [q.x, q.y, q.h], clip: 'Dive', root, yaw, air: !bounced, slack, sp, dive: true };
     }
     return jump || dive;
   }
@@ -96,8 +96,9 @@ export class Play {
     else if (J.k === 'pback') { const q = this.R.some((r) => r.k >= 2 && !r.out && !r.done) ? uv(-5.5, 0) : [B * 0.5, -3]; f.go(q[0], q[1], { v: 5 }); }
     if (this.ball.mode === 'live' && !this.ball.thrown && !this.ball.pitched && this.t - this.ball.t0 > 0.15) this.tryGrab(f, 0.5);                 // 지나가던 공이 닿으면 잡음
   }
+  crowded(k) { if (this.phase !== 'live' || this.ball.thrown && this.ball.k === k || this.holder?.throwing?.k === k) return null; return this.R.find((r) => !r.out && !r.done && !r.box && Math.abs(r.s - k * B) < 5.5 && Math.abs(r.aim - k * B) < 1.5); }        // 던질 공이 없는데 주자가 들어오면 베이스를 비켜 줌
   spotFor(k, f) { // 베이스를 지킬 때 설 자리(공이 오는 쪽 모서리)
-    const q = this.ballAt(), b = BAG[k], d = dist(q, b) || 1, u = [(q[0] - b[0]) / d, (q[1] - b[1]) / d]; if (k === 4) return [b[0] + 0.55 * S2 + 0.25, b[1] + 0.55 * S2 - 0.1]; return [b[0] + u[0] * 0.30, b[1] + u[1] * 0.30];
+    const q = this.ballAt(), b = BAG[k], d = dist(q, b) || 1, u = [(q[0] - b[0]) / d, (q[1] - b[1]) / d]; if (this.crowded(k)) { const r = this.crowded(k), w = [r.b.x - b[0], r.b.y - b[1]], l = Math.hypot(...w) || 1, L = [-0.75, 0.75].map((s) => [u[0] * 0.66 - u[1] * s, u[1] * 0.66 + u[0] * s]).map((e) => [e, (e[0] * w[0] + e[1] * w[1]) / l]).sort((p, q) => p[1] - q[1])[0][0]; return [b[0] + L[0] * 1.7, b[1] + L[1] * 1.7]; } if (k === 4) return [b[0] + 0.55 * S2 + 0.25, b[1] + 0.55 * S2 - 0.1]; return [b[0] + u[0] * 0.30, b[1] + u[1] * 0.30];
   }
   // 손 닿는 곳을 지날 공이면 잡는 동작 시작
   tryGrab(f, reach, o = {}) {
@@ -284,6 +285,8 @@ export class Play {
     const b = r.b; if (r.sl) { this.slideStep(r, dt); return; } if (r.box) { b.step(dt, this.t); if (!b.busy(0.05)) { if (b.act) b.stop(0.4); r.box = false; r.free = true; } return; }
     if (b.act && !b.act.keep) { b.step(dt, this.t); if (b.busy(0.02)) return; b.stop(0.3); }
     if (!r.free && r.out && r.keep === 1 && r.id === 'B' && r.off && r.s < B + 3.4) { r.v += (r.vmax - r.v) * (1 - Math.exp(-dt / TAU)); r.s += r.v * dt; r.through = true; if (r.s >= B - 0.36) { const x = this.races.find((q) => q.who === 'B' && q.base === 1); if (x?.est) { x.footT = this.t; x.est = false; } } this.putRunner(r); b.turn(yawOf(r.d[0], r.d[1]), dt, 10); return; }
+    if (!r.free && r.keep >= 2 && !r.slid && r.v > 4.4 && r.keep * B - r.s < 8 && r.keep * B - r.s > 2.2) { // 베이스 바로 앞에서 아웃된 주자는 하던 대로 미끄러져 들어감
+      const d = r.keep * B - r.s; if (d < 3.3) { r.slid = true; r.sl = { t: 0, T: 0.62, s0: r.s, s1: r.keep * B - 0.72, head: false }; b.play('Slide', { blend: 0.14, hold: true, keep: true }); this.say('slide', { who: r.id, base: r.keep }); return; } r.s += r.v * dt; r.o += clamp(0.75 - r.o, -3 * dt, 3 * dt); this.putRunner(r); b.turn(yawOf(r.d[0], r.d[1]), dt, 8); return; }
     if (!r.free && r.off !== null && Math.abs(r.v) > 1.4) { const g = Math.sign(r.v); r.v -= g * Math.min(Math.abs(r.v), 4.4 * dt); r.s = clamp(r.s + r.v * dt, 0, 4 * B - 0.4); if (r.keep >= 2) r.o += (3.0 - r.o) * (1 - Math.exp(-dt * 2.8)); this.putRunner(r); b.turn(yawOf(r.d[0] * g, r.d[1] * g), dt, 8); return; }
     r.free = true; b.acc = 4.5; b.base = 'Idle'; b.go(...(this.state.half === 'bottom' ? [16, -9.5] : [-9.5, 16]), { v: 2.3 }); b.want = null; b.step(dt, this.t);
   }

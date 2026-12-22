@@ -6,6 +6,8 @@ import { Rigger, GRIP, SPOT } from './control.js';
 import { MOVE } from './moveinfo.js';
 import { drawDecal } from './teams.js';
 import { groundH } from '../sim/ground.js';
+import { Feet } from './feet.js';
+import { FEET, STEP } from './footinfo.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), QT = () => new THREE.Quaternion();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ss = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -60,7 +62,7 @@ export class Actor {
     this.a = new Athlete({ ...o, decal: this.decal }); this.def = this.a.def; rigger ||= new Rigger(this.def);
     this.root = this.a.root; this.x = 0; this.y = 0; this.yaw = 0; this.vx = 0; this.vy = 0; this.h = 0;
     const n = this.def.n; this.T = new Pose(this.def); this.P = this.a.pose; this.last = new Pose(this.def); this.prev = new Pose(this.def); this.B = new Pose(this.def);
-    this.seam = new Seam(n); this.lastRoot = { x: 0, y: 0, yaw: 0 }; this.ldt = 0; this.first = true; this.pend = 0;
+    this.feet = new Feet(); this.ct = 3; this.seam = new Seam(n); this.lastRoot = { x: 0, y: 0, yaw: 0 }; this.ldt = 0; this.first = true; this.pend = 0;
     this.baseName = o.base || 'Idle'; this.bt = Math.random() * 3; this.act = null; this.phase = Math.random(); this.mode = 'base'; this.lean = V(); this.lv = V();
     this.lookP = null; this.lookW = 0; this.lookY = 0; this.lookX = 0; this.reach = null; this.blinkT = 1 + Math.random() * 4; this.face = { effort: 0, shout: 0, smile: 0 };
     this.rate = 1; this.visible = true; this.fingers = { l: null, r: null };
@@ -108,8 +110,12 @@ export class Actor {
     if (Math.abs(l) > 0.75 * v && v < 4.2) { list = [[C.ShufL, 1]]; rate = clamp(v / C.ShufL.speed, 0.45, 1.35) / C.ShufL.dur; mirror = l < 0; }
     else if (f < -0.25 * v) { const w = ss(v, 1.5, 2.4); list = [[C.Walk, 1 - w], [C.Jog, w]]; rate = -(v / (C.Walk.speed * C.Walk.dur * (1 - w) + C.Jog.speed * C.Jog.dur * w)); rate = Math.max(rate, -1.9); }
     else { const a = ss(v, 1.5, 2.5), b = ss(v, 4.4, 6.6); list = [[C.Walk, 1 - a], [C.Jog, a * (1 - b)], [C.Sprint, a * b]]; let L = 0; for (const [c, w] of list) L += w * c.speed * c.dur; rate = v / L; }
-    this.phase = (((this.phase + rate * dt) % 1) + 1) % 1; let acc = 0, first = true;
-    for (const [c, w] of list) { if (w < 0.01) continue; const s = ((((this.phase + (c.foot?.l?.[0] || 0)) % 1) + 1) % 1) * c.dur; if (first) { c.sample(s, out); acc = w; first = false; } else { c.sample(s, this.B); acc += w; out.blend(this.B, w / acc); } }
+    // 두 발이 땅에 닿아 있는 구간(왼발은 0부터 dl까지, 오른발은 rs부터 dr만큼)
+    let dl = 0, dr = 0, rs = 0; const m1 = (x) => ((x % 1) + 1) % 1; for (const [c, w] of list) { const F = STEP[c.name], W = w; dl += W * m1(F.l[1] - F.l[0]); dr += W * m1(F.r[1] - F.r[0]); rs += W * m1(F.r[0] - F.l[0]); }
+    // 뛰기 시작할 때: 뒤에 있는 발로 땅을 밀며 나가도록 걸음의 처음을 맞춤
+    if (!this.mode.startsWith('loco') && v > 0.05) { const s = this.a.solver, d = (c) => { const q = s.pos(this.I['ball_' + c], t1); return (q.x * l - q.y * f) / v; }, L0 = d('l') < d('r'); this.phase = (mirror ? !L0 : L0) ? dl * 0.4 : rs + dr * 0.4; }
+    this.phase = (((this.phase + rate * dt) % 1) + 1) % 1; const cl = this.phase < dl, cr = m1(this.phase - rs) < dr; this.ct = mirror ? (cl ? 2 : 0) | (cr ? 1 : 0) : (cl ? 1 : 0) | (cr ? 2 : 0); let acc = 0, first = true;
+    for (const [c, w] of list) { if (w < 0.01) continue; const s = m1(this.phase + STEP[c.name].l[0]) * c.dur; if (first) { c.sample(s, out); acc = w; first = false; } else { c.sample(s, this.B); acc += w; out.blend(this.B, w / acc); } }
     if (mirror) this.flip(out);
     return Math.abs(l) > 0.75 * v && v < 4.2 ? (mirror ? 'R' : 'L') : f < -0.25 * v ? 'B' : 'F';
   }
@@ -130,11 +136,11 @@ export class Actor {
           } }
         A.t = end;
       }
-      c.sample(A.t, out); if (A.mirror) this.flip(out); this.mode = 'act:' + A.name; return;
+      c.sample(A.t, out); if (A.mirror) this.flip(out); this.mode = 'act:' + A.name; const f = FEET[A.name], k = f ? +f[Math.min(f.length - 1, Math.max(0, Math.round(A.t * 30)))] : /^Slide/.test(A.name) ? 0 : 3; this.ct = A.mirror ? (k & 1) << 1 | k >> 1 : k; return;
     }
     const v = Math.hypot(this.vx, this.vy); let m = 'base';
     if (v > 0.35) m = 'loco:' + this.loco(dt, out);
-    else if (HOLD[this.baseName]) { this.bt += dt; const [n, t0, w] = HOLD[this.baseName], t = t0 + Math.sin(this.bt * 1.9) * w, a = anc(n, t0); this.clips[n].sample(t, out); out.p[0] -= a[0]; out.p[1] += a[1]; m = 'base:' + this.baseName; }
+    else if (this.ct = 3, HOLD[this.baseName]) { this.bt += dt; const [n, t0, w] = HOLD[this.baseName], t = t0 + Math.sin(this.bt * 1.9) * w, a = anc(n, t0); this.clips[n].sample(t, out); out.p[0] -= a[0]; out.p[1] += a[1]; m = 'base:' + this.baseName; }
     else { this.bt += dt; const c = this.clips[this.baseName]; c.sample(c.loop ? this.bt : Math.min(this.bt, c.dur), out); m = 'base:' + this.baseName; }
     if (this.mode !== m && !this.pend) this.pend = m.startsWith('loco') && this.mode.startsWith('loco') ? 0.24 : 0.28; this.mode = m;
   }
@@ -148,15 +154,16 @@ export class Actor {
     const { T, P } = this;
     this.source(dt, T);
     if (this.pend && !this.first) { this.rebase(this.last, this.lastRoot); this.rebase(this.prev, this.lastRoot); this.seam.start(this.last, this.prev, this.ldt, T, this.pend); }
-    if (this.first) { this.seam.on = false; this.first = false; } this.pend = 0;
+    if (this.first) { this.seam.on = false; this.first = false; this.feet.reset(); } this.pend = 0;
     P.copy(T); this.seam.apply(P, dt);
     this.prev.copy(this.last); this.last.copy(P); this.lastRoot.x = this.x; this.lastRoot.y = this.y; this.lastRoot.yaw = this.yaw; this.ldt = dt || this.ldt;
     // 뿌리 놓기 + 가속 쪽으로 기울기
     this.root.position.set(this.x, this.h, -this.y); this.root.rotation.y = this.yaw;
-    if (dt > 0) { const k = 1 - Math.exp(-dt * 7), on = this.act ? 0 : 1; t1.set((this.vx - this.lv.x) / dt, (this.vy - this.lv.y) / dt, 0).clampLength(0, 8).multiplyScalar(0.022 * on); this.lv.set(this.vx, this.vy, 0); this.lean.lerp(t1, k); }
+    if (dt > 0) { const k = 1 - Math.exp(-dt * 7), on = this.act ? 0 : 1; t1.set((this.vx - this.lv.x) / dt, (this.vy - this.lv.y) / dt, 0).clampLength(0, 8).multiplyScalar(0.031 * on); this.lv.set(this.vx, this.vy, 0); this.lean.lerp(t1, k); }
     const [fx, fy] = this.dir(), lf = this.lean.x * fx + this.lean.y * fy, ll = -this.lean.x * fy + this.lean.y * fx, rig = this.a.rig;
     rig.quaternion.setFromAxisAngle(XA, -Math.PI / 2 + lf).premultiply(q1.setFromAxisAngle(V(0, 0, 1), -ll));
-    this.a.solve(); this.overlay(dt); this.a.commit();
+    if (this.a.lod < 2 || Feet.all) P.p[2] -= 0.085 * ss(this.lean.length(), 0.05, 0.22); // 힘껏 나가거나 설 때는 몸을 낮춤
+    this.a.solve(); if (this.a.lod < 2 || Feet.all) this.feet.apply(this, dt); this.overlay(dt); this.a.commit();
     if (cam && this.visible) this.detail(cam);
   }
   toBody(p, o = V()) { o.set(p[0], p[2], -p[1]); this.root.updateMatrixWorld(true); return this.a.rig.worldToLocal(o); }
