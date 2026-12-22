@@ -24,11 +24,13 @@ export class Backdrop {
   constructor(game) { this.g = game; this.S = game.S; this.kind = null; this.cur = null; this.k = 1; this.drag = 0; this.shift = [0, 0]; this.want = [0, 0]; }
   // 화면 한쪽을 글이 가릴 때 장면을 옆으로 밀어 둠(화면 너비·높이의 비율)
   side(x, y = 0) { this.want = [x, y]; }
+  // 세워 든 화면에서 장면을 담을 자리 [왼쪽, 위, 너비, 높이](비율). null이면 화면 전체
+  pane(r) { this.box = r; if (!r) this.S.pane(null); }
   show(kind, o = {}) {
     const g = this.g, was = this.kind; this.o = o; if (kind === 'play') { if (was !== 'play') this.X = null; } else if (was !== 'map' && was !== 'me' && was !== 'plate' || o.fresh || this.cast !== (o.half || 'top')) this.lineup(o.half || 'top');
     this.kind = kind; this.t = 0; this.k = was && !o.cut ? 0 : 1; if (!was) this.shift = [...this.want]; g.mode = 'idle'; this.from = this.cur && { ...this.cur }; return this;
   }
-  stop() { this.kind = null; this.cur = null; this.S.shift(); this.g.marks.clear(); this.g.marks.update(1); }
+  stop() { this.kind = null; this.cur = null; this.pane(null); this.S.shift(); this.g.marks.clear(); this.g.marks.update(1); }
   // 모두가 제자리에 선 판
   lineup(half) { const g = this.g, M = new Match({ pos: 6, level: 1, seed: 5 }); this.cast = half; M.st = { ...M.st, half, inning: 1, bases: [true, true, true] }; M.on = half === 'top' ? [6, 2, 4] : [3, 1, 7]; g.M = null; g.sit = M.sit({ wait: 1e9, order: half === 'top' ? 3 : 5, cast: { B: half === 'top' ? 3 : 5, R1: M.on[0], R2: M.on[1], R3: M.on[2] } }); g.reset(); this.S.cast.setMe(null); g.net(false); g.hud.clear(); for (let i = 0; i < 20; i++) g.play.step(1 / 30); this.S.cast.sync(0.5, this.S.cam); }
   body(tag) { const P = this.g.play; return !P ? null : tag[0] === 'U' ? P.U[tag[1]] : tag === 'B' || tag[0] === 'R' ? P.runner(tag)?.b : P.F[tag]; }
@@ -57,7 +59,7 @@ export class Backdrop {
     if (this.kind === 'play') this.playFrame(dt); else {
       g.play.step(dt); S.cast.sync(dt, S.cam); let c; if (this.kind === 'map') { const b = this.o.at && this.body(this.o.at), w = Math.sin(this.t * 0.16) * 1.4; c = { p: [...uv(MAP.u, w), MAP.h], l: [...uv(MAP.l, w * 0.35), 0], f: MAP.f }; if (S.w < S.h) c = tallMap(w, S.w, S.h, this.o.box || [S.h * 0.15, S.h * 0.5]); else if (b) { const far = Math.hypot(b.x, b.y); c.l = mixV(c.l, [b.x, b.y, 0.5], 0.22); c.p = mixV(c.p, [b.x, b.y, 6], far > 60 ? 0.16 : 0.10); } }
       else if (this.kind === 'plate') { const w = Math.sin(this.t * 0.2) * 0.8; c = { p: [...uv(-8.2, -4.2 + w), 1.7], l: [...uv(16, 3), 1.9], f: 42 }; }
-      else { const b = this.body(this.o.at), a = b.yaw + Math.PI - 0.45 + this.drag + Math.sin(this.t * 0.35) * 0.12; c = { p: [b.x + Math.sin(a) * 4.0, b.y - Math.cos(a) * 4.0, 1.62], l: [b.x, b.y, 1.02], f: 34 }; }
+      else { const b = this.body(this.o.at), a = b.yaw + Math.PI - 0.45 + this.drag + Math.sin(this.t * 0.35) * 0.12; const d = this.box ? 4.5 : 4.0; c = { p: [b.x + Math.sin(a) * d, b.y - Math.cos(a) * d, 1.62], l: [b.x, b.y, this.box ? 1.16 : 1.02], f: 34 }; }
       c.k = 5; this.go(c, dt); const b = this.kind === 'map' && this.o.at && this.body(this.o.at); g.marks.goal(b ? [b.x, b.y] : null, 1.7, '#ff8b2c'); g.marks.beam(0, b ? [b.x, b.y] : null, '#ff8b2c', 1); g.marks.update(dt);
     }
     S.park.update?.(dt); this.focus(); S.render();
@@ -65,7 +67,7 @@ export class Backdrop {
   // 앞 장면에서 새 장면으로 날아감
   go(c, dt) {
     const S = this.S, cam = S.cam; let q = this.cur; if (!q) q = { p: [...c.p], l: [...c.l], f: c.f }; else { const e = 1 - Math.exp(-dt * (c.k || 5)); q = { p: mixV(q.p, c.p, e), l: mixV(q.l, c.l, e), f: mix(q.f, c.f, e) }; } if (this.k < 1 && this.from) { const e = ez(this.k), d = Math.hypot(this.from.p[0] - c.p[0], this.from.p[1] - c.p[1]); q = { p: mixV(this.from.p, c.p, e), l: mixV(this.from.l, c.l, e), f: mix(this.from.f, c.f, e) }; q.p[2] += Math.sin(e * Math.PI) * Math.min(4, d * 0.08); }
-    this.cur = q; cam.position.set(q.p[0], q.p[2], -q.p[1]); cam.lookAt(q.l[0], q.l[2], -q.l[1]); cam.fov = q.f; S.shift(...this.shift);
+    this.cur = q; cam.position.set(q.p[0], q.p[2], -q.p[1]); cam.lookAt(q.l[0], q.l[2], -q.l[1]); cam.fov = q.f; if (this.box) S.pane(this.box); else S.shift(...this.shift);
   }
   focus() { const q = this.cur; if (!q) return; const map = this.kind === 'map' || q.p[2] > 9, F = this.g.F; if (map) this.S.park.follow(F.set(q.l[0], 0, -q.l[1]), 34); else { const dx = q.l[0] - q.p[0], dy = q.l[1] - q.p[1], d = Math.hypot(dx, dy) || 1, s = Math.min(d, 9); this.S.park.follow(F.set(q.p[0] + (dx / d) * s, 0, -(q.p[1] + (dy / d) * s)), 13); } }
 }

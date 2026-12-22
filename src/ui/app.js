@@ -44,7 +44,7 @@ export class App {
   show(s, a = {}, push = false) {
     this.scr = s; this.args = a; this.pins = null; const f = this['s_' + s]; this.root.innerHTML = ''; this.root.hidden = false; this.root.className = 'app at-' + s; f.call(this, a); this.trail[push ? 'add' : 'put']({ s, a }); this.sound?.scene?.('menu'); const b = this.root.querySelector('[data-first]') || this.root.querySelector('nav button, .sits button'); if (this.keyed) b?.focus({ preventScroll: true });
   }
-  html(h) { this.root.appendChild(el(h)); }
+  html(h) { this.root.appendChild(el(h)); this.bandK = null; }
   bar(t, sub = '') { return `<header class="bar"><button class="back" data-back aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h2>${t}</h2>${sub}</header>`; }
 
   s_home() {
@@ -153,7 +153,12 @@ export class App {
   }
 
   // ── 매 프레임 ──
-  frame(dt) { if (this.run) return this.game.frame(dt); if (this.pins) this.aside(); this.back.frame(dt); if (this.pins) this.place(); }
+  frame(dt) { if (this.run) return this.game.frame(dt); if (this.pins) this.aside(); this.band(); this.back.frame(dt); if (this.pins) this.place(); }
+  // 세워 든 화면: 차림표가 아래쪽을 덮으므로, 그 위에 남은 자리에 장면을 담음
+  band() {
+    const { w, h } = this.stage, k = w + '/' + h; if (k === this.bandK) return; this.bandK = k; const e = w <= h && this.root.querySelector('.home .brand p, .cage .lineup, .mypage form'), y = e ? e.getBoundingClientRect().top : 0;
+    this.root.style.setProperty('--band', y + 'px'); this.back.pane(y > h * 0.2 ? [0, 0, 1, y / h] : null);
+  }
   // 자리 설명이 가리지 않는 쪽으로 경기장을 밀어 둠(가로 화면은 왼쪽, 세로 화면은 위쪽)
   // 지도는 설명 판과 위쪽 단추가 가리지 않는 곳에 들어오게 맞춤
   aside() {
