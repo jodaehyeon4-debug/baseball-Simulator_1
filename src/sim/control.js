@@ -41,7 +41,7 @@ export const Control = {
       this.throwTo(f, k, tag); I.base = 0; return;
     }
     if (I.move && Math.hypot(...I.move) > 0.12) { if (f.act) f.stop(0.22); this.steer(f, null, 2); for (const k of [1, 2, 3, 4]) if (dist(f.p, BAG[k]) < 0.45 && f.stepped !== k) { f.stepped = k; this.baseTouched(f, k); } }
-    else { f.want = [0, 0]; const L = this.lead_(); if (L) f.wantYaw = yawOf(L.b.x - f.x, L.b.y - f.y); }
+    else { f.want = [0, 0]; const O = this.options(f).filter((o) => o.k !== undefined).sort((a, b) => b.m - a.m)[0], q = O && O.how !== 'foot' ? BAG[O.k] : null, L = this.lead_(); if (q && dist(q, f.p) > 3) f.wantYaw = yawOf(q[0] - f.x, q[1] - f.y); else if (L) f.wantYaw = yawOf(L.b.x - f.x, L.b.y - f.y); }
   },
   lead_() { return this.R.filter((r) => !r.out && !r.done && !r.box).sort((a, b) => Math.abs(b.v) - Math.abs(a.v) || b.s - a.s)[0]; },
   // 내가 주자: 앞으로·뒤로·멈춤

@@ -3,7 +3,8 @@ import { MOVE, yawOf, dist } from './body.js';
 import { Body } from './body.js';
 import { B, uv, BAG, BASE_KO } from './base.js';
 
-const VIEW = { 1: [23.4, 4.7], 2: [31.9, 31.3], 3: [4.7, 23.2], 4: [-2.5, 0.5] };                   // 베이스마다 플레이를 보기 좋은 자리(송구와 직각, 4~5m)
+const VIEW = { 1: [23.4, 4.7], 2: [31.9, 31.3], 3: [4.7, 23.2], 4: [-2.7, -2.0] };                   // 베이스마다 플레이를 보기 좋은 자리(송구와 직각, 4~5m)
+const SIDE = { ...VIEW, 1: [30.4, 4.4], 3: [4.4, 30.4] };                                                 // 사람이 심판이 아닐 때: 베이스로 들어가는 수비수 앞을 가로지르지 않는 자리
 const UMP_OF = { 1: 1, 2: 2, 3: 3, 4: 0 };
 
 // 2루심은 던지는 길과 사람 눈을 가리지 않게 베이스 바깥쪽에 섬
@@ -51,8 +52,8 @@ export const Umpires = {
     for (const k in this.U) {
       const u = this.U[k], n = +k; u.eye = this.ballAt(); if (live && this.t > (this.hitT ?? 0) + 0.3 && !u.act) {
         u.base = 'Idle'; const mine = n === 0 ? 4 : n; let g = null;
-        if (hot === mine || (this.R.some((r) => !r.out && !r.done && this.heading?.(r) === mine && r.touched < mine) && (n !== 0 || hot === 4))) g = VIEW[mine];
-        else if (n === 0 && this.batted && this.primary > 2 && !this.R.some((r) => r.k === 3)) g = [5.5, -1.6]; else if (n === 2 && this.primary > 6) g = [31.9, 31.3];
+        if (hot === mine || (this.R.some((r) => !r.out && !r.done && this.heading?.(r) === mine && r.touched < mine) && (n !== 0 || hot === 4))) g = (this.user.U === n ? VIEW : SIDE)[mine];
+        else if (n === 0 && this.batted && this.primary > 2 && !this.R.some((r) => r.k === 3 || r.k === 2 && this.primary > 6)) g = [5.5, -1.6]; else if (n === 2 && this.primary > 6) g = [31.9, 31.3];
         const mine_ = this.user.U === n; if (g && dist(u.p, g) > 0.35) u.go(g[0], g[1], mine_ ? { v: 3.9, shuffle: 99, face: yawOf(u.eye[0] - u.x, u.eye[1] - u.y) } : { v: 4.6, shuffle: 0.6 }); else if (g) { u.halt(); if (hot === mine) { u.base = 'HandsKnees'; u.eye = [...BAG[mine], 0.5]; } }
       } else if (!live && !u.act && this.phase !== 'over' && this.phase !== 'live') u.base = n ? 'HandsKnees' : 'UmpSet';
       u.step(dt, this.t);

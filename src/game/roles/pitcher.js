@@ -1,5 +1,5 @@
 // 내가 투수: 던질 공을 고르고, 존을 겨누고, 손을 놓는 때를 맞춘다. 던지고 나면 다섯 번째 내야수가 되어 수비한다.
-import { uv, ZONE } from '../../sim/base.js';
+import { BAG, uv, ZONE } from '../../sim/base.js';
 import { clamp } from '../../sim/body.js';
 import { PITCHES } from '../../play/pitches.js';
 import { aiSwing, catcherSign } from '../../sim/aibat.js';
@@ -44,8 +44,8 @@ export const Pitcher = {
   },
   let(g) { const P = g.play, e = (P.t - (P.relT - EARLY)) / TIME[g.level]; g.held = false; g.relE = e; const a = Math.abs(e); g.hud.prompt(a < 0.28 ? '딱 좋아요!' : e < 0 ? '조금 일러서 공이 높아져요' : '조금 늦어서 공이 낮아져요', g.sit.tag); g.snd?.play(a < 0.28 ? 'good1' : 'tick'); },
   pace(g, dt) { const P = g.play; if (!throwing(P)) return Fielder.pace(g, dt); if (P.phase === 'windup') return g.level ? [1, 0.66, 0.85][g.level] : 1; return P.phase === 'flight' ? 0.8 : 1; },
-  look(g) { const P = g.play; if (throwing(P)) return [...uv(0, 0), P.phase === 'set' ? 0.86 : 0.9]; if (P.pick && P.t - P.hitT < 1.6) return [26.5, 0.6, 0.9]; return P.dead ? null : Fielder.look(g); },
-  fov(g) { const P = g.play; return P.phase === 'set' ? (g.sit.pick ? 24 : 11.5) : P.phase === 'windup' ? (g.sit.pick ? 20 : 12.5) : P.phase === 'flight' ? 16 : P.pick ? 40 : P.t - P.hitT < 0.3 ? 40 : this.busy(g) ? Fielder.fov(g) : far(g); },
+  look(g) { const P = g.play; if (g.sit.pick && P.phase === 'set') { const r = P.runner(g.sit.pickR || 'R1')?.b; if (r) return [r.x * 0.75 + BAG[1][0] * 0.25, r.y * 0.75, 0.9]; } if (throwing(P)) return [...uv(0, 0), P.phase === 'set' ? 0.86 : 0.9]; if (P.pick && P.t - P.hitT < 1.6) return [26.5, 0.6, 0.9]; return P.dead ? null : Fielder.look(g); },
+  fov(g) { const P = g.play; return P.phase === 'set' ? (g.sit.pick ? 34 : 11.5) : P.phase === 'windup' ? (g.sit.pick ? 20 : 12.5) : P.phase === 'flight' ? 16 : P.pick ? 40 : P.t - P.hitT < 0.3 ? 40 : this.busy(g) ? Fielder.fov(g) : far(g); },
   busy(g) { const P = g.play, f = P.F[1], j = f.job?.k; return j === 'ball' || j === 'base' || P.holder === f || !!f.grab; },
   rate(g) { return throwing(g.play) ? 16 : Fielder.rate(g); },
   guides(g, M) {

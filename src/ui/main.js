@@ -12,6 +12,6 @@ game.level = +(q.get('lv') ?? 1); let i = 0;
 const open = (k, seed) => { i = (k + ALL.length) % ALL.length; game.load(deal(ALL[i], { seed, level: game.level })); };
 game.onAct = (a) => { if (a === 'next') open(i + 1); if (a === 'quit') open(i); };
 open(Math.max(0, ALL.findIndex((s) => s.id === q.get('s'))), q.has('seed') ? +q.get('seed') : undefined);
-Object.assign(window, { game, stage, hud, open });
+Object.assign(window, { game, stage, hud, open, SITS: ALL });
 if (!test) { let last = performance.now(); const loop = (t) => { const dt = (t - last) / 1000; last = t; game.frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 if (test) document.body.classList.add('test'); window.ready = true;

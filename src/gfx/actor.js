@@ -47,6 +47,9 @@ class Seam {
 }
 
 const MIR = { ShufR: 'ShufL' };
+// 동작의 한 순간을 가져와 쓰는 바탕 자세: [동작, 초, 흔들리는 폭]. Set 공을 쥐고 던질 준비, Target 베이스에서 공 기다리기
+const HOLD = { Set: ['Field', 0.86, 0.018], Target: ['Receive', 0.10, 0.05] };
+const anc = (name, t) => { const A = MOVE[name].anc, f = clamp(t / 0.1, 0, A.length - 1), i = Math.min(A.length - 2, Math.floor(f)), k = f - i; return [A[i][0] + (A[i + 1][0] - A[i][0]) * k, A[i][1] + (A[i + 1][1] - A[i][1]) * k]; };
 let rigger = null;
 
 export class Actor {
@@ -131,6 +134,7 @@ export class Actor {
     }
     const v = Math.hypot(this.vx, this.vy); let m = 'base';
     if (v > 0.35) m = 'loco:' + this.loco(dt, out);
+    else if (HOLD[this.baseName]) { this.bt += dt; const [n, t0, w] = HOLD[this.baseName], t = t0 + Math.sin(this.bt * 1.9) * w, a = anc(n, t0); this.clips[n].sample(t, out); out.p[0] -= a[0]; out.p[1] += a[1]; m = 'base:' + this.baseName; }
     else { this.bt += dt; const c = this.clips[this.baseName]; c.sample(c.loop ? this.bt : Math.min(this.bt, c.dur), out); m = 'base:' + this.baseName; }
     if (this.mode !== m && !this.pend) this.pend = m.startsWith('loco') && this.mode.startsWith('loco') ? 0.24 : 0.28; this.mode = m;
   }

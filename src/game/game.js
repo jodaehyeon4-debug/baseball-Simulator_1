@@ -28,7 +28,7 @@ export class Game {
   // ── 시작 ──
   load(sit) { this.series = !!sit.list; this.next = null; this.hist = []; this.all = sit.list ? sit.list.map((x) => ({ ...sit, list: null, ...x })) : [sit]; this.top = sit; this.at = 0; this.got = []; this.sit = this.all[0]; this.reset(); this.mode = 'brief'; this.hud.brief(sit); this.intro = 0; this.marks.clear(); }
   reset() {
-    const s = this.sit, P = (this.play = newPlay(s, { input: { assist: this.level, easy: this.level === 0 }, callWait: [6, 3.2, 2][this.level] })); P.onEvent = (e) => this.event(e); this.role = roleOf(s.user); this.tape = null; this.over = 0; this.ts = 1; this.think = 0; this.sel = 0; this.pitched = false; this.dec = null; this.decs = []; this.asking = null; this.asks_ = {}; this.asked = null; this.keep = 0; this.thrown = false; this.call = null; this.early = 0; this.swing = null; this.tv = null; this.in.mode = this.role?.aim ? 'aim' : 'move';
+    const s = this.sit, P = (this.play = newPlay(s, { input: { assist: this.level, easy: this.level === 0 }, callWait: [6, 3.2, 2][this.level] })); P.onEvent = (e) => this.event(e); this.role = roleOf(s.user); this.tape = null; this.over = 0; this.ts = 1; this.think = 0; this.sel = 0; this.pitched = false; this.dec = null; this.decs = []; this.asking = null; this.asks_ = {}; this.callU = null; this.asked = null; this.keep = 0; this.thrown = false; this.call = null; this.early = 0; this.swing = null; this.tv = null; this.in.mode = this.role?.aim ? 'aim' : 'move';
     this.net(true); this.S.fx.clear(); this.S.cast.bind(P, { order: s.order ?? 3 }); this.S.cast.setMe(this.meTag); this.S.cast.sync(0, this.S.cam); const b = this.body; this.eye.reset(b ? b.yaw : 0); this.hud.score(P.state, s.teams); this.board(P.state); s.ready?.(P, this);
   }
   board(st) { const a = this.S.cast, nm = (t) => a.of(t)?.o?.name || ''; this.S.park.board?.draw({ inning: st.inning, top: st.half === 'top', score: [st.score.away, st.score.home], lines: this.sit.lines || [[0, st.score.away], [st.score.home, 0]], hits: [st.score.away + 3, st.score.home + 2], b: st.balls, s: st.strikes, o: st.outs, bases: st.bases.map(Boolean), pitcher: nm('1'), batter: nm('B'), msg: '' }); }
@@ -68,14 +68,16 @@ export class Game {
   }
   camera(dt, sdt, brief) {
     const P = this.play, a = this.me, cam = this.S.cam, R = this.role; if (this.mode === 'verdict' && this.tv) { const t = this.tv; this.dir.set(cam, t.p, t.l, t.f, dt); return; } if (!a || !R) { this.dir.live(dt, P, this.S.cast.ballP); return; } if (P.holder === this.body) this.keep -= dt;
-    this.eye.update(cam, a, dt, { look: R.look(this), fov: R.fov(this), rate: this.asked ? 6 : R.rate?.(this) ?? 10, up: this.sit.up?.(this.play, this) ?? R.up?.(this) ?? 1.2, max: 9, hold: !this.in.p.size });
+    const U = this.calling(P); this.eye.update(cam, a, dt, { look: U || R.look(this), fov: U ? 50 : R.fov(this), min: R.min?.(this) ?? -1.28, rate: U ? 7 : this.asked ? 9 : R.rate?.(this) ?? 10, up: this.sit.up?.(this.play, this) ?? R.up?.(this) ?? 1.2, max: 9, hold: !this.in.p.size });
     if (brief) { // 어깨 너머에서 천천히 내 눈으로 들어감
       this.intro += dt; const t = this.intro, b = this.body, k = Math.sin(t * 0.25) * 0.35, near = this.sit.user.U === 0 ? 2.5 : 3.4, fy = R.facing?.(this) ?? b.yaw, yw = fy + Math.PI + 0.55 + k, p = [b.x + Math.sin(yw) * near, b.y - Math.cos(yw) * near, 1.75]; cam.position.set(p[0], p[2], -p[1]); cam.lookAt(b.x + Math.sin(fy) * 6, 1.0, -(b.y - Math.cos(fy) * 6)); cam.fov = 40; cam.updateProjectionMatrix(); a.a.hideHead(false); this.dive = 0; if (a.fp) a.fp.on = false;
     } else if (this.dive < 1 && this.last) { this.dive = Math.min(1, this.dive + dt / 0.75); const e = this.dive * this.dive * (3 - 2 * this.dive); if (!this.from) this.from = { p: this.last.p.clone(), q: this.last.q.clone(), f: this.last.f }; cam.position.lerpVectors(this.from.p, cam.position, e); cam.quaternion.slerpQuaternions(this.from.q, cam.quaternion, e); cam.fov = this.from.f + (cam.fov - this.from.f) * e; cam.updateProjectionMatrix(); this.eye.fov = cam.fov; if (e > 0.72) { a.a.hideHead(true); if (a.fp) a.fp.on = true; } if (this.dive >= 1) this.from = null; }
     (this.last ||= { p: new THREE.Vector3(), q: new THREE.Quaternion(), f: 50 }).p.copy(cam.position); this.last.q.copy(cam.quaternion); this.last.f = cam.fov;
   }
+  // 플레이가 끝나고 심판이 판정하면 그 심판을 바라봄
+  calling(P) { const c = this.callU, u = c && P.U[c.u]; return u && this.sit.user?.U === undefined && !this.asked && !this.sit.quick && P.t - c.t < 1.3 && (P.endAt || P.dead) ? [u.x, u.y, 1.25] : null; }
   guides(P) { const M = this.marks; M.landing(null); M.goal(null); for (let i = 0; i < 4; i++) M.beam(i, null); if (this.mode === 'brief' || this.mode === 'verdict') return; if (!P.dead || this.sit.user?.U !== undefined) this.role?.guides?.(this, M); }
-  event(e) { this.snd?.event?.(e, this); this.hud.event(e, this); this.sit.on?.(e, this.play, this); if (e.k === 'hit') this.eye.shake = this.sit.user?.R === 'B' ? 1.2 : 0.2; this.role?.event?.(this, e); }
+  event(e) { if (e.k === 'call' && e.clip) this.callU = { u: e.u, t: this.play.t }; this.snd?.event?.(e, this); this.hud.event(e, this); this.sit.on?.(e, this.play, this); if (e.k === 'hit') this.eye.shake = this.sit.user?.R === 'B' ? 1.2 : 0.2; this.role?.event?.(this, e); }
 
   // ── 끝: 다시 보기와 풀이 ──
   finish() {
