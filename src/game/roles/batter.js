@@ -54,7 +54,7 @@ export const Batter = {
     if (w && pre && !P.swung && g.level < 2) { const l = (w.t - P.t) / 0.4; if (l > -0.1 && (g.level === 0 || l < 0.55)) M.ring('meet', [WIN, w.v, w.h], g.level ? 0.06 : 0.085, '#ffffff', g.level ? 0.6 : 1, clamp(l * 2.4, 0, 1)); else M.ring('meet', null); } else M.ring('meet', null);
   },
   // 공 하나가 끝나면 중계 화면처럼 외야 가운데 카메라로 스트라이크 존과 공이 지나온 길을 보여 줌
-  tv: { p: [...uv(118, -9.5), 8.5], l: [...uv(1.2, 0.05), 0.95], f: 2.05 },
+  tv: { p: [...uv(118, -9.5), 8.5], l: [...uv(1.2, 0.05), 1.27], f: 2.08 },
   show(P, g) { const tr = P.pitchTr, L = []; if (!tr) return; const S = P.truth?.zone, T = P.contactT - P.pitchT0; for (let i = 0; i <= 26; i++) { const q = sampleAt(tr, T * (0.5 + 0.5 * (i / 26))); L.push([q.x, q.y, q.h]); } g.marks.zone(ZONE, 0.95); g.marks.trail(L, '#ffffff', S ? '#ff8b2c' : '#4fc3ff'); },
   hello: (g) => g.sit.goal,
   cue(g) { const P = g.play; if (g.sit.third) return g.dec === 'go' && P.d3 ? '1루까지 달려요!' : null; if (driving(P)) return ''; if (P.sq && batting(P)) return '번트 자세예요. 방망이를 공이 오는 길에 대요'; if (P.d3 && !P.runner('B')?.go1) return '포수가 공을 놓쳤어요. 지금 1루로 뛰어요!'; if (P.awarded) return P.hbp ? '몸에 맞았어요. 1루로 걸어가요' : '볼넷! 1루로 걸어가요'; if (!batting(P)) return Runner.cue(g); return null; },

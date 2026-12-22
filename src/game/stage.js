@@ -21,5 +21,7 @@ export class Stage {
   // 장면을 화면 옆이나 위로 밀어 둠(글이 가리는 자리를 피하려고). 화면 크기의 비율
   shift(x = 0, y = 0) { const c = this.cam; this.off = [x, y]; if (Math.abs(x) + Math.abs(y) > 0.002) c.setViewOffset(this.w, this.h, -x * this.w, -y * this.h, this.w, this.h); else if (c.view?.enabled) c.clearViewOffset(); c.updateProjectionMatrix(); }
   off = [0, 0];
-  render() { this.r.render(this.scene, this.cam); }
+  // 멀리서 당겨 찍을 때는 가까운 쪽 한계를 밀어서, 옷과 살처럼 붙어 있는 면이 섞여 점이 생기지 않게 함
+  near() { const c = this.cam, p = c.position; let d = 60; for (const a of this.cast?.on || []) d = Math.min(d, Math.hypot(p.x - a.x, p.z + a.y, Math.max(0, p.y - 2.2))); const n = Math.max(0.1, Math.min((d - 1.3) * 0.5, p.y * 0.6, 6)); if (Math.abs(n - c.near) > c.near * 0.15) { c.near = n; c.updateProjectionMatrix(); } }
+  render() { this.near(); this.r.render(this.scene, this.cam); }
 }

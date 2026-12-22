@@ -163,6 +163,8 @@ export class Park {
       if (k === 'seat') mat.alphaToCoverage = true; if (k === 'ads') { mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -8; }
       const o = new THREE.Mesh(g, mat); o.name = 'park-' + k; o.matrixAutoUpdate = false; if (k === 'net') o.renderOrder = 5; P.group.add(o); P[k] = o;
     }
+    // 뒷그물의 기둥과 줄은 그물에 딸려 함께 숨겨지게 떼어 냄(중계 카메라 앞을 가리지 않게)
+    { const g = P.solid.geometry, ix = g.index.array, c = new Uint8Array(buf, off + H.mats.solid.col, H.mats.solid.nv * 3), A1 = [], B1 = []; for (let i = 0; i < ix.length; i += 3) { const v = ix[i] * 3; (c[v] === 0x3a && c[v + 1] === 0x40 && c[v + 2] === 0x48 ? B1 : A1).push(ix[i], ix[i + 1], ix[i + 2]); } g.setIndex(new THREE.BufferAttribute(new Uint32Array(A1), 1)); const h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); h.setIndex(B1); const o = new THREE.Mesh(h, P.solid.material); o.name = 'park-post'; o.matrixAutoUpdate = false; P.net.add(o); }
     P.turf = turf; P.group.add(turf.group);
     // 하늘
     P.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ vertexShader: SKYV, fragmentShader: SKYF, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth, uniforms: { tMap: { value: sky0 }, uGain: { value: 1 }, uFog: P.u.uFog } })); P.sky.frustumCulled = false; P.sky.renderOrder = 2; P.group.add(P.sky);

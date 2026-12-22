@@ -50,11 +50,11 @@ export const Pitcher = {
   busy(g) { const P = g.play, f = P.F[1], j = f.job?.k; return j === 'ball' || j === 'base' || P.holder === f || !!f.grab; },
   rate(g) { return throwing(g.play) ? 16 : Fielder.rate(g); },
   // 마운드 뒤의 붙박이 카메라: 내 투구 동작과 스트라이크 존이 함께 보임. '내 눈'으로 바꾸면 던지는 동안만 뒤로 빠짐
-  camKey: (g) => (throwing(g.play) ? 'pitch' : 'field'),
+  camKey: (g) => (g.play.batted || g.play.d3 || g.play.pick ? 'field' : 'pitch'),
   out(g) {
-    const P = g.play, s = P.F[1].left ? -1 : 1, pick = g.sit.pick; if (P.pick) return P.F[1].throwing || P.t - P.hitT < 0.9 ? { b: 2.4, r: 0.8 * s, u: 0.2, f: 52, k: 9, x: 5 } : Fielder.out(g); if (!throwing(P) && !(P.phase !== 'live' && P.pitchT0 && P.t - P.contactT < 0.9)) return Fielder.out(g);
+    const P = g.play, s = P.F[1].left ? -1 : 1, pick = g.sit.pick; if (P.pick) return P.F[1].throwing || P.t - P.hitT < 0.9 ? { b: 2.4, r: 0.8 * s, u: 0.2, f: 52, k: 9, x: 5 } : Fielder.out(g); if (P.batted || P.dead && P.dead !== 'foul' || P.d3 || !throwing(P) && P.phase === 'live' && P.ball.mode === 'live') return Fielder.out(g);
     if (pick && P.phase === 'set') return null; if (g.backs.pitch) return moundCam(P);
-    return P.phase === 'set' ? null : { at: [...uv(18.9, 0), 1.75], b: 3.0, r: 1.0 * s, u: 0.3, f: P.phase === 'windup' ? 34 : 17, l: [...uv(0, 0), 0.95], k: 6, x: 6, s: 6 };
+    return P.phase === 'set' || !throwing(P) && P.t - P.contactT > 0.9 ? null : { at: [...uv(18.9, 0), 1.75], b: 3.0, r: 1.0 * s, u: 0.3, f: P.phase === 'windup' ? 34 : 17, l: [...uv(0, 0), 0.95], k: 6, x: 6, s: 6 };
   },
   guides(g, M) {
     const P = g.play; if (!throwing(P)) { for (const k of ['aim', 'meet', 'mit']) M.ring(k, null); M.zone(null); return P.dead ? null : Fielder.guides(g, M); } if (P.phase === 'set') this.mitt(g); const s = P.phase === 'set' ? g.spot : g.aimTo; M.zone(P.phase === 'flight' ? null : ZONE, 0.75); if (!s) return; const fl = P.phase === 'flight', k = g.sign?.to;

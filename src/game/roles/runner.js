@@ -38,7 +38,7 @@ export const Runner = {
     const P = g.play, b = g.body, ball = g.S.cast.ballP || P.ballAt(), u = g.sit.user; if (g.sit.steal) { const r = P.runner(u.R); if (r.steal && !g.asking) { const t = BAG[to(g)], d = dist(t, b.p); return d > 1.5 ? [t[0], t[1], d > 9 ? 1.1 : 0.4] : ball; } if (P.phase !== 'live' || g.asking) return [MOUND[0], MOUND[1], 1.15]; } if (P.phase !== 'live') return [MOUND[0], MOUND[1], 1.5]; const r = P.runner(u.R); if (g.asking || Math.abs(r.v) < 2.5 || P.t - P.hitT < 0.7) return ball; const k = clamp(Math.round(r.aim / B - (r.through ? 0.2 : 0)), 1, 4), t = BAG[k], d = dist(t, b.p); return d < 1.5 ? (r.through ? [t[0] + 12, t[1] - 1, 0.8] : ball) : [t[0], t[1], d > 6 ? 1.62 - d * 0.145 : 0.75 - (6 - d) * 0.06];
   },
   event(g, e) { if (e.k === 'hit' && g.sit.user.R === 'B') g.hud.pad.show('view'); },
-  fov(g) { const P = g.play, r = P.runner(g.sit.user.R); if (g.sit.steal && Math.abs(r.v) < 3 && !(P.phase === 'live' && !g.asking)) return 34; return P.phase !== 'live' ? 56 : g.asking ? 60 : Math.abs(r?.v || 0) > 4 ? 72 : 62; },
+  fov(g) { const P = g.play, r = P.runner(g.sit.user.R); if (g.sit.steal && g.asking) return 19; if (g.sit.steal && Math.abs(r.v) < 3 && !(P.phase === 'live' && !g.asking)) return 34; return P.phase !== 'live' ? 56 : g.asking ? 60 : Math.abs(r?.v || 0) > 4 ? 72 : 62; },
   rate(g) { return g.asking ? 7 : 10; },
   // 달릴 때는 눈을 조금 뒤로 빼고 고개를 숙여, 앞뒤로 흔드는 내 팔이 화면 아래에 보이게 함
   back(g) { return 0.10 * this.sprint(g); }, sprint(g) { const v = Math.hypot(g.body.vx, g.body.vy); return g.play.phase !== 'live' || g.asking ? 0 : clamp((v - 3) / 3, 0, 1); },
