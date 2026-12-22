@@ -36,7 +36,7 @@ function merge(names, lod, face, opt = {}) {
   for (const { k, m, e } of L) {
     const p = new Int16Array(buf, base + e.pos, e.nv * 3), n = new Int8Array(buf, base + e.nor, e.nv * 3), u = new Uint16Array(buf, base + e.uv, e.nv * 2), ji = new Uint8Array(buf, base + e.ji, e.nv * 4), jw = new Uint8Array(buf, base + e.jw, e.nv * 4), ix = new Uint16Array(buf, base + e.idx, e.ni);
     const s = m ? -1 : 1, S = 2.2 / 32767;
-    const tag = k === 'jersey' ? 1 : k === 'pants' ? 2 : 0;
+    const tag = k === 'jersey' ? 1 : k === 'pants' ? 2 : k === 'belt' ? 3 : 0;
     for (let i = 0; i < e.nv; i++) {
       const o = v + i;
       P[o * 3] = p[i * 3] * S * s; P[o * 3 + 1] = p[i * 3 + 1] * S; P[o * 3 + 2] = p[i * 3 + 2] * S;

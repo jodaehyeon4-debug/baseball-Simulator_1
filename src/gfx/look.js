@@ -8,7 +8,7 @@ const RECTS = 'const vec4 RC[5]=vec4[5](vec4(0.),vec4(0.,.5,.5,.5),vec4(.5,0.,.5
 const vHead = `
 attribute vec3 aDec; attribute vec4 aTag;
 varying vec2 vDq; flat varying float vReg; flat varying float vTag; uniform float uFlip;`;
-const vMain = `vReg=aDec.z; vTag=aTag.x; vDq=vec2(uFlip>.5?1.-aDec.x:aDec.x,aDec.y);`;
+const vMain = `vReg=aDec.z; vTag=aTag.x>2.5?.25:aTag.x; vDq=vec2(uFlip>.5?1.-aDec.x:aDec.x,aDec.y);`;
 
 const normalPart = `
 #ifdef USE_NORMALMAP_TANGENTSPACE
@@ -59,7 +59,7 @@ ${RECTS}`,
   vec4 tc=texture2D(map,vMapUv), tn=texture2D(normalMap,vNormalMapUv);
   vec3 alb=tc.rgb; float rgh=tn.b;
   float wear=vTag>.5?1.:0.;
-  alb*=vTag>1.5?uPan:(vTag>.5?uJer:vec3(1.));
+  alb*=vTag>1.5?uPan:(vTag>.5?uJer:mix(vec3(1.),uPan,vTag>.2&&rgh>.6?smoothstep(.5,.75,tc.r):0.)); // 허리띠 고리는 바지 색
   float sh=dot(tc.rgb,vec3(.33));
   // 물들일 곳은 옷감 색 대신 팀 색
   alb=mix(alb,uMain*(vTag>.5?tc.rgb*1.06:tc.rgb),tc.a); alb=mix(alb,uAcc*tc.rgb,tn.a);
