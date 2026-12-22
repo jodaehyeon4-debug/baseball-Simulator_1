@@ -11,13 +11,13 @@ void main(){ float r=length(vU), w=fwidth(r)*1.2; float a=0.;
  gl_FragColor=vec4(uC,a*uA*smoothstep(1.,.97,r)); 
  #include <colorspace_fragment>
 }`;
-const BEAM = `varying vec2 vU; uniform vec3 uC; uniform float uA,uT; void main(){ float h=vU.y, a=pow(1.-h,1.7)*.42+.12*smoothstep(.02,.0,abs(h-fract(uT*.6)))*(1.-h); gl_FragColor=vec4(uC,a*uA);
+const BEAM = `varying vec2 vU; varying float vF; uniform vec3 uC; uniform float uA,uT; void main(){ float h=vU.y, a=pow(1.-h,1.7)*.42+.12*smoothstep(.02,.0,abs(h-fract(uT*.6)))*(1.-h); gl_FragColor=vec4(uC,a*uA*vF*vF*1.5);
  #include <colorspace_fragment>
 }`;
 
 export class Marks {
   constructor(scene) {
-    this.g = new THREE.Group(); scene.add(this.g); this.t = 0; const mk = (frag, geo, o = {}) => { const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color('#ffb454') }, uA: { value: 0 }, uT: { value: 0 }, uK: { value: 0 }, uM: { value: o.m || 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU=' + (o.beam ? 'uv' : 'uv*2.-1.') + '; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: frag, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.visible = false; m.renderOrder = 5; m.frustumCulled = false; this.g.add(m); m.want = 0; return m; };
+    this.g = new THREE.Group(); scene.add(this.g); this.t = 0; const mk = (frag, geo, o = {}) => { const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Color('#ffb454') }, uA: { value: 0 }, uT: { value: 0 }, uK: { value: 0 }, uM: { value: o.m || 0 } }, vertexShader: 'varying vec2 vU; varying float vF; void main(){ vF=abs(normalize(normalMatrix*normal).z); vU=' + (o.beam ? 'uv' : 'uv*2.-1.') + '; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: frag, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.visible = false; m.renderOrder = 5; m.frustumCulled = false; this.g.add(m); m.want = 0; return m; };
     const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); this.land = mk(RING, flat); this.go = mk(RING, flat, { m: 1 }); this.beams = [0, 1, 2, 3].map(() => mk(BEAM, new THREE.CylinderGeometry(0.42, 0.42, 1, 24, 1, true), { beam: true }));
   }
   put(m, x, y, r, color, a = 1) { m.want = a; m.position.set(x, groundH(x, y) + 0.03, -y); m.scale.set(r, 1, r); m.material.uniforms.uC.value.set(color); }

@@ -3,7 +3,7 @@ import { Play } from '../sim/play.js';
 import { rng, uv } from '../sim/base.js';
 
 const RANGE = {
-  ground: { speed: [27, 36], angle: [-9, 1], rpm: -900 }, slow: { speed: [18, 24], angle: [-14, -4], rpm: -900 }, liner: { speed: [33, 40], angle: [8, 14], rpm: 1500 },
+  ground: { speed: [23, 32], angle: [-9, 0], rpm: -900 }, slow: { speed: [14, 22], angle: [-16, -5], rpm: -700 }, liner: { speed: [33, 40], angle: [8, 14], rpm: 1500 },
   pop: { speed: [27, 32], angle: [56, 68], rpm: 2600 }, fly: { speed: [33, 39], angle: [32, 44], rpm: 2300 }, deep: { speed: [38, 42.5], angle: [25, 34], rpm: 2200 }, shallow: { speed: [27, 31], angle: [30, 42], rpm: 2100 }, single: { speed: [32, 38], angle: [3, 13], rpm: 900 }, bunt: { speed: [8, 11.5], angle: [-22, -8], rpm: 300 },
 };
 const SPRAY = { 1: [38, 52], 2: [40, 50], 3: [6, 20], 4: [20, 42], 5: [70, 84], 6: [50, 70], 7: [58, 76], 8: [38, 52], 9: [14, 32] };
@@ -29,3 +29,15 @@ export function ghost(s, { force = null, tape = false } = {}) {
   p.run(); return p;
 }
 export const outsOf = (p) => p.outs - p.state.outs;
+
+// 접전 만들기: 그 베이스에서 공과 발이 닿는 때의 차이(공 − 발, 초. +면 발이 먼저)가 바라는 값이 되도록 주자의 빠르기를 맞춤
+export function dealRace(s, { base = 1, who = 'B', gap = 0.08, tries = 24, ...q }, r = rng(s.seed || 1)) {
+  for (let i = 0; i < tries; i++) {
+    const hit = q.pitch ? null : dealHit(s, { slack: [-0.1, 1.5], ...q, to: q.to || [6, 5, 4, 6][Math.floor(r() * 4)], kind: q.kind || 'slow', tries: 12 }, r), t = { ...s, hit: hit || undefined, pitch: q.pitch || s.pitch, o: { ...s.o, speed: { ...s.o?.speed } } }; let v = who === 'B' ? 7.7 : 7.9, best = null; if (hit) t.o.delay = 0.05 + r() * 0.1;
+    for (let k = 0; k < 9; k++) {
+      t.o.speed[who] = v; const p = ghost(t), x = p.races.find((e) => e.who === who && e.base === base && e.ballT); if (!x) break; const d = x.ballT - x.footT; if (!best || Math.abs(d - gap) < Math.abs(best.d - gap)) best = { v, d, out: x.out }; if (Math.abs(d - gap) < 0.012) break; if (k < 3 && hit && Math.abs(d - gap) > 0.28) { const e = t.o.delay + (gap - d); if (e < 0.02 || e > 1.15) { if (k > 1) break; } t.o.delay = Math.max(0.02, Math.min(0.75, e)); if (k === 0) v = gap - d > 0.7 ? 8.6 : v; if (k < 2) continue; } if (Math.abs(d - gap) > 0.6) break; const T = Math.max(1.5, x.footT - (p.batted ? p.hitT : 0.7)); v = Math.max(6.7, Math.min(8.9, (v * T) / Math.max(1, T + (d - gap)))); // 발이 닿는 때를 (d − gap)만큼 옮김
+    }
+    if (best && Math.abs(best.d - gap) < (q.tol || 0.03) && best.out === gap < 0) { t.o.speed[who] = best.v; return { hit: t.hit, pitch: t.pitch, o: t.o, gap: best.d }; }
+  }
+  return null;
+}

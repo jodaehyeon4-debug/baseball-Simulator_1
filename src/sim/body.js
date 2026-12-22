@@ -31,7 +31,7 @@ export class Body {
     if (this.act && !keep) { const a = anchor(this.act.name, this.act.t, this.act.mirror), b = anchor(name, from, mirror), o = this.at([a[0] - b[0], a[1] - b[1]], this.yaw, 0, 0); this.x += o[0]; this.y += o[1]; }
     this.act = { name, t: from, rate, blend, mirror, hold, dur: m.dur, keep }; this.n++; this.slide = root; return this.act;
   }
-  stop(blend = 0.3) { if (!this.act) return; const a = anchor(this.act.name, this.act.t, this.act.mirror), o = this.at(a, this.yaw, 0, 0); this.x += o[0]; this.y += o[1]; this.act = null; this.outBlend = blend; this.n++; this.slide = null; }
+  stop(blend = 0.3) { if (!this.act) return; const a = anchor(this.act.name, this.act.t, this.act.mirror), o = this.at(a, this.yaw, 0, 0); this.x += o[0]; this.y += o[1]; this.act = null; this.face = undefined; this.outBlend = blend; this.n++; this.slide = null; }
   setBase(b) { this.base = b; }
   busy(cut = 0) { return !!this.act && this.act.t < this.act.dur - cut; }
 
