@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Actor } from './actor.js';
 import { TEAMS } from './teams.js';
 import { MOVE } from './moveinfo.js';
+import { B, BAG } from '../sim/base.js';
 import { nameOf, numOf } from '../game/roster.js';
 
 const TONE = ['#ffffff', '#f3ddcb', '#e2bfa4', '#fff4ea', '#ecd0b8'];
@@ -12,7 +13,7 @@ export class Cast {
   constructor({ scene, clips, props, decal = 1 }) { this.scene = scene; this.clips = clips; this.props = props; this.pool = new Map(); this.on = []; this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.me = null; this.bats = []; }
   // 자리(slot)마다 선수 모델 하나를 두고, 누가 서는지에 따라 옷만 갈아입힘. i: 명단의 번호
   actor(slot, team, outfit, i) {
-    const h = (i * 7 + (team === 'home' ? 0 : 5)) % 11, who = `${team}:${i}`, look = { team: TEAMS[team], name: team === 'ump' ? '' : nameOf(team, i), num: team === 'ump' ? [12, 34, 5, 41][i] : numOf(team, i), tone: TONE[(i * 3 + (team === 'away' ? 1 : 0)) % 5], scale: 0.975 + h * 0.0055, sleeve: i % 3 === 1 ? 0.6 : 0 };
+    const h = (i * 7 + (team === 'home' ? 0 : 5)) % 11, look = { team: TEAMS[team], name: team === 'ump' ? '' : nameOf(team, i), num: team === 'ump' ? [12, 34, 5, 41][i] : numOf(team, i), tone: TONE[(i * 3 + (team === 'away' ? 1 : 0)) % 5], scale: 0.975 + h * 0.0055, sleeve: i % 3 === 1 ? 0.6 : 0 }, who = [team, i, look.name, look.num, look.team.mark || ''].join(':');                      // 이름이나 등번호를 바꾸면 같은 선수라도 옷을 다시 입힘
     let a = this.pool.get(slot); if (!a) { a = new Actor({ clips: this.clips, outfit, face: +slot.slice(1) % 2, ...look }); a.who = who; this.pool.set(slot, a); this.scene.add(a.root); a.show(false); } else if (a.who !== who) { a.dress(look); a.who = who; } return a;
   }
   // o: { order: 타자의 번호, cast: { B, R1, R2, R3 } 명단의 번호 }
@@ -22,7 +23,12 @@ export class Cast {
     const ord = o.order ?? 3; for (const r of play.R) this.attach(r.b, this.actor('R' + r.k, off, r.id === 'B' ? 'batter' : 'runner', o.cast?.[r.id] ?? (ord + 9 - r.k) % 9), { kind: 'R', r });
     for (const k in play.U) this.attach(play.U[k], this.actor('U' + k, 'ump', play.U[k].outfit, +k), { kind: 'U', k: +k }); this.clearBats(); return this;
   }
-  attach(b, a, info) { if (a.held) a.held.visible = false; this.map.set(b, a); this.on.push(a); a.info = info; a.show(true); a.body = null; a.seen = -1; a.gr = null; a.stop(0); a.first = true; if (info.r) a.a.setOutfit(info.r.id === 'B' && info.r.box ? 'batter' : 'runner'); if (info.kind === 'F' || info.kind === 'U') a.look(() => this.ballP); else a.look(() => (a.body.speed > 3 ? null : this.ballP)); return a; }
+  attach(b, a, info) { if (a.held) a.held.visible = false; this.map.set(b, a); this.on.push(a); a.info = info; a.show(true); a.body = null; a.seen = -1; a.gr = null; a.stop(0); a.first = true; if (info.r) a.a.setOutfit(info.r.id === 'B' && info.r.box ? 'batter' : 'runner'); if (info.kind === 'F' || info.kind === 'U') a.look(() => this.ballP); else a.look(() => this.gaze(a)); return a; }
+  // 주자의 눈: 달리면서도 어깨 너머로 공과 수비수를 자꾸 살피고, 베이스가 가까우면 베이스를, 다음 베이스로 가는 길이면 주루 코치를 봄
+  gaze(a) {
+    const b = a.body, r = a.info?.r, q = this.ballP; if (!b || b.speed < 3 || !r) return q; const s = Math.min(...[[b.y, b.x], [B - b.x, B + b.y], [B - b.y, 3 * B - b.x], [b.x, 4 * B - b.y]].map(([off, at], i, L) => (L.every((q) => Math.abs(off) <= Math.abs(q[0]) + 0.01) ? at : 1e3))), k = Math.min(4, Math.floor(s / B) + 1), left = k * B - s, t = this.play.t + (r.k || 0) * 0.55, bag = BAG[Math.min(4, k)]; if (left < 5.5 || b.act) return [bag[0], bag[1], 0.2];
+    const y = Math.atan2(q[0] - b.x, -(q[1] - b.y)) - b.yaw, off = Math.abs(Math.atan2(Math.sin(y), Math.cos(y))); if (t % 1.25 < 0.7) return off < 2.5 ? q : k > 2 ? [-3, B + 1, 1.7] : [B + 1, -3, 1.7]; return left > 9 && k > 1 && t % 2.5 > 1.25 ? (k < 4 ? [-3, B + 1, 1.7] : [bag[0], bag[1], 1]) : [bag[0], bag[1], 0.6];
+  }
   of(tag) { for (const [b, a] of this.map) if (b.tag === tag) return a; return null; }
   setMe(tag) { for (const a of this.on) { a.a.fade(1); a.clear = 1; } if (this.me) { this.me.a.hideHead(false); this.me.a.fade(1); this.me.lodBias = 0; this.me.fp = null; } this.me = tag ? this.of(tag) : null; if (this.me) { this.me.a.hideHead(true); this.me.lodBias = -99; this.me.look(null); this.me.fp = { w: 0, yaw: this.me.yaw, on: true }; } return this.me; }
   clearBats() { for (const b of this.bats) b.m.visible = false; }

@@ -6,13 +6,13 @@ import { CLUB, nameOf, numOf } from '../game/roster.js';
 import { bendIcon, pitchName } from '../game/arms.js';
 import { outsKo } from '../game/solo.js';
 import { STAFF, traitOf } from '../game/squad.js';
-import { jo } from '../game/why.js';
+import { jo, outKind } from '../game/why.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }, esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 // 문장마다 한 덩어리로 묶어서, 좁은 화면에서도 줄이 문장 사이에서 바뀌게 함
 const byLine = (t) => t.match(/.+?(?:[.!?]+(?:\s+|$)|$)/g).map((s) => `<u>${esc(s)}</u>`).join('');
 export const STAR = '<svg viewBox="0 0 40 40"><path d="M20 3l5.2 11 12 1.6-8.8 8.3 2.2 11.9L20 30l-10.6 5.8 2.2-11.9L2.8 15.6l12-1.6z"/></svg>';
-const T = { away: { name: CLUB.away.short, c: CLUB.away.c }, home: { name: CLUB.home.short, c: CLUB.home.c } }, P0 = 134, PR = 98, PI_ = 50, v3 = new THREE.Vector3();
+const T = { away: { get name() { return CLUB.away.short; }, get c() { return CLUB.away.c; } }, home: { get name() { return CLUB.home.short; }, get c() { return CLUB.home.c; } } }, P0 = 134, PR = 98, PI_ = 50, v3 = new THREE.Vector3();
 // 경기장 좌표 → 베이스 판(홈이 아래)
 const padXY = (x, y, R = PI_) => { const k = R / (B * Math.SQRT1_2), u = (x + y) * Math.SQRT1_2 - B * Math.SQRT1_2, v = (x - y) * Math.SQRT1_2; return [P0 + v * k, P0 - u * k]; };
 export const diamond = (bases, o = {}) => `<svg class="dia" viewBox="0 0 66 62"><g transform="translate(33 ${o.dy ?? 33})">${[[15, -1], [0, -16], [-15, -1]].map(([x, y], i) => `<rect class="${bases[i] ? 'on' : ''}" x="-8.5" y="-8.5" width="17" height="17" transform="translate(${x} ${y}) rotate(45)"/>`).join('')}</g></svg>`;
@@ -27,6 +27,8 @@ export class Hud {
     root.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-p]'); if (b) { e.preventDefault(); this.held = b.dataset.p === 'down'; this.on?.(b.dataset.p, b.dataset.v ? (isNaN(b.dataset.v) ? b.dataset.v : +b.dataset.v) : undefined); } });
     addEventListener('pointerup', () => { if (this.held) { this.held = false; this.on?.('up'); } });
   }
+  // 두 팀이 다른 구단으로 바뀌었을 때(커리어 모드) 점수판의 이름과 색을 고침
+  clubs() { for (const t of ['away', 'home']) { const e = this.bug.querySelector('.row.' + t); e.style.setProperty('--c', T[t].c); e.querySelector('b').textContent = T[t].name; } }
   makePad() {
     const S = (k) => padXY(...BAG[k], PR), p = [[0, 0], [B, 0], [B, B], [0, B]].map((q) => padXY(...q).map((n) => n.toFixed(1)).join(' ')).join('L'), e = this.root.appendChild(el(`<div class="pad" hidden><svg viewBox="0 0 268 268"><circle class="back" cx="134" cy="134" r="128"/><path class="path" d="M${p}Z"/><circle class="time" cx="134" cy="134" r="130" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 134 134)"/></svg>${[1, 2, 3, 4].map((k) => { const [x, y] = S(k); return `<button class="k${k}" data-p="base" data-v="${k}" style="left:${x}px;top:${y}px" aria-label="${BASE_KO[k]}"><span>${BASE_KO[k]}</span><kbd>${k}</kbd></button>`; }).join('')}<div class="dots"></div></div>`)), dots = e.querySelector('.dots'), pool = [];
     const btn = [...e.querySelectorAll('button')], ring = e.querySelector('.time');
@@ -72,7 +74,7 @@ export class Hud {
   // 회마다 낸 점수 표
   line(M, r = {}) { const st = M.st, N = M.N, row = (t) => `<tr class="${t}"><th style="--c:${T[t].c}">${T[t].name}</th>${Array.from({ length: N }, (_, i) => { const v = M.runs[t][i]; return `<td class="${!M.done && st.inning === i + 1 && (st.half === 'top') === (t === 'away') ? 'now' : ''}">${v === null ? 'X' : v ?? ''}</td>`; }).join('')}<td class="sum">${st.score[t]}</td><td>${M.hits[t]}</td></tr>`; return `<table class="line${N > 5 ? ' long' : ''}"><tr><th></th>${Array.from({ length: N }, (_, i) => `<th>${i + 1}</th>`).join('')}<th>점수</th><th>안타</th></tr>${row('away')}${row('home')}</table>`; }
   // 공수 교대 알림
-  half(M, X) { if (M.solo) return this.soloHalf(M, X); const st = X.state; this.panel = this.root.appendChild(el(`<div class="half"><h2>${st.inning}회${st.half === 'top' ? '초' : '말'}</h2><p>${M.ump ? `${T[st.half === 'top' ? 'away' : 'home'].name}의 공격` : X.mine ? '우리 팀의 공격' : '우리 팀의 수비'}</p>${this.line(M)}<button class="quiet" data-a="skip">바로 시작<kbd>Space</kbd></button></div>`)); this.bug.hidden = true; this.menuB.hidden = false; }
+  half(M, X) { if (M.career) return this.careerHalf(M, X); if (M.solo) return this.soloHalf(M, X); const st = X.state; this.panel = this.root.appendChild(el(`<div class="half"><h2>${st.inning}회${st.half === 'top' ? '초' : '말'}</h2><p>${M.ump ? `${T[st.half === 'top' ? 'away' : 'home'].name}의 공격` : X.mine ? '우리 팀의 공격' : '우리 팀의 수비'}</p>${this.line(M)}<button class="quiet" data-a="skip">바로 시작<kbd>Space</kbd></button></div>`)); this.bug.hidden = true; this.menuB.hidden = false; }
   // 남의 타석을 보여 줄 때: 타자 이름표와 건너뛰기
   live(X, M) {
     this.panel?.remove(); const t = X.by, i = X.deal.order, n = (M.ord[t].indexOf(i) + 1) || 1; this.panel = this.root.appendChild(el(`<div class="live"><div class="bat" style="--c:${T[t].c}"><em>${numOf(t, i)}</em><div><small>${T[t].name} ${n}번 타자</small><b>${nameOf(t, i)}</b></div></div><button class="quiet" data-a="skip">${M.solo ? '이닝 끝까지 건너뛰기' : '내 차례까지 건너뛰기'}<kbd>Space</kbd></button></div>`)); if (this.wireEl) this.wireEl.hidden = true; this.layer.innerHTML = ''; this.bug.hidden = this.menuB.hidden = false; this.score(X.deal.state);
@@ -96,6 +98,16 @@ export class Hud {
       : `<div class="mid"><h3>${fresh ? `${X.mine ? '상대가 투수를 바꿨어요' : '투수를 바꿨어요'}` : X.mine ? '상대 투수' : '우리 투수'}</h3><p><b>${nm}</b>${X.mine ? A.arms.slice(0, M.level ? 4 : 3).map(pitchName).join(', ') : this.fuel(A)}${fresh ? `<small>${A.say}</small>` : ''}</p><h3>이번에 칠 타자</h3><ol>${M.up(3).map((q) => `<li><em>${q.no}번</em><b>${nameOf(q.t, q.i)}</b><small>${traitOf(q.b)}</small></li>`).join('')}</ol></div>`;
     this.panel = this.root.appendChild(el(`<div class="half solo"><div class="hd"><h2>${st.inning}회${st.half === 'top' ? '초' : '말'}</h2><p>${X.mine ? '내가 칠 차례' : '내가 던질 차례'}</p></div>${this.line(M)}${side}<button class="quiet" data-a="skip">${X.ask ? '그대로 던지기' : '바로 시작'}<kbd>Space</kbd></button></div>`)); this.bug.hidden = true; this.menuB.hidden = false;
   }
+  // ── 커리어 모드 ──
+  // 내 차례가 오기까지 있었던 일. 지금 이닝에 나온 타자들과, 이제 내가 할 일을 알려 줌
+  careerHalf(M, X) {
+    const st = X.state, k = X.kind, L = X.L.slice(-5), A = M.arm(M.def), foe = M.def, t = { bat: '내 타석이에요', pitch: '내가 던질 차례예요', field: '공이 나에게 올 수 있어요', run: '나는 주자예요', steal: '도루할 기회예요' }[k] || '경기가 끝났어요';
+    this.panel = this.root.appendChild(el(`<div class="half solo car"><div class="hd"><h2>${k ? `${st.inning}회${st.half === 'top' ? '초' : '말'}` : '경기 끝'}</h2><p>${t}</p></div>${this.line(M)}<div class="mid"><h3>${k ? M.now() : ''}</h3><ol class="told">${L.length ? L.map((x) => `<li class="${x.k}"><b>${x.name}</b><span>${x.t}</span>${x.runs ? `<em>${x.me ? '내가 홈으로! ' : ''}${x.runs}점</em>` : ''}</li>`).join('') : `<li><span>${k === 'bat' ? '이번 공격의 첫 타자예요' : '아직 나온 타자가 없어요'}</span></li>`}</ol><h3>${k ? '오늘의 목표' : ''}</h3>${k ? `<p><b>${M.goal || ''}</b>${k === 'bat' ? `상대 투수 ${nameOf(foe, A.i)}<br>${A.arms.slice(0, M.level ? 4 : 3).map(pitchName).join(', ')}` : k === 'pitch' ? this.fuel(M.arm('home')) : ''}</p>` : ''}</div><button class="quiet" data-a="skip">${k ? '바로 시작' : '결과 보기'}<kbd>Space</kbd></button></div>`)); this.bug.hidden = true; this.menuB.hidden = false;
+  }
+  careerCard(r, M) {
+    const m = r.me, S = r.arm ? [['던진 이닝', outsKo(m.o)], ['내준 점수', `${m.r}점`], ['삼진', `${m.k}개`], ['맞은 안타', `${m.h}개`], ['볼넷', `${m.bb}개`], ...(m.w ? [['승리 투수', '1승']] : m.sv ? [['세이브', '1개']] : [])] : [['타석', `${m.ab}타수 ${m.h}안타`], ['홈런', `${m.hr}개`], ['타점', `${m.rbi}개`], ['득점', `${m.r}점`], ['볼넷', `${m.bb}개`], ['도루', `${m.sb}개`], ['잡은 아웃', `${m.outs}개`]];
+    this.panel = this.root.appendChild(el(`<div class="res box"><div class="in"><h2>${r.title}</h2>${this.line(M)}<div class="goal ${r.got ? 'ok' : ''}"><small>오늘의 목표</small><b>${M.goal || ''}</b><em>${r.got ? '이뤘어요' : '다음 기회에'}</em></div>${r.why ? `<p class="why">${r.why}</p>` : ''}<table class="my">${S.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table></div><div class="foot"><button class="big" data-a="quit">계속하기<kbd>Enter</kbd></button></div></div>`));
+  }
   // 끝난 뒤 기록지: 회마다 낸 점수, 오늘의 선수, 타자와 투수의 기록
   soloCard(r, M) {
     const avg = (h, ab) => (ab ? (h / ab).toFixed(3).replace(/^0/, '') : '-'), S = r.sum, bat = r.box.home.map((b, k) => `<tr class="${b.i === M.idx ? 'me' : ''}"><td>${k + 1}</td><td>${nameOf('home', b.i)}</td><td>${b.ab}</td><td>${b.h}</td><td>${b.hr}</td><td>${b.rbi}</td><td>${b.bb}</td><td>${b.so}</td></tr>`).join(''), arm = r.staff.home.map((p) => `<tr class="${p.i === M.idx ? 'me' : ''}"><td></td><td>${nameOf('home', p.i)}</td><td>${outsKo(p.o).replace('이닝', '')}</td><td>${p.n}</td><td>${p.h}</td><td>${p.k}</td><td>${p.bb}</td><td>${p.r}</td></tr>`).join('');
@@ -103,7 +115,7 @@ export class Hud {
   }
   // 경기가 끝난 뒤 기록지
   card(r, M) {
-    if (r.ump) return this.umpCard(r, M); if (r.solo) return this.soloCard(r, M); const m = r.my, S = [['타석', [`${m.ab}타수 ${m.h}안타`, m.hr && `홈런 ${m.hr}`, m.b2 && `2루타 ${m.b2}`, m.bb && `볼넷 ${m.bb}`, m.so && `삼진 ${m.so}`]], ['주루', [`득점 ${m.run}`, `타점 ${m.rbi}`, m.sb && `도루 ${m.sb}`]], [r.pos, [`아웃 ${m.outs}개`, m.k && `삼진 ${m.k}개`, m.miss && `놓친 공 ${m.miss}개`]]];
+    if (r.career) return this.careerCard(r, M); if (r.ump) return this.umpCard(r, M); if (r.solo) return this.soloCard(r, M); const m = r.my, S = [['타석', [`${m.ab}타수 ${m.h}안타`, m.hr && `홈런 ${m.hr}`, m.b2 && `2루타 ${m.b2}`, m.bb && `볼넷 ${m.bb}`, m.so && `삼진 ${m.so}`]], ['주루', [`득점 ${m.run}`, `타점 ${m.rbi}`, m.sb && `도루 ${m.sb}`]], [r.pos, [`아웃 ${m.outs}개`, m.k && `삼진 ${m.k}개`, m.miss && `놓친 공 ${m.miss}개`]]];
     this.panel = this.root.appendChild(el(`<div class="res box"><div class="in"><div class="st" aria-label="별 ${r.stars}개">${[1, 2, 3].map((i) => `<span class="${i <= r.stars ? 'on' : ''}">${STAR}</span>`).join('')}</div><h2>${r.title}</h2>${this.line(M)}<p class="why">${r.why}</p><table class="my">${S.map(([n, L]) => `<tr><td>${n}</td><td>${L.filter(Boolean).join(' · ')}</td></tr>`).join('')}</table>${r.learn ? `<div class="rule"><h3>${r.learn.title}</h3>${r.learn.why}</div>` : ''}</div><div class="foot"><button class="big" data-a="next">한 경기 더<kbd>Enter</kbd></button><button class="quiet" data-a="quit">나가기</button></div></div>`));
   }
   // 심판으로 뛴 경기의 기록지
@@ -115,7 +127,8 @@ export class Hud {
   timer(v) { v = Math.max(0, v); this.pad.time(v); this.cueT.style.transform = `scaleX(${v.toFixed(3)})`; }
   banner(t, sub = '', c = '') { this.layer.querySelector('.call')?.remove(); const e = this.layer.appendChild(el(`<div class="call ${c}"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</div>`)); this.under(); clearTimeout(this.bt); this.bt = setTimeout(() => e.remove(), 1750); }
   event(e, g) {
-    const s = g.sit, ump = s.user?.U !== undefined; if (e.k === 'out' && !ump) { this.outs(e.outs); } if (e.k === 'call' && e.clip && !ump) { const n = e.who ? NAME[e.who] : ''; if (e.voice === 'out') this.banner('아웃', e.base ? `${BASE_KO[e.base]}에서 ${n} 아웃` : n ? n + ' 아웃' : ''); else if (e.voice === 'safe') this.banner('세이프', e.base ? `${BASE_KO[e.base]}에서 ${n} 세이프` : '', 'safe'); else if (e.voice === 'infieldfly') this.banner('인필드 플라이', '타자는 바로 아웃', 'note'); else if (e.voice === 'foul') this.banner('파울', '', 'note'); else if (e.voice === 'balk') this.banner('보크', '주자는 한 베이스씩 나아감', 'note'); else if (e.voice === 'strike3') this.banner('삼진', ''); }
+    const s = g.sit, ump = s.user?.U !== undefined; if (e.k === 'out' && !ump) { this.outs(e.outs); } if (e.k === 'call' && e.clip && !ump) { const n = e.who ? NAME[e.who] : ''; if (e.voice === 'out') { const o = g.play.log.findLast((x) => x.k === 'out' && x.who === e.who), k = o ? outKind(g.play, o) : { t: '아웃', s: '' }; this.banner(k.t, k.s, o?.how === 'tag' ? 'tagout' : ''); } else if (e.voice === 'safe') this.banner('세이프', e.base ? `${BASE_KO[e.base]}에서 ${n} 세이프` : '', 'safe'); else if (e.voice === 'infieldfly') this.banner('인필드 플라이', '타자는 바로 아웃', 'note'); else if (e.voice === 'dead' && g.play.dead === 'overthrow') this.banner('안전 진루권', '송구가 경기장 밖으로 나가서 두 베이스씩', 'note'); else if (e.voice === 'foul') this.banner('파울', '', 'note'); else if (e.voice === 'balk') this.banner('보크', '주자는 한 베이스씩 나아감', 'note'); else if (e.voice === 'strike3') this.banner('삼진', ''); }
+    if (e.k === 'bag' && e.tagOnly && e.by === s.user?.F && !g.play.dead) this.banner('태그해야 해요', `${NAME[e.tagOnly] === '타자' ? '타자 주자' : NAME[e.tagOnly]}는 밀려서 뛰는 주자가 아니에요`, 'note small');
     if (e.k === 'hit' && this.plateEl) this.plateEl.hidden = true;
     if (e.k === 'dead' && e.why === 'home_run' && !ump) this.banner(s.user?.R ? '홈런!' : '홈런', '', s.user?.R ? 'hr' : 'note');
   }
@@ -133,7 +146,7 @@ export class Hud {
   }
   frame(g, dt) {
     const P = g.play, cam = g.S.cam, u = g.sit.user, me = g.body, live = g.mode === 'live' && P.phase === 'live', run = g.mode === 'live' && u.F > 2 && ['base', 'charge'].includes(P.guide?.kind) && ['windup', 'flight'].includes(P.phase), off = P.state.half === 'top' ? '' : 'home'; if (g.mode === 'brief') return; { const k = g.camKey; this.view(k, k && g.backs[k]); }
-    if (!this.pad.e.hidden) { this.pad.small(!g.asked && (g.role?.pad === 'view' || !me || P.holder !== me || P.phase === 'over' || P.phase === 'live' && (P.dead || !!P.endAt || !P.options(me).length))); const L = P.R.filter((r) => !r.out && !r.done && !r.box).map((r) => ({ x: r.b.x, y: r.b.y, k: u.R === r.id ? 'me' : off })); if (me && u.F) L.push({ x: me.x, y: me.y, k: 'me' }); if (live) { const b = g.S.cast.ballP || P.ballAt(); L.push({ x: b[0], y: b[1], k: 'ball' }); } this.pad.dots(L); }
+    if (!this.pad.e.hidden) { this.pad.small(!g.asked && (g.role?.pad === 'view' || !me || P.holder !== me || P.phase === 'over' || P.phase === 'live' && (P.dead || !!P.endAt || !P.options(me).length))); const L = P.R.filter((r) => !r.out && !r.done && !r.box).map((r) => ({ x: r.b.x, y: r.b.y, k: u.R === r.id ? 'me' : off })); if (u.R && live) for (const n in P.F) L.unshift({ x: P.F[n].x, y: P.F[n].y, k: 'def' }); if (me && u.F) L.push({ x: me.x, y: me.y, k: 'me' }); if (live) { const b = g.S.cast.ballP || P.ballAt(); L.push({ x: b[0], y: b[1], k: 'ball' }); } this.pad.dots(L); }
     const show = live && (g.asked || g.level === 0) && !P.dead && u.U === undefined; this.labels([...[1, 2, 3, 4].map((k) => ['b' + k, BASE_KO[k], show && Math.hypot(BAG[k][0] - cam.position.x, BAG[k][1] + cam.position.z) > 3 ? [BAG[k][0], BAG[k][1], 0.75] : null, 'base']), ...P.R.map((r) => [r.id, NAME[r.id] === '타자' ? '타자 주자' : NAME[r.id], show && u.F && !r.out && !r.done && !r.box ? [r.b.x, r.b.y, 2.15] : null, 'run ' + off])], cam, dt);
     const s = g.in.stick; this.stick.hidden = !s; if (s) { this.stick.style.left = s.x0 + 'px'; this.stick.style.top = s.y0 + 'px'; this.stick.firstElementChild.style.transform = `translate(${s.x * 38}px,${-s.y * 38}px)`; } if (P.input.move) this.move.style.opacity = 0;
     // 공이 화면 밖이면 가장자리에 방향을 알림

@@ -1,6 +1,6 @@
 // 타자가 되어: 볼카운트를 읽고, 휘두르거나 참고, 치고 나면 달린다.
 import { rng, BASE_KO } from '../../sim/base.js';
-import { outWhy } from '../why.js';
+import { outWhy, errorOf } from '../why.js';
 import { shuffle } from '../deal.js';
 
 const st = (bases, outs, o = {}) => ({ bases, outs, inning: 7, half: 'bottom', balls: 0, strikes: 0, score: { away: 3, home: 3 }, ...o });
@@ -30,7 +30,7 @@ export function judgeBat(P, g) {
   if (P.dead === 'hbp') return R_(2, '몸에 맞는 공', '투수의 공에 몸이 맞으면 타자는 <b>1루로 걸어 나가요.</b> 다만 휘두르다가 맞으면 스트라이크예요.'); if (P.kind === 'ball' && a.balls === 3) return R_(3, '볼넷으로 나갔어요!', '볼 네 개를 골라냈어요. 안타를 치지 않아도 <b>참는 것만으로 1루에</b> 갈 수 있어요.');
   if (P.d3) return B.out ? R_(1, '낫아웃이었지만 1루에서 아웃', '헛스윙 삼진이라도 포수가 공을 잡지 못하면 1루로 뛸 수 있어요. 이번에는 <b>공이 먼저 1루에</b> 왔어요.') : R_(3, '삼진인데 살았어요!', '세 번째 스트라이크를 포수가 잡지 못하면 <b>아직 아웃이 아니에요.</b> 1루가 비어 있거나 투아웃이면 1루로 뛸 수 있어요. 이것이 낫아웃이에요.');
   if (P.kind === 'strike' || P.bunt && P.dead === 'foul') return P.bunt ? R_(0, '쓰리번트 아웃', '투 스트라이크에서 <b>번트를 댄 공이 파울</b>이 되면 삼진 아웃이에요. 그냥 친 파울과는 달라요.') : R_(P.truth?.swung ? 0 : 0, '삼진 아웃', P.truth?.swung ? '스트라이크 세 개가 되었어요. 마지막 공은 <b>헛스윙</b>이었어요. 공이 존으로 오는지 먼저 보고 휘둘러요.' : '스트라이크 세 개가 되었어요. 마지막 공은 존을 지나갔는데 <b>휘두르지 않았어요.</b> 투 스트라이크에서는 비슷하면 휘둘러야 해요.');
-  const o = P.log.find((e) => e.k === 'out' && e.who === 'B'), runs = P.result?.runs || 0; if (B.out && o) return R_(runs ? 2 : 1, runs ? '아웃됐지만 한 점을 냈어요' : o.how === 'fly' ? '뜬공으로 아웃' : o.how === 'tag' ? `${BASE_KO[o.base] || '베이스'}에서 태그 아웃` : '1루에서 아웃', outWhy(P, o)); return R_(3, ['', '안타!', '2루타!', '3루타!'][Math.min(3, B.touched)] || '살았어요!', `방망이에 맞은 공이 땅에 떨어지고, 공보다 먼저 <b>${BASE_KO[Math.max(1, B.touched)]}에</b> 닿았어요.` + (P.hitTr ? ` 타구의 빠르기는 시속 ${Math.round(P.h.speed * 3.6)}km였어요.` : ''));
+  const o = P.log.find((e) => e.k === 'out' && e.who === 'B'), runs = P.result?.runs || 0; if (B.out && o) return R_(runs ? 2 : 1, runs ? '아웃됐지만 한 점을 냈어요' : o.how === 'fly' ? '뜬공으로 아웃' : o.how === 'tag' ? `${BASE_KO[o.base] || '베이스'}에서 태그 아웃` : '1루에서 아웃', outWhy(P, o)); if (!B.out && !B.touched && P.outs >= 3) return R_(1, '앞 주자가 잡혀 공격이 끝났어요', '내가 1루를 밟기 전에 <b>세 번째 아웃</b>이 나왔어요. 다음 공격은 내 뒤의 타자부터 시작해요.'); const E = errorOf(P); if (E) return R_(3, '상대 실책으로 살았어요!', `수비수가 ${E.how === 'drop' ? '공을 떨어뜨려서' : '던진 공이 빗나가서'} <b>${BASE_KO[Math.max(1, B.touched)]}까지</b> 갔어요. 끝까지 힘껏 뛰었기 때문이에요. 이럴 때는 안타가 아니라 <b>실책</b>으로 적어요.` + (P.dead === 'overthrow' ? ' 송구가 경기장 밖으로 나가면 주자는 <b>두 베이스</b>를 더 갈 수 있어요.' : '')); return R_(3, ['', '안타!', '2루타!', '3루타!'][Math.min(3, B.touched)] || '살았어요!', `방망이에 맞은 공이 땅에 떨어지고, 공보다 먼저 <b>${BASE_KO[Math.max(1, B.touched)]}에</b> 닿았어요.` + (P.hitTr ? ` 타구의 빠르기는 시속 ${Math.round(P.h.speed * 3.6)}km였어요.` : ''));
 }
 export const BATTER = [
   { id: 'b-atbat', role: 'B', level: 1, tag: '타자', who: '타자가 되어', title: '내 타석, 볼카운트 싸움', state: st([0, 0, 0], 0), user: { R: 'B', bat: true }, rule: RULE.count, wait: 0.7,

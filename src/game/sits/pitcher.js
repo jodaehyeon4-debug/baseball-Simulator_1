@@ -3,7 +3,7 @@ import { BASE_KO, NAME } from '../../sim/base.js';
 import { dealWith, trial, isOut, shuffle } from '../deal.js';
 import { judgeField, onlyB, firstCatch } from '../judge.js';
 import { RULE } from './infield.js';
-import { jo } from '../why.js';
+import { jo, errorOf } from '../why.js';
 
 const st = (bases, outs, o = {}) => ({ bases, outs, inning: 8, half: 'top', balls: 0, strikes: 0, score: { away: 2, home: 3 }, ...o });
 export const P_RULE = {
@@ -16,7 +16,7 @@ const wayOf = (P) => { const a = P.h.angle, B = P.runner('B'); return a > 20 ? '
 export function batterEnd(P) {
   const a = P.state, B = P.runner('B'), n = P.outs - a.outs; if (P.dead === 'home_run') return { t: '홈런', s: '공이 담장을 넘어갔어요', bad: true }; if (P.dead === 'ground_rule_double') return { t: '인정 2루타', s: '공이 튀어서 담장을 넘었어요', bad: true }; if (P.dead === 'hbp') return { t: '몸에 맞는 공', s: '타자가 1루로 걸어 나가요', bad: true }; if (P.kind === 'ball' && a.balls === 3) return { t: '볼넷', s: '볼 네 개라서 1루로 걸어 나가요', bad: true };
   if (P.kind === 'strike' && a.strikes === 2 && !P.d3) return { t: '삼진!', s: P.truth.swung ? '헛스윙으로 스트라이크 세 개' : '지켜보다가 스트라이크 세 개', good: true }; if (P.d3) return B.out ? { t: '낫아웃, 1루에서 아웃', s: '떨어뜨린 공을 주워 1루로 던졌어요', good: true } : { t: '낫아웃으로 출루', s: '포수가 공을 놓쳐서 타자가 살았어요', bad: true }; if (!P.batted || P.dead === 'foul') return null;
-  if (n >= 2) return { t: '병살!', s: '한 번에 두 명을 잡았어요', good: true }; if (B.out) return { t: wayOf(P) + ' 아웃', s: `${jo(NAME[P.touchBy] || '수비수', '이/가')} 잡았어요`, good: true }; if (n) return { t: '앞 주자 아웃', s: '타자는 1루에 살았어요', good: true }; return { t: ['', '안타', '2루타', '3루타'][Math.min(3, Math.max(1, B.touched))], s: jo(wayOf(P), '이/가') + ' 빠져나갔어요', bad: true };
+  if (n >= 2) return { t: '병살!', s: '한 번에 두 명을 잡았어요', good: true }; if (B.out) return { t: wayOf(P) + ' 아웃', s: `${jo(NAME[P.touchBy] || '수비수', '이/가')} 잡았어요`, good: true }; if (n) return { t: '앞 주자 아웃', s: '타자는 1루에 살았어요', good: true }; const E = errorOf(P); if (E) return { t: '실책', s: E.how === 'drop' ? '수비수가 공을 떨어뜨렸어요' : '송구가 빗나갔어요', bad: true }; return { t: ['', '안타', '2루타', '3루타'][Math.min(3, Math.max(1, B.touched))], s: jo(wayOf(P), '이/가') + ' 빠져나갔어요', bad: true };
 }
 export function keepPitching(P, g) {
   const a = P.state, b = P.result?.state; if (!b) return null; const E = batterEnd(P), T = (g.log_ ||= []), th = !P.batted && P.log.find((e) => e.k === 'steal'), o = P.retired.includes('R1'), same = { state: { ...b }, order: g.sit.order ?? 0, lefty: g.sit.lefty };

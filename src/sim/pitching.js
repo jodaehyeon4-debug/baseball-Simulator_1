@@ -3,7 +3,7 @@ import * as R from '../rules.js';
 import { simulate, sampleAt, aimWithSpin, launch } from '../play/physics.js';
 import { PITCHES, spinVector } from '../play/pitches.js';
 import { MOVE, clamp, ss, yawOf, dist } from './body.js';
-import { B, S2, uv, BAG, ZONE, backspin } from './base.js';
+import { B, S2, uv, BAG, ZONE, OVER, backspin } from './base.js';
 import { groundH } from './ground.js';
 
 const UC = -0.50;                                                                 // 포수 미트가 공을 받는 면(홈플레이트 꼭짓점에서 뒤로 0.5m)
@@ -150,7 +150,7 @@ export const Pitching = {
     const moving = d3 || !caught || this.R.some((r) => r.k && !r.out && !r.done && r.aim > r.k * B + 6);
     if (!moving || this.outs >= 3) { this.endAt = this.t + (this.o.brisk ? (third ? 1.45 : 0.8) : third ? 2.0 : 1.35); for (const r of this.R) if (r.k) r.aim = Math.min(r.aim, r.k * B); return; }
     this.phase = 'live'; this.noBat = true; this.hitT = this.t; this.fair = 'live'; for (const n in this.F) { const f = this.F[n]; f.readyAt = Math.max(f.readyAt || 0, this.t + (n === '2' ? 0.12 + (this.p.pass?.lost || 0) : 0.2)); if (n !== '2') f.grab = null; } this.F[2].base = 'Ready'; this.F[2].shiftTo = null;
-    if (d3 && B_) { this.batRun = true; B_.box = false; B_.goT = this.t + 0.45; B_.aim = B + 5; B_.through = true; if (this.user.R === 'B') B_.aim = 0; }
+    if (d3 && B_) { this.batRun = true; B_.box = false; B_.goT = this.t + 0.45; B_.aim = B + OVER; B_.through = true; if (this.user.R === 'B') B_.aim = 0; }
     if (!caught) this.assign(); else { this.F[2].job = null; for (const k of [1, 2, 3]) { const f = this.F[this.cov[k]]; if (f) f.job = { k: 'base', base: k }; } } this.runnersThink(true);
   },
   // 견제: 투수판에 발을 댄 채 베이스로 던짐. fake: 던지는 시늉만

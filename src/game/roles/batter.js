@@ -48,7 +48,7 @@ export const Batter = {
   aimU: WIN, facing: () => (Math.PI * 3) / 4 + 0.06,                              // 시작 화면에서 투수 쪽을 봄
   pace(g, dt) {
     const P = g.play; if (g.sit.third) { if (P.kind === 'strike' && !g.asks_.d3 && P.t > P.contactT + 0.42) { g.asks_.d3 = true; g.asking = { k: 'd3' }; g.think = 0; g.hud.buttons(this.buttons(g)); } if (g.asking) { const L = THINK[g.level]; if (g.think >= L) { g.asking = null; g.dec = 'stay'; g.hud.buttons(null); return 1; } return g.ask(g.sit.ask, L, dt, SLOW.third[g.level]); } return P.phase === 'flight' ? 0.8 : 1; }
-    if (driving(P)) return P.t - P.hitT < 0.12 ? 0.3 : 1; if (!batting(P)) return Runner.pace(g, dt); if (P.sq) P.sqAim = this.aimAt(g); if (P.phase !== 'flight') return 1; if (P.swung && P.contact?.kind !== 'miss' && P.t > P.contactT - 0.02) return 0.25; const s = SWING[g.level].slow; return P.crossed ? 1 : s;
+    if (driving(P)) return P.t - P.hitT < 0.12 ? 0.3 : 1; if (!batting(P)) return Runner.pace(g, dt); if (P.sq) P.sqAim = this.aimAt(g); if (P.phase !== 'flight') return 1; if (P.swung && P.contact?.kind !== 'miss' && P.t > P.contactT - 0.02) return 0.25; const s = SWING[g.level].slow * (g.sit.see || 1); return P.crossed ? 1 : Math.min(1, s);
   },
   look(g) {
     const P = g.play; if (g.sit.third && P.kind && g.dec !== 'go') { const b = g.S.cast.ballP; return P.t < P.contactT + 0.06 ? [...uv(2, 0.6), 0.4] : [b[0], b[1], Math.max(0.1, b[2])]; } if (driving(P)) return g.S.cast.ballP; if (!batting(P)) return P.awarded || P.d3 && !P.runner('B')?.go1 ? (P.awarded ? null : g.S.cast.ballP) : Runner.look(g); const L = P.batter.b.left ? -1 : 1; return P.crossed ? [...uv(7, 0.9 * L), 0.5] : P.sq ? [...uv(3.6, 0.8 * L), 0.42] : [...uv(5.4, 1.12 * L), 0.42];

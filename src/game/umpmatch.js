@@ -13,7 +13,7 @@ const P0 = { type: 'four', to: [0.02, 0.7] }, EDGE = [[0.09, 0.17], [0.045, 0.09
 export const RULED = { zone: '볼과 스트라이크', base: '아웃과 세이프', line: '페어와 파울', rule: '보크와 인필드 플라이' };
 
 export class UmpMatch extends Match {
-  constructor(o = {}) { super({ ...o, auto: true }); this.ump = true; this.auto = false; this.my = { n: 0, ok: 0, zone: [0, 0], base: [0, 0], line: [0, 0], rule: [0, 0] }; this.due = 0.7; this.last = null; this.balked = false; }
+  constructor(o = {}) { super({ ...o, auto: true }); this.ump = true; this.slip = 0; this.auto = false; this.my = { n: 0, ok: 0, zone: [0, 0], base: [0, 0], line: [0, 0], rule: [0, 0] }; this.due = 0.7; this.last = null; this.balked = false; }
   get name() { return '심판'; }
   *stepG() {
     if (this.done) return { over: true }; const st = this.st; if (this.turn) { this.turn = null; return { half: true, state: st, runs: this.runs, mine: this.mine }; } if (this.pass) { this.pass = false; return yield* this.show('hit'); }

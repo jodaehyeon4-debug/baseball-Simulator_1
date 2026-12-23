@@ -37,7 +37,7 @@ export const Umpires = {
     else if (e.k === 'fair' && this.nearLine()) { const k = this.lineUmp(); L(0.05, () => this.signal(k, 'UmpFair', { what: 'line', truth: 'fair', ev: e })); }
     else if (e.k === 'infieldfly') for (const k of [0, 1, 2, 3]) L(k ? 0.25 + k * 0.08 : 0.02, () => this.signal(k, 'UmpInfieldFly', { voice: k ? null : 'infieldfly', what: 'infieldfly', truth: 'infieldfly', ev: e, weak: true }));
     else if (e.k === 'dead' && e.why === 'home_run') L(0.3, () => this.signal(2, 'UmpHR', { what: 'homerun', truth: 'home_run', ev: e }));
-    else if (e.k === 'dead' && e.why === 'ground_rule_double') L(0.3, () => this.signal(this.nearUmp(this.ballAt()), 'UmpFoul', { what: 'grd', voice: 'dead', truth: 'ground_rule_double', ev: e }));
+    else if (e.k === 'dead' && (e.why === 'ground_rule_double' || e.why === 'overthrow')) L(0.3, () => this.signal(this.nearUmp(this.ballAt()), 'UmpFoul', { what: 'grd', voice: 'dead', truth: 'ground_rule_double', ev: e }));
     else if (e.k === 'hbp') L(0.15, () => this.signal(0, 'UmpFoul', { voice: 'dead', what: 'hbp', truth: 'hbp', ev: e }));
     else if (e.k === 'balk') L(0.05, () => this.signal(1, 'UmpPoint', { voice: 'balk', at: this.F[1].p, what: 'balk', truth: 'balk', ev: e }));
     else if (e.k === 'runnerhit') L(0.1, () => this.signal(this.nearUmp(e.at), 'UmpFoul', { voice: 'dead', what: 'runnerhit', truth: 'out', ev: e }));

@@ -7,7 +7,7 @@ import { before, catching, bunting } from './chances.js';
 import { judgeField } from './judge.js';
 import { judgeBat, keepBatting, nextPitch } from './sits/batter.js';
 import { keepPitching, batterEnd } from './sits/pitcher.js';
-import { outWhy, jo } from './why.js';
+import { outWhy, errorOf, jo } from './why.js';
 import { nameOf } from './roster.js';
 
 export const INNINGS = 3;
@@ -26,10 +26,13 @@ export const FOE = [{ k: 0.21, bb: 0.06, v: 36.6 }, { k: 0.165, bb: 0.08, v: 38.
 // 어떤 공을 칠지: 어려움에는 흰 창이 보이지 않음
 export const eyeOf = (lv) => `${lv < 2 ? '흰 창에' : '존에'} 들어오는 공만 쳐요`;
 
+// 컴퓨터 수비수가 타구 하나에 실수할 확률(한 경기 한 팀에 0.8번쯤)
+export const SLIP = 0.03;
+
 export class Match {
   // auto: 나 없이 컴퓨터끼리 하는 경기(첫 화면의 배경)
   constructor({ pos = 6, seed = (Math.random() * 1e9) | 0, level = 1, left = false, innings = INNINGS, auto = false } = {}) {
-    Object.assign(this, { pos: auto ? 0 : pos, idx: auto ? -1 : pos - 1, seed, level, left, N: innings, auto, r: rng(seed), st: R.newGame(), n: 0, due: 0.35, tried: -1, wary: 0, done: false, res: null }); this.r();
+    Object.assign(this, { pos: auto ? 0 : pos, idx: auto ? -1 : pos - 1, seed, level, left, N: innings, auto, r: rng(seed), st: R.newGame(), n: 0, due: 0.35, tried: -1, wary: 0, done: false, res: null }); this.slip = SLIP; this.r();
     this.ord = { home: auto ? [...ORDER] : orderFor(pos), away: [...ORDER] }; this.at = { home: 0, away: 0 }; this.on = [null, null, null]; this.runs = { away: [0], home: [] }; this.hits = { away: 0, home: 0 };
     this.my = { pa: 0, ab: 0, h: 0, b2: 0, hr: 0, bb: 0, so: 0, rbi: 0, run: 0, sb: 0, chance: 0, outs: 0, miss: 0, k: 0 }; this.best = null; this.learn = []; this.turn = { half: 'top', inning: 1 };
   }
@@ -44,7 +47,7 @@ export class Match {
   // 한 판에 함께 넘길 것: 상태, 투구, 누가 누구인지
   sit(x = {}) {
     const r = this.r, b = this.batter, seed = stir(this.seed + ++this.n * 101), me = this.mine && b === this.idx;
-    return { key: 'match-' + seed, seed, match: true, state: { ...this.st, bases: this.st.bases.map(Boolean) }, order: b, cast: this.cast(), lefty: me ? this.left : LEFTY.includes(b), clip: pick(['Swing_A', 'Swing_B', 'Swing_C'], r), pitch: { type: pick(['four', 'four', 'slider', 'change', 'curve'], r), to: [(r() - 0.5) * 0.3, 0.55 + r() * 0.35] }, wait: 0.6, lines: [this.runs.away.map((v) => v || 0), this.runs.home.map((v) => v || 0)], hits: [this.hits.away, this.hits.home], ...x };
+    return { key: 'match-' + seed, seed, match: true, state: { ...this.st, bases: this.st.bases.map(Boolean) }, order: b, cast: this.cast(), lefty: me ? this.left : LEFTY.includes(b), clip: pick(['Swing_A', 'Swing_B', 'Swing_C'], r), pitch: { type: pick(['four', 'four', 'slider', 'change', 'curve'], r), to: [(r() - 0.5) * 0.3, 0.55 + r() * 0.35] }, wait: 0.6, lines: [this.runs.away.map((v) => v || 0), this.runs.home.map((v) => v || 0)], hits: [this.hits.away, this.hits.home], ...x, o: { slip: this.slip, ...x.o } };
   }
 
   // 다음 한 걸음: { half } 공수 교대, { play, deal, text … } 컴퓨터끼리 한 타석, { sit } 내 차례, { over }
@@ -83,17 +86,22 @@ export class Match {
     const B_ = P.runner('B'), by = POS[P.touchBy || P.primary], o = P.retired.length, air = P.flyCaught; if (P.kind === 'strike') return this.looked ? '공을 지켜보다가 삼진으로 물러나요' : '헛스윙 삼진으로 물러나요'; if (P.kind === 'ball') return '볼넷을 골라 1루로 걸어 나가요';
     if (P.dead === 'home_run') return '담장을 훌쩍 넘기는 홈런이에요!'; if (P.dead === 'ground_rule_double') return '공이 튀어 담장을 넘어가서 2루타예요'; if (o >= 2) return air ? `${by}의 호수비로 두 명이 한꺼번에 아웃돼요` : `${by} 앞 땅볼로 병살타가 됐어요`; if (P.ifly) return '인필드 플라이로 아웃이에요';
     if (air) return P.result.runs ? '희생플라이로 3루 주자를 불러들여요' : P.h.angle < 18 ? `${jo(by, '이/가')} 직선타를 잡아내요` : `${by}에게 잡히는 뜬공이에요`; if (B_.out) return `${by} 땅볼로 아웃이에요`; if (o) return `${by} 땅볼이에요. 앞 주자가 아웃됐어요`;
+    const E = errorOf(P); if (E) return `${POS[E.by] || by}${E.how === 'drop' ? '가 공을 떨어뜨려서' : '의 송구가 빗나가서'} ${B_.touched > 1 ? `타자가 ${Math.min(3, B_.touched)}루까지 가요` : '타자가 살아 나가요'}`;
     const way = P.primary > 6 ? { 7: '왼쪽으로', 8: '가운데로', 9: '오른쪽으로' }[P.primary] : '내야에서', n = Math.min(3, Math.max(1, B_.touched)); return n === 1 ? `${way} 안타를 쳐요` : `${way} ${n}루타를 쳐요!`;
   }
 
   // 플레이의 결과를 경기에 옮겨 적음: 점수, 아웃, 누가 어느 베이스에 있는지, 다음 타자
   settle(P) {
     if (this.set?.P === P) return this.set.x; const a = this.st, side = this.off, s = roll(P.result.state), C = this.cast(), on = [null, null, null], runs = Math.max(0, s.score[side] - a.score[side]), B_ = P.runner('B'), home = []; let over = false;
-    for (const r of P.R) { const w = r.out ? -1 : spot(P, r); if (r.id === 'B') { if (w === 0) continue; over = true; } if (w >= 4) home.push(C[r.id]); else if (w > 0) on[w - 1] = C[r.id]; } for (const i of home.slice(0, runs)) if (side === 'home' && i === this.idx) this.my.run++;
-    const stretch = B_.out && B_.touched >= 1 && !P.flyCaught && P.log.some((e) => e.k === 'out' && e.who === 'B' && e.base > 1), hit = P.batted && P.dead !== 'foul' && (!B_.out || stretch) && over && !P.log.some((e) => e.k === 'out' && e.how === 'force') && !P.log.some((e) => e.k === 'drop'); if (hit) this.hits[side]++;
+    for (const r of P.R) { const w = r.out ? -1 : spot(P, r); if (r.id === 'B') { over ||= w !== 0 || P.batted && P.dead !== 'foul'; if (w === 0) continue; } if (w >= 4) home.push(C[r.id]); else if (w > 0) on[w - 1] = C[r.id]; } for (const i of home.slice(0, runs)) if (side === 'home' && i === this.idx) this.my.run++;
+    const stretch = B_.out && B_.touched >= 1 && !P.flyCaught && P.log.some((e) => e.k === 'out' && e.who === 'B' && e.base > 1), hit = P.batted && P.dead !== 'foul' && (!B_.out && (B_.touched > 0 || P.dead) || stretch) && over && !P.log.some((e) => e.k === 'out' && e.how === 'force') && !errorOf(P); if (hit) this.hits[side]++;
     const L = this.runs[side]; L[a.inning - 1] = (L[a.inning - 1] || 0) + runs; if (over) this.at[side]++; const flip = s.half !== a.half; this.st = { ...s, bases: [...s.bases], over: false, result: null, ...(over || flip ? { balls: 0, strikes: 0 } : {}) }; this.on = flip ? [null, null, null] : on.map((v, i) => (s.bases[i] ? v ?? this.ord[side][(this.at[side] + 6 - i) % 9] : null));
+    this.close(flip); const x = { runs, hit, over, flip, home: home.slice(0, runs) }; this.set = { P, x }; return x;
+  }
+  // 공격이 끝났으면 다음 공격을 준비하고, 승부가 났으면 경기를 끝냄
+  close(flip) {
     if (flip) { this.turn = { half: this.st.half, inning: this.st.inning }; this.due = clamp(this.due, 0.1, 0.6); const t = this.st.half === 'top' ? 'away' : 'home'; if (this.st.inning <= this.N) this.runs[t][this.st.inning - 1] ||= 0; }
-    const { away, home: h } = this.st.score, n = this.st.inning; if (n === this.N && this.st.half === 'bottom' && h > away) this.finish(flip ? 'win' : 'walkoff'); else if (n > this.N) this.finish(h > away ? 'win' : h < away ? 'lose' : 'tie'); const x = { runs, hit, over, flip, home: home.slice(0, runs) }; this.set = { P, x }; return x;
+    const { away, home: h } = this.st.score, n = this.st.inning; if (n === this.N && this.st.half === 'bottom' && h > away) this.finish(flip ? 'win' : 'walkoff'); else if (n > this.N) this.finish(h > away ? 'win' : h < away ? 'lose' : 'tie');
   }
   finish(k) { this.done = true; this.res = k; this.turn = null; if (k === 'win' && this.st.half === 'bottom') { this.runs.home[this.N - 1] = null; this.noLast = true; } this.runs.away.length = Math.min(this.N, this.runs.away.length); this.runs.home.length = Math.min(this.N, this.runs.home.length); }
 
@@ -103,8 +111,8 @@ export class Match {
   pitching() { return this.sit({ user: { F: 1, pitch: true }, tag: '투수', goal: this.now(), pitch: { type: 'four', to: [0.02, 0.7] }, wait: 0.35, keen: 0.12, ...this.runner1(), flow: (P, g) => { if (P.pick || P.log.some((e) => e.k === 'steal')) this.wary++; const n = batterEnd(P) ? null : this.on_(P, keepPitching(P, g)); return n && { ...n, ...this.runner1() }; } }); }
   // 내가 투수일 때 1루 주자가 하는 일: 공 하나마다 뛸지 말지 다시 정함. 뛸 생각이면 베이스에서 더 멀리 나오므로 1루를 보면 알 수 있음
   runner1() {
-    const r = this.r, i = this.on[0], can = i !== null && this.on[1] === null; if (!can) return { eye: false, steal: null, jump: undefined, bat: undefined, o: {} }; const quick = [3, 5, 6, 7].includes(i), go = r() < [0.13, 0.2, 0.26][this.level] * (quick ? 1.3 : 0.55) * (this.wary ? 0.45 : 1);
-    return { eye: true, steal: go ? [1] : null, jump: 0.2 + r() * 0.22, bat: go ? 'take' : undefined, o: { lead: { 1: go ? 3.7 : this.wary ? 2.8 : 3.2 }, speed: { R1: (quick ? 7.9 : 7.5) + r() * 0.45 }, dance: { R1: go ? { a: 1.1, far: 1.6, near: 1.1 } : { a: 0.4, far: 1.0, near: 1.5 } } } };
+    const r = this.r, i = this.on[0], can = i !== null && this.on[1] === null; if (!can) return { eye: false, steal: null, jump: undefined, bat: undefined, o: { slip: this.slip } }; const quick = [3, 5, 6, 7].includes(i), go = r() < [0.13, 0.2, 0.26][this.level] * (quick ? 1.3 : 0.55) * (this.wary ? 0.45 : 1);
+    return { eye: true, steal: go ? [1] : null, jump: 0.2 + r() * 0.22, bat: go ? 'take' : undefined, o: { slip: this.slip, lead: { 1: go ? 3.7 : this.wary ? 2.8 : 3.2 }, speed: { R1: (quick ? 7.9 : 7.5) + r() * 0.45 }, dance: { R1: go ? { a: 1.1, far: 1.6, near: 1.1 } : { a: 0.4, far: 1.0, near: 1.5 } } } };
   }
   // 타석이 이어질 때: 그사이 바뀐 주자까지 옮겨 적고 다음 공으로
   on_(P, n) { if (!n) return null; const x = this.settle(P); if (x.flip || this.done) return null; this.kept = P; return { ...n, state: { ...this.st, bases: this.st.bases.map(Boolean) }, cast: this.cast() }; }
@@ -135,7 +143,7 @@ export class Match {
   fielded(P, g) { const me = this.my, Q = g.sit.tell?.(P) || {}, J = Q.title ? { title: Q.title, stars: 3, why: '' } : judgeField(P, g), got = P.log.some((e) => e.k === 'catch' && e.by === this.pos), n = P.outs - P.state.outs; me.chance++; me.outs += n; if (!got && P.batted && P.primary === this.pos) me.miss++; const last = P.log.filter((e) => e.k === 'out').pop(), t = Q.title ? Q.title : n >= 3 ? '삼중살!' : n === 2 ? '병살! 한 번에 두 명' : !n ? J.title : last.how === 'fly' || last.how === 'infield_fly' ? (got ? '뜬공을 잡아서 아웃!' : '뜬공 아웃!') : last.base ? `${BASE_KO[last.base]}에서 아웃!` : '아웃!';
     return { title: t, sub: Q.sub ? Q.sub : n ? (P.outs >= 3 ? '세 번째 아웃이에요. 이제 공격할 차례예요' : `이제 ${['', '원', '투'][P.outs]}아웃이에요`) : '', why: Q.why ?? (J.stars < 2 || J.k === 'detour' ? J.why : ''), good: n > 0, v: n && Q.v ? Q.v : n >= 2 ? 3.2 : n ? 1.6 + (P.log.some((e) => e.k === 'reach' && e.by === this.pos && e.clip === 'Dive') ? 1 : 0) : 0 }; }
   batted(P, g) {
-    const me = this.my, J = judgeBat(P, { ...g, sit: {}, at: 0 }), B_ = P.runner('B'); me.pa++; const safe = P.batted && P.dead !== 'foul' && !B_.out, fc = P.log.some((e) => e.k === 'out' && e.how === 'force'); if (P.dead === 'hbp' || P.kind === 'ball') me.bb++; else if (!(P.flyCaught && P.result.runs)) { me.ab++; if (safe && !fc) { me.h++; if (P.dead === 'home_run') me.hr++; else if (P.dead || B_.touched > 1) me.b2++; } else if (!P.batted) me.so++; }
+    const me = this.my, J = judgeBat(P, { ...g, sit: {}, at: 0 }), B_ = P.runner('B'); me.pa++; const safe = P.batted && P.dead !== 'foul' && !B_.out && !errorOf(P), fc = P.log.some((e) => e.k === 'out' && e.how === 'force'); if (P.dead === 'hbp' || P.kind === 'ball') me.bb++; else if (!(P.flyCaught && P.result.runs)) { me.ab++; if (safe && !fc) { me.h++; if (P.dead === 'home_run') me.hr++; else if (P.dead || B_.touched > 1) me.b2++; } else if (!P.batted) me.so++; }
     return { title: J.title, why: J.stars < 3 ? J.why : '', good: J.stars >= 2, v: P.dead === 'home_run' ? 5 : safe ? 2.6 + 0.3 * B_.touched + 0.4 * P.result.runs : 0 };
   }
   ran(P, g) {

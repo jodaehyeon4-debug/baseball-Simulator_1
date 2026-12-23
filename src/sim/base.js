@@ -15,6 +15,8 @@ const CORNER = [[0, 0], [B, 0], [B, B], [0, B], [0, 0]], DIR = [[1, 0], [0, 1], 
 export const NAME = { 1: '투수', 2: '포수', 3: '1루수', 4: '2루수', 5: '3루수', 6: '유격수', 7: '좌익수', 8: '중견수', 9: '우익수', B: '타자', R1: '1루 주자', R2: '2루 주자', R3: '3루 주자' };
 export const BASE_KO = { 1: '1루', 2: '2루', 3: '3루', 4: '홈' };
 export const FV = { 1: 6.2, 2: 6.0, 3: 6.5, 4: 7.0, 5: 6.7, 6: 7.1, 7: 7.1, 8: 7.5, 9: 7.1 }, ARM = { 1: 33, 2: 35, 3: 32, 4: 32, 5: 36, 6: 36, 7: 37, 8: 38, 9: 39 };
+// OVER: 1루를 지나 곧장 달려 나가며 멈추는 거리(m)
+export const OVER = 7;
 export const TAU = 0.62, VR = 7.9, VB = 7.7;
 // 공을 잡은 뒤 송구 동작으로 넘어갈 수 있는 때(그 동작의 초)
 export const CUT = { Field: 0.62, FieldFH: 0.64, FieldBH: 0.62, Receive: 0.42, CatchHigh: 0.56, JumpCatch: 0.70, Dive: 1.28, Stretch: 0.70, TagLow: 0.88, TagRun: 0.42, CatchSet: 0.2, PopUp: 0.3, Block: 0.6 };

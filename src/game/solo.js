@@ -39,6 +39,7 @@ export class SoloMatch extends Match {
     this.staff = { home: [armLine(0)], away: [armLine(0)] }; this.box = { home: this.ord.home.map(batLine), away: this.ord.away.map(batLine) }; this.duty = {}; this.mix = []; this.told = []; this.seen = []; this.heat = 0; this.hand = false; this.new = null;
   }
   get name() { return '나 홀로'; }
+  bat(t, i) { return BATS[t][i]; }                                                  // 그 타자의 특징
   get def() { return other(this.off); }
   // 지금 마운드에 선 투수
   arm(t) { const S = this.staff[t], L = S[S.length - 1], A = STAFF[t][L.i]; return { ...A, i: L.i, line: L, arms: t === 'away' ? A.arms || STARTER[this.kit] : null, tired: clamp((L.n - TIRED[0] * A.lim) / (TIRED[1] * A.lim), 0, 1), fuel: clamp(1 - L.n / ((TIRED[0] + TIRED[1]) * A.lim), 0, 1) }; }
@@ -47,9 +48,9 @@ export class SoloMatch extends Match {
   cast() { return { ...super.cast(), P: this.staff[this.def].at(-1).i }; }
   // 두 팀 선수의 발과 투수의 폼을 한 플레이에 옮김
   gear(o = {}) {
-    const T = BATS[this.off], A = this.arm(this.def), sp = {}; sp.B = VB + 0.45 * T[this.batter].spd; this.on.forEach((i, k) => { if (i !== null) sp['R' + (k + 1)] = VR + 0.5 * T[i].spd; }); return { form: A.form, lefty: A.left ? { 1: true } : undefined, brisk: true, ...o, lead: { 2: 5.3, ...o.lead }, speed: { ...sp, ...o.speed } };
+    const t = this.off, A = this.arm(this.def), sp = {}; sp.B = VB + 0.45 * this.bat(t, this.batter).spd; this.on.forEach((i, k) => { if (i !== null) sp['R' + (k + 1)] = VR + 0.5 * this.bat(t, i).spd; }); return { form: A.form, lefty: A.left ? { 1: true } : undefined, brisk: true, slip: this.slip, ...o, lead: { 2: 5.3, ...o.lead }, speed: { ...sp, ...o.speed } };
   }
-  sit(x = {}) { const s = super.sit(x), b = this.batter; s.lefty = this.mine && b === this.idx ? this.left : BATS[this.off][b].left; s.leftP = !!this.arm(this.def).left; s.o = this.gear(x.o); return s; }
+  sit(x = {}) { const s = super.sit(x), b = this.batter; s.lefty = this.mine && b === this.idx ? this.left : this.bat(this.off, b).left; s.leftP = !!this.arm(this.def).left; s.o = this.gear(x.o); return s; }
 
   *stepG() {
     if (this.done) return { over: true }; if (this.turn) return this.change(); if (this.pass || this.hand) { this.pass = false; const T = this.mine ? OURS : FOE[this.level], k = this.r(); return yield* this.show(k < T.k ? 'strikeout' : k < T.k + T.bb ? 'walk' : 'hit'); }
@@ -63,17 +64,17 @@ export class SoloMatch extends Match {
 
   // ── 내 타석 ──
   // 도루를 시킬 수 있는 주자(앞 베이스가 비어 있음). 없으면 null
-  thief() { const [a, b, c] = this.on, k = a !== null && b === null ? 1 : b !== null && c === null && a === null ? 2 : 0; if (!k) return null; const i = this.on[k - 1], spd = BATS.home[i].spd; return { k, i, spd, name: nameOf('home', i), run: spd >= 0.45 ? '발이 빨라요' : spd <= -0.45 ? '발이 느려요' : '발은 보통이에요' }; }
+  thief() { const [a, b, c] = this.on, k = a !== null && b === null ? 1 : b !== null && c === null && a === null ? 2 : 0; if (!k) return null; const i = this.on[k - 1], spd = this.bat('home', i).spd; return { k, i, spd, name: nameOf('home', i), run: spd >= 0.45 ? '발이 빨라요' : spd <= -0.45 ? '발이 느려요' : '발은 보통이에요' }; }
   // 발 빠른 주자가 처음 나갔을 때 도루를 알려 줌
   tip(t) { const T = this.thief(); if (!T || T.spd < 0.45 || this.told.includes('thief')) return t; this.told.push('thief'); return `${T.k}루 주자 ${jo(T.name, '은/는')} 발이 빨라요. 도루를 시킬 수 있어요`; }
   batting() {
-    if (this.heat >= 4 && this.hot !== this.st.inning && this.spare('away').length > 1) { this.hot = this.st.inning; this.swap('away', this.spare('away')[0]); } const T = BATS.home[this.batter], news = this.new?.t === 'away' ? this.new.i : null; this.seen = []; this.new = null;
+    if (this.heat >= 4 && this.hot !== this.st.inning && this.spare('away').length > 1) { this.hot = this.st.inning; this.swap('away', this.spare('away')[0]); } const T = this.bat('home', this.batter), news = this.new?.t === 'away' ? this.new.i : null; this.seen = []; this.new = null;
     const s = this.sit({ user: { R: 'B', bat: true }, tag: `${this.no}번 타자`, goal: this.tip(this.now() + (this.at.home < 3 ? `. ${eyeOf(this.level)}` : '')), wait: 0.6, power: T.pow * 2.2, wide: 1 + 0.12 * T.eye, luck: this.level < 2 && !this.heat ? 2 : 1, canRun: this.thief(), news, flow: (P, g) => this.batFlow(P, g) }); s.pitch = this.ball(s.state); return s;
   }
   get no() { return this.at[this.off] % 9 + 1; }
   // 상대 투수가 던질 공: 볼카운트와 앞서 던진 공, 타자가 약한 갈래를 보고 구종을 고르고, 존 안이나 유인하는 자리로 던짐
   ball(st) {
-    const r = this.r, lv = this.level, A = this.arm('away'), T = BATS.home[this.batter], left = this.batter === this.idx ? this.left : T.left, arms = A.arms.slice(0, lv ? 4 : 3), type = catcherSign(st, { arms, seen: this.seen, left, weak: T.weak, r }).type, kmh = Math.round(PITCHES[type].kmh + (FORM[A.form]?.kmh || 0) + A.kmh + (r() - 0.5) * 4 - 6 * A.tired);
+    const r = this.r, lv = this.level, A = this.arm('away'), T = this.bat('home', this.batter), left = this.batter === this.idx ? this.left : T.left, arms = A.arms.slice(0, lv ? 4 : 3), type = catcherSign(st, { arms, seen: this.seen, left, weak: T.weak, r }).type, kmh = Math.round(PITCHES[type].kmh + (FORM[A.form]?.kmh || 0) + A.kmh + (r() - 0.5) * 4 - 6 * A.tired);
     if (this.seen.length && r() < 0.01) return { type: 'four', to: [0.4, 0.9], hbp: true }; const zone = r() < [0.68, 0.58, 0.52][lv] + st.balls * 0.08 - st.strikes * 0.12, to = zone ? [(r() - 0.5) * 2 * (HW - 0.04), 0.54 + r() * 0.47] : this.lure(type, A.left); this.seen.push({ type, kmh, to }); return { type, to, kmh, jump: 0.04 + r() * 0.52 };        // jump: 도루 사인을 냈을 때 투수가 움직인 뒤 주자가 뛰기 시작할 때까지(초). 늘 같지 않으므로 발이 빨라도 잡힐 수 있고 느려도 살 수 있음
   }
   // 존 밖으로 빼는 공: 떨어지는 공은 아래로, 옆으로 휘는 공은 휘는 쪽으로, 빠른 공은 높게
@@ -96,12 +97,12 @@ export class SoloMatch extends Match {
   pitching() { return this.sit({ user: { F: 1, pitch: true }, tag: '투수', goal: this.now(), pitch: { type: 'four', to: [0.02, 0.7] }, wait: 0.25, ...this.duel(), ...this.runner1(), flow: (P, g) => this.armFlow(P, g) }); }
   // 지금 투수와 타자의 힘겨루기: 지치면 느려지고 빗나가며, 점수를 많이 준 회에는 타자가 조금 순해짐
   duel() {
-    const A = this.arm('home'), T = BATS.away[this.batter]; return { arm: { form: A.form, kmh: A.kmh - 7 * A.tired, loose: 1 + 0.9 * A.tired }, weak: T.weak, might: T.pow * 2.2 + [3.5, 2.6, 1.5][this.level], keen: [0.1, 0.22, 0.22][this.level], skill: clamp([0.2, 0.5, 0.8][this.level] + 0.1 * T.eye + 0.2 * A.tired - 0.07 * this.heat, 0, 1), read: (t) => this.read(t), threw: (t) => { this.mix.push(t); if (this.mix.length > 20) this.mix.shift(); } };
+    const A = this.arm('home'), T = this.bat('away', this.batter); return { arm: { form: A.form, kmh: A.kmh - 7 * A.tired, loose: 1 + 0.9 * A.tired }, weak: T.weak, might: T.pow * 2.2 + [3.5, 2.6, 1.5][this.level], keen: [0.1, 0.22, 0.22][this.level], skill: clamp([0.2, 0.5, 0.8][this.level] + 0.1 * T.eye + 0.2 * A.tired - 0.07 * this.heat, 0, 1), read: (t) => this.read(t), threw: (t) => { this.mix.push(t); if (this.mix.length > 20) this.mix.shift(); } };
   }
   // 한 구종만 자꾸 던지면 타자들이 그 공을 기다림(0~1)
   read(t) { const L = this.mix; return L.length < 8 ? 0 : clamp((L.filter((x) => x === t).length / L.length - 0.35) / 0.4, 0, 1); }
   runner1() {
-    const r = this.r, i = this.on[0], L = STAFF.home[this.arm('home').i].left; if (i === null || this.on[1] !== null) return { eye: false, steal: null, jump: undefined, bat: undefined, o: this.gear() }; const sp = BATS.away[i].spd, go = sp > -0.5 && r() < [0.12, 0.18, 0.24][this.level] * (1 + 0.6 * sp) * (this.wary ? 0.45 : 1) * (L ? 0.6 : 1);
+    const r = this.r, i = this.on[0], L = STAFF.home[this.arm('home').i].left; if (i === null || this.on[1] !== null) return { eye: false, steal: null, jump: undefined, bat: undefined, o: this.gear() }; const sp = this.bat('away', i).spd, go = sp > -0.5 && r() < [0.12, 0.18, 0.24][this.level] * (1 + 0.6 * sp) * (this.wary ? 0.45 : 1) * (L ? 0.6 : 1);
     return { eye: true, steal: go ? [1] : null, jump: 0.2 + r() * 0.22, bat: go ? 'take' : undefined, o: this.gear({ lead: { 1: go ? 3.7 : this.wary ? 2.8 : 3.2 }, speed: { R1: 7.65 + 0.45 * sp + r() * 0.45 }, dance: { R1: go ? { a: 1.1, far: 1.6, near: 1.1 } : { a: 0.4, far: 1.0, near: 1.5 } } }) };
   }
   armFlow(P, g) {
@@ -134,10 +135,10 @@ export class SoloMatch extends Match {
   }
   // 타자 이름표에 적을 것
   plate(s) {
-    const t = this.off, i = this.batter, b = BATS[t][i], A = this.arm(this.def); return { t, i, no: this.no, b, me: t === 'home' && i === this.idx, log: this.box[t][this.no - 1].log, weak: t === 'away' ? KIND_KO[b.weak] : null, arm: A, arms: A.arms?.slice(0, this.level ? 4 : 3) || null, mine: this.mine, canRun: s?.canRun };
+    const t = this.off, i = this.batter, b = this.bat(t, i), A = this.arm(this.def); return { t, i, no: this.no, b, me: t === 'home' && i === this.idx, log: this.box[t][this.no - 1].log, weak: t === 'away' ? KIND_KO[b.weak] : null, arm: A, arms: A.arms?.slice(0, this.level ? 4 : 3) || null, mine: this.mine, canRun: s?.canRun };
   }
   // 이번에 칠 타자 n명
-  up(n) { const t = this.off; return Array.from({ length: n }, (_, k) => { const no = (this.at[t] + k) % 9, i = this.ord[t][no]; return { t, i, no: no + 1, b: BATS[t][i] }; }); }
+  up(n) { const t = this.off; return Array.from({ length: n }, (_, k) => { const no = (this.at[t] + k) % 9, i = this.ord[t][no]; return { t, i, no: no + 1, b: this.bat(t, i) }; }); }
   sum() { const m = { pa: 0, ab: 0, h: 0, b2: 0, b3: 0, hr: 0, bb: 0, so: 0, rbi: 0, r: 0, sb: 0 }, p = { n: 0, o: 0, k: 0, bb: 0, h: 0, hr: 0, r: 0 }; for (const b of this.box.home) for (const k in m) m[k] += b[k]; for (const a of this.staff.home) for (const k in p) p[k] += a[k]; return { bat: m, arm: p }; }
   // 오늘의 선수: 우리 팀에서 가장 잘한 한 명
   hero() {
@@ -154,6 +155,6 @@ export class SoloMatch extends Match {
     try { if (d?.v !== 1 || !LENGTHS.includes(d.first) || d.ord.home.length !== 9 || !d.st.score) return null; const M = new SoloMatch({ innings: d.first, me: d.idx + 1, seed: d.seed, level: d.level, left: d.left }); for (const k of KEEP) if (d[k] !== undefined) M[k] = JSON.parse(JSON.stringify(d[k])); M.r = rng(d.seed + d.n * 7919 + 13); M.r(); M.turn = d.turn || { half: d.st.half, inning: d.st.inning, back: true }; M.arm('home'); M.arm('away'); return M; } catch { return null; }
   }
 }
-const KEEP = ['seed', 'n', 'level', 'left', 'idx', 'first', 'N', 'max', 'kit', 'st', 'ord', 'at', 'on', 'runs', 'hits', 'my', 'turn', 'staff', 'box', 'duty', 'mix', 'told', 'heat', 'hot', 'hand', 'wary', 'asked', 'new'];
+export const KEEP = ['seed', 'n', 'level', 'left', 'idx', 'first', 'N', 'max', 'kit', 'st', 'ord', 'at', 'on', 'runs', 'hits', 'my', 'turn', 'staff', 'box', 'duty', 'mix', 'told', 'heat', 'hot', 'hand', 'wary', 'asked', 'new'];
 // 아웃의 수를 던진 이닝으로: 19 → '6⅓이닝'
 export const outsKo = (o) => `${Math.floor(o / 3) || (o % 3 ? '' : 0)}${['', '⅓', '⅔'][o % 3]}이닝`;

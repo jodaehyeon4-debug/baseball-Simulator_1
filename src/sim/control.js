@@ -1,7 +1,7 @@
 // 사람이 맡은 선수: 바깥(게임 화면)이 play.input에 적어 둔 뜻을 몸의 움직임으로 바꾼다.
 // input = { move: [경기장 x, y 방향, 길이 0~1] | null, base: 1~4 | 0, dive, assist: 0(쉬움)·1(보통)·2(어려움), run: 'go'|'back'|'stop'|null, slide }
 import { clamp, yawOf, dist, ss } from './body.js';
-import { B, BAG, STEP_AT, CUT, TAU, runTime } from './base.js';
+import { B, BAG, STEP_AT, CUT, OVER, TAU, runTime } from './base.js';
 
 export const freshInput = (o = {}) => ({ move: null, base: 0, dive: false, assist: 1, run: null, slide: false, easy: false, ...o });
 
@@ -47,16 +47,16 @@ export const Control = {
   lead_() { return this.R.filter((r) => !r.out && !r.done && !r.box).sort((a, b) => Math.abs(b.v) - Math.abs(a.v) || b.s - a.s)[0]; },
   // 내가 주자: 앞으로·뒤로·멈춤
   userRun(r, dt) {
-    const I = this.input; if (r.out || r.done || r.sl) return; const s = r.s, fwd = Math.floor((s + 0.45) / B) + 1, back = Math.ceil((s - 0.45) / B) - 1;
+    const I = this.input; if (r.out || r.done || r.sl) return; if (r.mine > 0 && r.touched >= r.mine) { r.mine = 0; if (!I.run && this.selfRun(r)) return; } const s = r.s, fwd = Math.floor((s + 0.45) / B) + 1, back = Math.ceil((s - 0.45) / B) - 1;
     if (r.id === 'B' && this.d3 && !r.go1) { r.aim = 0; if (I.run === 'go') { r.go1 = true; this.say('usergo', { base: 1, at: s }); } I.run = null; return; }                    // 낫아웃: 뛰기로 마음먹어야 뜀
-    if (r.id === 'B' && r.touched < 1) { if (I.run === 'back' || I.run === 'stop') { I.run = null; } if (I.run === 'go') { r.wantTwo = true; I.run = null; } if (this.landed || this.d3) r.through = !(r.wantTwo && this.primary > 6); const fl = this.primary > 6 && r.wantTwo; r.round = fl; r.aim = this.batRun ? (fl ? 2 * B : B + (r.through ? 5 : 0)) : r.aim; r.touchedAt = this.t; return; }
+    if (r.id === 'B' && r.touched < 1) { if (I.run === 'back' || I.run === 'stop') { I.run = null; r.wantTwo = false; r.mine = -1; } if (I.run === 'go') { r.wantTwo = true; I.run = null; r.mine = 2; } if (this.landed || this.d3) r.through = !(r.wantTwo && this.primary > 6); const fl = this.primary > 6 && r.wantTwo; r.round = fl; r.aim = this.batRun ? (fl ? 2 * B : B + (r.through ? OVER : 0)) : r.aim; r.touchedAt = this.t; return; }
     if (this.mustRetouch(r) && I.assist < 2) { // 도와주기: 뜬공이 잡히면 먼저 베이스로 돌아가 밟게 함
       if (I.run === 'go') { r.goNext = true; I.run = 'back'; this.say('mustback', { base: r.k }); } else if (!I.run && r.aim > r.k * B + 0.05 && this.t - this.flyT > (r.goT0 ? 0.55 : 0.12)) I.run = 'back'; }
     if (this.phase === 'live' && this.ball.mode === 'held' && this.holder?.no < 7 && !I.run && Math.abs(r.v) < 0.3 && this.onBase(r) === null && this.t - this.ball.t > 1.1 && !(this.pick && I.assist)) I.run = 'back';     // 공이 내야수 손에 있으면 베이스로 돌아가 섬
     if (r.goNext && r.retouched) { r.goNext = false; I.run = 'go'; }
-    if (I.run === 'go') { r.through = false; r.over = false; r.jog = 1; r.aim = Math.min(4, r.aim > s + 0.5 && r.aim >= fwd * B - 0.1 && fwd * B - s < 11 ? fwd + 1 : fwd) * B; I.run = null; r.goT0 = this.t; this.say('usergo', { base: Math.round(r.aim / B), at: s }); }
-    else if (I.run === 'back') { r.through = false; r.aim = Math.max(r.k === 0 ? 1 : 0, back) * B; if (r.k && s <= r.k * B + 0.45) r.aim = r.k * B; I.run = null; this.say('userback', { base: Math.round(r.aim / B), at: s }); }
-    else if (I.run === 'stop') { const d = (r.v * Math.abs(r.v)) / (2 * 5.8); r.aim = r.s + d; r.through = false; I.run = null; }
+    if (I.run === 'go') { r.through = false; r.over = false; r.jog = 1; r.aim = Math.min(4, r.aim > s + 0.5 && r.aim >= fwd * B - 0.1 && fwd * B - s < 11 ? fwd + 1 : fwd) * B; I.run = null; r.goT0 = this.t; r.mine = Math.round(r.aim / B); this.say('usergo', { base: Math.round(r.aim / B), at: s }); }
+    else if (I.run === 'back') { r.through = false; r.aim = Math.max(r.k === 0 ? 1 : 0, back) * B; if (r.k && s <= r.k * B + 0.45) r.aim = r.k * B; I.run = null; r.mine = -1; r.jog = 1; this.say('userback', { base: Math.round(r.aim / B), at: s }); }
+    else if (I.run === 'stop') { const d = (r.v * Math.abs(r.v)) / (2 * 5.8); r.aim = r.s + d; r.through = false; I.run = null; r.mine = -1; }
     { // 앞 주자가 서 있는 베이스로 달려가면 그 앞에서 돌아섬(한 베이스에는 한 명만)
       const a = this.aheadOf(r), k = this.goal(r); if (a && k >= a.k && a.k > r.k && !this.forced(r) && Math.abs(a.q.v) < 1.5 && Math.abs(a.q.s - a.k * B) < 5 && a.k * B - r.s < 6.5) { r.aim = (a.k - 1) * B; this.say('occupied', { who: r.id, base: a.k }); } }
     r.wantSlide = I.slide === null ? undefined : I.slide || undefined;

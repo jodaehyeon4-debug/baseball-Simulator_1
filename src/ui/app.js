@@ -8,11 +8,12 @@ import { LENGTHS, SoloMatch } from '../game/solo.js';
 import { ARSENAL, SLOTS, bendIcon, cleanArms, pitchName } from '../game/arms.js';
 import { PITCHES, PITCH_ORDER } from '../play/pitches.js';
 import { Backdrop } from '../game/backdrop.js';
-import { nameOf, numOf, rename } from '../game/roster.js';
+import { born, nameOf, numOf, rename } from '../game/roster.js';
 import { STAFF } from '../game/squad.js';
 import { jo } from '../game/why.js';
 import { cleanName, cleanNum } from './store.js';
 import { STAR } from './hud.js';
+import { CareerPages } from './career.js';
 
 const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; }, V = new THREE.Vector3();
 const CAGE = ['x-bat', 'x-derby', 'x-pitch'], LEVEL = ['쉬움', '보통', '어려움'], STEP = ['', '기본', '응용', '도전'];
@@ -35,28 +36,34 @@ class Trail {
 export class App {
   constructor({ root, game, hud, store, sound, stage }) {
     Object.assign(this, { root, game, hud, store, sound, stage, back: new Backdrop(game), scr: null, args: {}, run: null, held: false });
-    game.onAct = (a, v) => this.act(a, v); game.onResult = (r, s) => this.result(r, s); game.onMatch = (r) => { store.match(r); }; game.onHalf = (M, X) => { const f = (X.state.inning - 1) / Math.max(1, M.N - 1); this.sky(f < 0.4 ? 'day' : f < 0.7 ? 'dusk' : 'night'); };   // 하늘이 '자동'이면 낮에 시작해 밤에 끝남
+    game.onAct = (a, v) => this.act(a, v); game.onResult = (r, s) => this.result(r, s); game.onMatch = (r, M) => { if (r.career) this.careerDone(r, M); store.match(r); }; game.onHalf = (M, X) => { const f = (X.state.inning - 1) / Math.max(1, M.N - 1); this.sky(f < 0.4 ? 'day' : f < 0.7 ? 'dusk' : 'night'); };   // 하늘이 '자동'이면 낮에 시작해 밤에 끝남
     game.onView = (b) => { store.opt.backs = b; store.save(); }; hud.nextName = () => this.nextName();
-    root.addEventListener('click', (e) => this.click(e)); root.addEventListener('input', (e) => this.typed(e)); root.addEventListener('submit', (e) => { e.preventDefault(); this.go('home'); });
+    root.addEventListener('click', (e) => this.click(e)); for (const k of ['input', 'compositionend', 'change']) root.addEventListener(k, (e) => this.typed(e)); root.addEventListener('submit', (e) => { e.preventDefault(); this.go('home'); });
     addEventListener('keydown', (e) => this.key(e), true); this.trail = new Trail((s) => { if (this.run) this.leave(false); s = this.to || s; this.to = null; this.show(s.s, s.a || {}, false); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(true); }); this.dress(); this.apply();
   }
   // 저장된 설정을 게임에 옮김
   apply() { const o = this.store.opt; this.game.level = o.level; this.game.arms = cleanArms(o.arms); if (this.run?.solo && this.game.M) this.game.M.level = o.level; this.game.backs = { ...o.backs }; this.sound?.volume?.(o.sfx, o.voice); this.onLook?.(o.look); }
-  dress() { const m = this.store.me, o = {}; if (m.name) o.name = m.name; if (m.num !== '') o.num = +m.num; rename('home', m.pos - 1, Object.keys(o).length ? o : null); }
+  // 내 이름과 등번호를 입힘. d: 연습 상황(내가 맡은 자리의 선수가 나). 없으면 내 자리의 우리 팀 선수
+  dress(d = null) {
+    if (this.inCareer()) return this.careerDress();
+    const m = this.store.me, o = {}, u = d?.user; if (m.name) o.name = m.name; if (m.num !== '') o.num = +m.num; let at = ['home', m.pos - 1];
+    if (u?.F || u?.R) { const def = d.state.half === 'top' ? 'home' : 'away', k = u.R && u.R !== 'B' ? +u.R[1] : 0; at = u.F ? [def, u.F === 1 ? d.cast?.P ?? 0 : u.F - 1] : [def === 'home' ? 'away' : 'home', d.cast?.[u.R] ?? ((d.order ?? 3) + 9 - k) % 9]; }
+    rename(...at, Object.keys(o).length ? o : null);
+  }
   sky(k) { const o = this.store.opt.sky, t = o === 'auto' ? k : o; if ((this.stage.park.next || this.stage.park.time) !== t) return this.stage.park.setTime(t, this.stage.r, this.stage.scene); }
 
   // ── 화면 바꾸기 ──
   go(s, a = {}) { this.show(s, a, true); }
   show(s, a = {}, push = false) {
-    this.scr = s; this.args = a; this.pins = null; const f = this['s_' + s]; this.root.innerHTML = ''; this.root.hidden = false; this.root.className = 'app at-' + s; f.call(this, a); this.trail[push ? 'add' : 'put']({ s, a }); this.sound?.scene?.('menu'); const b = this.root.querySelector('[data-first]') || this.root.querySelector('nav button, .sits button'); if (this.keyed) b?.focus({ preventScroll: true });
+    this.scr = s; this.league(); this.dress(); this.args = a; this.pins = null; const f = this['s_' + s]; this.root.innerHTML = ''; this.root.hidden = false; this.root.className = 'app at-' + s; f.call(this, a); this.trail[push ? 'add' : 'put']({ s, a }); this.sound?.scene?.('menu'); const b = this.root.querySelector('[data-first]') || this.root.querySelector('nav button, .sits button'); if (this.keyed) b?.focus({ preventScroll: true });
   }
   html(h) { this.root.appendChild(el(h)); this.bandK = null; }
   bar(t, sub = '') { return `<header class="bar"><button class="back" data-back aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h2>${t}</h2>${sub}</header>`; }
 
   s_home() {
     this.sky('dusk'); this.back.side(0.19); this.back.show('play'); const S = this.store, R = S.rec, all = COURSE.flatMap((c) => c.ids), n = all.filter((id) => S.star(id) > 0).length, d = S.d.best['x-derby'], me = S.me, i = me.pos - 1, M = this.saved(), wl = (r) => (r.g ? `${r.w}승 ${r.l}패${r.t ? ` ${r.t}무` : ''}` : '');
-    const L = [['match', '내 경기', '자리를 골라 경기를 직접 뛰어요', wl(R)], ['solo', '나 홀로 9이닝', M ? `${at(M)}에서 멈췄어요` : '공도 내가 던지고 방망이도 내가 잡아요', M ? '이어서 하기' : wl(S.d.one)], ['course', '규칙 9이닝', '쉬운 규칙부터 차례대로 배워요', n ? `${n} / ${all.length}` : ''], ['map', '자리별 연습', '수비수, 주자, 심판이 되어 봐요', ''], ['cage', '타격장과 투구장', '홈런 더비와 구종 열여섯 가지', d ? `홈런 ${d.v}개` : ''], ['class', '규칙 교실', '설명 장면과 퀴즈로 다시 봐요', '']];
+    const L = [['match', '내 경기', '자리를 골라 경기를 직접 뛰어요', wl(R)], ['career', '커리어 모드', S.d.car ? this.careerSay() : '신인 선수를 키워서 1군 스타로', S.d.car ? '이어서 하기' : ''], ['solo', '나 홀로 9이닝', M ? `${at(M)}에서 멈췄어요` : '공도 내가 던지고 방망이도 내가 잡아요', M ? '이어서 하기' : wl(S.d.one)], ['course', '규칙 9이닝', '쉬운 규칙부터 차례대로 배워요', n ? `${n} / ${all.length}` : ''], ['map', '자리별 연습', '수비수, 주자, 심판이 되어 봐요', ''], ['cage', '타격장과 투구장', '홈런 더비와 구종 열여섯 가지', d ? `홈런 ${d.v}개` : ''], ['class', '규칙 교실', '설명 장면과 퀴즈로 다시 봐요', '']];
     this.html(`<section class="home"><div class="brand"><h1>내가 뛴다</h1><p>직접 뛰면서 배우는 야구 규칙</p></div><nav class="lineup" aria-label="차림표">${L.map(([k, b, t, x], j) => `<button data-go="${k}" ${j ? '' : 'data-first'}><em>${j + 1}</em><span><b>${b}</b><small>${t}</small></span><i>${x}</i></button>`).join('')}</nav><footer><button class="mine" data-go="me"><em>${numOf('home', i)}</em><span><small>내 선수</small><b>${nameOf('home', i)}</b></span></button><button class="plain" data-go="set">설정</button><button class="plain" data-go="about">만든 이야기</button></footer></section>`);
   }
   s_class() { location.href = 'classroom.html'; }
@@ -106,8 +113,8 @@ export class App {
     this.html(`<section class="cage">${this.bar('타격장과 투구장')}<nav class="lineup">${CAGE.map((id, i) => { const s = byId(id); return `<button data-sit="${id}" ${i ? '' : 'data-first'}><em>${i + 1}</em><span><b>${s.who}</b><small>${['공 열 개를 마음껏 쳐요', '담장을 몇 번 넘길 수 있을까요?', '투구 폼과 구종을 골라 던져요'][i]}</small></span><i>${B[id] ? say[id](B[id]) : ''}</i></button>`; }).join('')}</nav></section>`);
   }
   s_me() {
-    const m = this.store.me, R = this.store.rec, U = this.store.d.ump, avg = R.ab ? (R.h / R.ab).toFixed(3).replace(/^0/, '') : '-', T = [['경기', R.g, R.g ? `${R.w}승 ${R.l}패${R.t ? ` ${R.t}무` : ''}` : ''], ['타율', avg, R.ab ? `${R.ab}타수 ${R.h}안타` : ''], ['홈런', R.hr], ['타점', R.rbi], ['도루', R.sb], ['잡아낸 아웃', R.outs], ...(U.g ? [['심판', Math.round((U.ok / Math.max(1, U.n)) * 100) + '%', `${U.g}경기, 판정 ${U.n}개`]] : [])]; this.sky('day'); this.back.side(0.18); this.back.show('me', { at: String(m.pos) });
-    this.html(`<section class="mypage">${this.bar('내 선수')}<form autocomplete="off"><div class="two"><label>이름<input name="name" maxlength="5" value="${m.name}" placeholder="${nameOf('home', m.pos - 1)}" enterkeyhint="done"></label><label>등번호<input name="num" maxlength="2" inputmode="numeric" value="${m.num}" placeholder="${numOf('home', m.pos - 1)}" enterkeyhint="done"></label></div><div class="set"><label>주로 뛰는 자리</label>${seg('pos', [1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => [p, POS[p]]), m.pos)}</div><div class="set"><label>타석</label>${seg('left', [[false, '오른손 타자'], [true, '왼손 타자']], m.left)}</div><dl>${T.map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}${c ? `<small>${c}</small>` : ''}</dd></div>`).join('')}</dl><p class="tip">이름은 유니폼 등에 새겨져요. 이름과 기록은 이 기기에만 남아요.</p></form></section>`);
+    const m = this.store.me, B = born('home', m.pos - 1), R = this.store.rec, U = this.store.d.ump, avg = R.ab ? (R.h / R.ab).toFixed(3).replace(/^0/, '') : '-', T = [['경기', R.g, R.g ? `${R.w}승 ${R.l}패${R.t ? ` ${R.t}무` : ''}` : ''], ['타율', avg, R.ab ? `${R.ab}타수 ${R.h}안타` : ''], ['홈런', R.hr], ['타점', R.rbi], ['도루', R.sb], ['잡아낸 아웃', R.outs], ...(U.g ? [['심판', Math.round((U.ok / Math.max(1, U.n)) * 100) + '%', `${U.g}경기, 판정 ${U.n}개`]] : [])]; this.sky('day'); this.back.side(0.18); this.back.show('me', { at: String(m.pos) });
+    this.html(`<section class="mypage">${this.bar('내 선수')}<form autocomplete="off"><div class="two"><label>이름<input name="name" maxlength="5" value="${m.name}" placeholder="${B.name}" enterkeyhint="done"></label><label>등번호<input name="num" maxlength="2" inputmode="numeric" value="${m.num}" placeholder="${B.num}" enterkeyhint="done"></label></div><div class="set"><label>주로 뛰는 자리</label>${seg('pos', [1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => [p, POS[p]]), m.pos)}</div><div class="set"><label>타석</label>${seg('left', [[false, '오른손 타자'], [true, '왼손 타자']], m.left)}</div><dl>${T.map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}${c ? `<small>${c}</small>` : ''}</dd></div>`).join('')}</dl><p class="tip">이름은 유니폼 등에 새겨져요. 이름과 기록은 이 기기에만 남아요.</p></form></section>`);
   }
   setRows() { const o = this.store.opt, V5 = [[0, '끔'], [0.4, '작게'], [0.8, '보통'], [1.2, '크게']]; return `<div class="set"><label>난이도</label>${seg('level', LEVEL.map((x, i) => [i, x]), o.level)}</div><div class="set"><label>효과음</label>${seg('sfx', V5, o.sfx)}</div><div class="set"><label>심판 목소리</label>${seg('voice', V5.map(([v, t]) => [v === 0.8 ? 0.9 : v, t]), o.voice)}</div><div class="set"><label>화면</label>${seg('look', [['auto', '자동'], ['low', '가볍게'], ['mid', '보통'], ['high', '곱게']], o.look)}</div><div class="set"><label>하늘</label>${seg('sky', [['auto', '자동'], ['day', '낮'], ['dusk', '노을'], ['night', '밤']], o.sky)}</div>`; }
   s_set() { this.back.side(0.19); this.back.show('play'); this.html(`<section class="setting">${this.bar('설정')}<div class="rows">${this.setRows()}<button class="plain wipe" data-wipe>별과 기록 지우기</button></div></section>`); }
@@ -119,8 +126,8 @@ export class App {
   enter() { this.root.hidden = true; this.root.innerHTML = ''; this.pins = null; this.back.stop(); this.sound?.scene?.('game'); }
   begin(run) { if (!this.run) this.trail.add({ s: this.scr, a: this.args }); this.run = run; this.hud.blink(); this.enter(); }
   // 상황 하나. L: 이어서 할 목록
-  async sit(id, L, seed) { const s = byId(id); this.begin({ id, L, from: this.run?.from || { s: this.scr, a: this.args } }); this.sky('day'); this.pick ||= {}; const m = this.store.me; if (s.opts?.some((o) => o.id === 'left') && !this.pick[id]) this.pick[id] = { left: m.left ? 1 : 0 }; this.game.load(deal(s, { seed, level: this.game.level, opt: this.pick[id] })); }
-  match(ump = this.run ? this.run.ump : this.at === 'U0') { const o = this.store.opt, m = this.store.me; this.begin({ match: true, ump, from: this.run?.from || { s: 'match', a: { at: ump ? 'U0' : String(m.pos) } } }); const M = ump ? new UmpMatch({ level: o.level, innings: o.innings }) : new Match({ pos: m.pos, level: o.level, left: m.left, innings: o.innings }); this.dress(); this.game.startMatch(M); }
+  async sit(id, L, seed) { const s = byId(id); this.begin({ id, L, from: this.run?.from || { s: this.scr, a: this.args } }); this.sky('day'); this.pick ||= {}; const m = this.store.me; if (s.opts?.some((o) => o.id === 'left') && !this.pick[id]) this.pick[id] = { left: m.left ? 1 : 0 }; const d = deal(s, { seed, level: this.game.level, opt: this.pick[id] }); this.dress(d); this.game.load(d); }
+  match(ump = this.run ? this.run.ump : this.at === 'U0') { const o = this.store.opt, m = this.store.me; this.league(); this.begin({ match: true, ump, from: this.run?.from || { s: 'match', a: { at: ump ? 'U0' : String(m.pos) } } }); const M = ump ? new UmpMatch({ level: o.level, innings: o.innings }) : new Match({ pos: m.pos, level: o.level, left: m.left, innings: o.innings }); this.dress(); this.game.startMatch(M); }
   // 나 홀로 경기. M: 이어서 할 경기(없으면 새 경기). 공 하나가 끝날 때마다 저장해 둠
   solo(M = null) {
     const o = this.store.opt, m = this.store.me, S = this.store; M ||= new SoloMatch({ innings: o.len, me: m.pos, level: o.level, left: m.left }); M.level = this.game.level; M.onSave = (x) => { S.d.solo = x.done ? null : x.save(); S.save(); }; this.begin({ match: true, solo: true, from: this.run?.from || { s: 'solo', a: {} } }); this.dress(); this.game.startMatch(M);
@@ -128,7 +135,7 @@ export class App {
   // 경기에서 메뉴로. pop: 뒤로 가기를 눌러서 온 것이 아니면 기록을 한 칸 되돌림
   leave(pop = true) { const from = this.run?.from; this.run = null; this.closePause(); this.game.paused = false; this.game.quit(); if (pop) { this.to = from; this.trail.back(); } }
   act(a, v) {
-    const g = this.game, R = this.run; if (a === 'pause') return this.pause(); if (!R) return; if (a === 'quit') return this.leave(); if (R.match) { if (a === 'next') R.solo ? this.solo() : this.match(); return; }
+    const g = this.game, R = this.run; if (a === 'pause') return this.pause(); if (!R) return; if (a === 'quit') return this.leave(); if (R.match) { if (a === 'next') R.career ? this.leave() : R.solo ? this.solo() : this.match(); return; }
     if (a === 'opt') { const [k, n] = v.split(':'), s = byId(R.id), o = s.opts.find((x) => x.id === k); ((this.pick ||= {})[R.id] ||= {})[k] = o.L[+n][0]; return g.load(deal(s, { seed: g.top.seed, level: g.level, opt: this.pick[R.id] })); }
     if (a === 'next') { const i = R.L.indexOf(R.id); if (i >= 0 && i < R.L.length - 1) return this.sit(R.L[i + 1], R.L); if (R.from.s === 'course') R.from.a.k = Math.min(8, inningOf(R.id) + 1); return this.leave(); }
   }
@@ -137,8 +144,8 @@ export class App {
 
   // ── 잠깐 멈춤 ──
   pause(quiet = false) {
-    const g = this.game; if (!this.run || g.paused || this.pz || !['set', 'live', 'ticker', 'verdict', 'replay'].includes(g.mode)) return; if (quiet && !['set', 'live'].includes(g.mode)) return; g.paused = true; const m = this.run.match, K = this.keysFor(), M = this.run.solo && !g.M.done ? g.M : null; g.in.keys.clear();
-    this.pz = el(`<div class="app pause"><section><h2>잠깐 멈춤</h2><nav><button class="big" data-resume data-first>계속하기<kbd>Esc</kbd></button>${m ? '' : '<button class="quiet" data-again>처음부터 다시</button>'}${M ? `${M.mine || !M.spare('home').length ? '' : '<button class="quiet" data-pen>투수 바꾸기</button>'}${M.hand ? '' : `<button class="quiet" data-relieve="hand">이번 ${M.mine ? '공격' : '수비'} 맡기기</button>`}` : ''}<button class="quiet out" data-quit>${M ? '저장하고 나가기' : m ? '경기 그만두기' : '나가기'}</button></nav>${K ? `<div class="keys">${K}</div>` : ''}<div class="rows">${this.setRows()}</div></section></div>`); document.body.appendChild(this.pz); this.pz.addEventListener('click', (e) => this.click(e)); this.pz.querySelector('[data-first]').focus();
+    const g = this.game; if (!this.run || g.paused || this.pz || !['set', 'live', 'ticker', 'verdict', 'replay'].includes(g.mode)) return; if (quiet && !['set', 'live'].includes(g.mode)) return; g.paused = true; const m = this.run.match, K = this.keysFor(), M = (this.run.solo || this.run.career) && !g.M.done ? g.M : null; g.in.keys.clear();
+    this.pz = el(`<div class="app pause"><section><h2>잠깐 멈춤</h2><nav><button class="big" data-resume data-first>계속하기<kbd>Esc</kbd></button>${m ? '' : '<button class="quiet" data-again>처음부터 다시</button>'}${M ? `${M.mine || M.career || !M.spare('home').length ? '' : '<button class="quiet" data-pen>투수 바꾸기</button>'}${M.hand ? '' : `<button class="quiet" data-relieve="hand">이번 ${M.mine ? '공격' : '수비'} 맡기기</button>`}` : ''}<button class="quiet out" data-quit>${M ? '저장하고 나가기' : m ? '경기 그만두기' : '나가기'}</button></nav>${K ? `<div class="keys">${K}</div>` : ''}<div class="rows">${this.setRows()}</div></section></div>`); document.body.appendChild(this.pz); this.pz.addEventListener('click', (e) => this.click(e)); this.pz.querySelector('[data-first]').focus();
   }
   // 지금 내가 맡은 일에 쓰는 조작만 골라 보여 줌
   keysFor() {
@@ -157,7 +164,7 @@ export class App {
   // ── 누르기 ──
   click(e) {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset, st = this.store; this.sound?.ui?.(d.back !== undefined ? 'back' : 'ok'); this.keyed = e.detail === 0;
-    if (d.go) return this.go(d.go); if (d.arm) return this.armed(d.arm); if (d.solo) return this.solo(d.solo === 'keep' ? this.saved() : null); if (d.pen !== undefined) return this.penList(); if (d.relieve) { this.resume(); this.game.relieve(d.relieve === 'hand' ? 'hand' : +d.relieve); return; } if (d.back !== undefined) return this.home(); if (d.spot) { this.at = d.spot; this.args.at = d.spot; this.trail.put({ s: this.scr, a: this.args }); this.back.o.at = d.spot; if (this.mode && POS[d.spot]) { st.set('me', { pos: +d.spot }); this.dress(); } return this.drawSpot(); }
+    if (d.car) return this.careerDo(d.car, d.v, b); if (d.go) return this.go(d.go); if (d.arm) return this.armed(d.arm); if (d.solo) return this.solo(d.solo === 'keep' ? this.saved() : null); if (d.pen !== undefined) return this.penList(); if (d.relieve) { this.resume(); this.game.relieve(d.relieve === 'hand' ? 'hand' : +d.relieve); return; } if (d.back !== undefined) return this.home(); if (d.spot) { this.at = d.spot; this.args.at = d.spot; this.trail.put({ s: this.scr, a: this.args }); this.back.o.at = d.spot; if (this.mode && POS[d.spot]) { st.set('me', { pos: +d.spot }); this.dress(); } return this.drawSpot(); }
     if (d.tab) { this.grp = d.tab; this.at = SPOTS[d.tab].L[d.tab === 'field' ? 5 : 0]; this.args.at = this.at; this.back.o.at = this.at; this.root.querySelectorAll('.tabs button').forEach((x) => { const on = x.dataset.tab === d.tab; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); this.drawPins(); return this.drawSpot(); }
     if (d.inn !== undefined) { this.args.k = +d.inn; return this.show('course', this.args); } if (d.sit) { const L = this.scr === 'course' ? COURSE[this.k].ids : this.scr === 'cage' ? CAGE : this.sitsAt(this.at).map((s) => s.id); return this.sit(d.sit, L); } if (d.start !== undefined) return this.match();
     if (d.set) return this.setting(d.set, d.v, b); if (d.resume !== undefined) return this.resume(); if (d.again !== undefined) { this.resume(); return this.game.again(); } if (d.quit !== undefined) return this.leave();
@@ -168,11 +175,15 @@ export class App {
     const S = this.store, val = v === 'true' ? true : v === 'false' ? false : isNaN(v) ? v : +v; if (['pos', 'left'].includes(k)) { S.set('me', { [k]: val }); this.dress(); if (k === 'pos') return this.show('me'); } else { S.set('opt', { [k]: val }); this.apply(); if (k === 'sky') this.sky(this.run ? 'day' : 'dusk'); if (k === 'sfx' || k === 'voice') this.sound?.sample?.(k); }
     b.parentNode.querySelectorAll('button').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
   }
-  typed(e) { const t = e.target; if (t.name === 'name') { if (e.isComposing) return; this.store.set('me', { name: cleanName(t.value) }); } else if (t.name === 'num') { t.value = cleanNum(t.value); this.store.set('me', { num: t.value }); } else return; clearTimeout(this.tt); this.tt = setTimeout(() => { this.dress(); this.redress(); }, 160); }
+  // 이름과 등번호를 쓰는 대로 저장함. 한글은 글자를 조합하는 동안에도 저장해야 함(조합이 끝났다고 따로 알려 주지 않는 자판이 있음)
+  typed(e) {
+    const t = e.target; if (t.name === 'name') this.store.set('me', { name: cleanName(t.value) }); else if (t.name === 'num') { t.value = cleanNum(t.value); this.store.set('me', { num: t.value }); } else if (t.name === 'cname' || t.name === 'cnum') this.careerTyped(t); else return;
+    this.dress(); clearTimeout(this.tt); this.tt = setTimeout(() => this.redress(), e.isComposing ? 420 : 120);
+  }
   redress() { const P = this.game.play, S = this.stage, s = this.game.sit; if (!P || this.back.kind !== 'me') return; S.cast.bind(P, { order: s.order, cast: s.cast }); }
   key(e) {
     if (this.pz) { if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.resume(); } else if (e.code !== 'Enter' && e.code !== 'Tab' && e.code !== 'Space') { e.stopImmediatePropagation(); this.arrows(e, this.pz); } else e.stopImmediatePropagation(); return; } if (this.run) { if (e.code === 'Escape' && ['set', 'live', 'ticker', 'verdict'].includes(this.game.mode)) { e.preventDefault(); e.stopImmediatePropagation(); this.pause(); } return; } if (this.root.hidden) return; if (e.code === 'Escape' && this.scr !== 'home') return this.home(); if (e.target.closest?.('input')) { if (e.code === 'Enter') e.target.blur(); return; }
-    if (this.scr === 'home' && /^(Digit|Numpad)[1-6]$/.test(e.code)) return this.root.querySelectorAll('.lineup button')[+e.code.slice(-1) - 1].click(); const f = document.activeElement; if (e.code === 'Enter' && (f === document.body || !this.root.contains(f) || f.matches('.pin.on, .tabs .on'))) { const b = this.root.querySelector('[data-first]'); if (b) { e.preventDefault(); this.keyed = true; b.click(); } return; } this.arrows(e, this.root);
+    if (this.scr === 'home' && /^(Digit|Numpad)[1-7]$/.test(e.code)) return this.root.querySelectorAll('.lineup button')[+e.code.slice(-1) - 1].click(); const f = document.activeElement; if (e.code === 'Enter' && (f === document.body || !this.root.contains(f) || f.matches('.pin.on, .tabs .on'))) { const b = this.root.querySelector('[data-first]'); if (b) { e.preventDefault(); this.keyed = true; b.click(); } return; } this.arrows(e, this.root);
   }
   // 화살표로 가장 가까운 단추로 옮겨 감
   arrows(e, box) { const D = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code]; if (!D || e.target.closest?.('input')) return; e.preventDefault(); this.keyed = true; const L = [...box.querySelectorAll('button')].filter((b) => b.offsetParent), a = document.activeElement; if (!L.includes(a)) return (box.querySelector('[data-first]') || L[0])?.focus(); const c = (b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, o = c(a); let best = null, s = 1e9; for (const b of L) { if (b === a) continue; const q = c(b), dx = q[0] - o[0], dy = q[1] - o[1], f = dx * D[0] + dy * D[1], k = Math.abs(dx * D[1]) + Math.abs(dy * D[0]); if (f < 6) continue; const w = f + k * 2.2; if (w < s) { s = w; best = b; } } best?.focus(); }
@@ -187,7 +198,7 @@ export class App {
   frame(dt) { if (this.run) return this.game.frame(dt); if (this.pins) this.aside(); this.band(); this.back.frame(dt); if (this.pins) this.place(); }
   // 세워 든 화면: 차림표가 아래쪽을 덮으므로, 그 위에 남은 자리에 장면을 담음
   band() {
-    const { w, h } = this.stage, k = w + '/' + h; if (k === this.bandK) return; this.bandK = k; const e = w <= h && this.root.querySelector('.home .brand p, .cage .lineup, .mypage form'), y = e ? e.getBoundingClientRect().top : 0;
+    const { w, h } = this.stage, k = w + '/' + h; if (k === this.bandK) return; this.bandK = k; const e = w <= h && this.root.querySelector('.home .brand p, .cage .lineup, .mypage form, .career .rows'), y = e ? e.getBoundingClientRect().top : 0;
     this.root.style.setProperty('--band', y + 'px'); this.back.pane(y > h * 0.2 ? [0, 0, 1, y / h] : null);
   }
   // 자리 설명이 가리지 않는 쪽으로 경기장을 밀어 둠(가로 화면은 왼쪽, 세로 화면은 위쪽)
@@ -203,3 +214,4 @@ export class App {
     for (const p of L) p.e.style.transform = `translate(${(p.x - p.w / 2).toFixed(1)}px,${(p.y - p.h).toFixed(1)}px)`;
   }
 }
+Object.assign(App.prototype, CareerPages);

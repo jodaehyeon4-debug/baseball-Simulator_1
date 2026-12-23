@@ -8,6 +8,7 @@ const BASE = () => ({
   ump: { g: 0, n: 0, ok: 0 },                                                      // 심판으로 뛴 경기 수, 판정 수, 맞은 수
   one: { g: 0, w: 0, l: 0, t: 0, ab: 0, h: 0, hr: 0, run: 0, sb: 0, outs: 0, k: 0, lost: 0 },   // 나 홀로 경기: 우리 팀이 친 것과 내가 던진 것(k 잡은 삼진, lost 내준 점수)
   solo: null,                                                                      // 하다가 멈춘 나 홀로 경기
+  car: null,                                                                       // 커리어 모드에서 키우는 선수(game/career.js)
   best: {},
   fit: {},                                                                         // 이 기기에 맞는 그림 크기
 });
@@ -27,6 +28,6 @@ export class Store {
   // 상황 하나를 마침. 별은 가장 잘한 것만 남김
   done(id, r) { const D = this.d, was = this.star(id); D.n[id] = (D.n[id] || 0) + 1; D.star[id] = Math.max(was, r.stars); if (r.best && !(D.best[id]?.v >= r.best)) D.best[id] = { v: r.best }; D.last = id; this.save(); return r.stars > was; }
   sum(ids) { return ids.reduce((s, id) => s + Math.max(0, this.star(id)), 0); }
-  match(r) { const R = this.d.rec, m = r.my, how = { win: 'w', walkoff: 'w', lose: 'l', tie: 't' }[r.res]; if (r.solo) { const O = this.d.one, B = r.sum.bat, A = r.sum.arm; O.g++; O[how]++; O.ab += B.ab; O.h += B.h; O.hr += B.hr; O.run += B.r; O.sb += B.sb; O.outs += A.o; O.k += A.k; O.lost += A.r; this.d.solo = null; return this.save(); } if (r.ump) { const U = this.d.ump; U.g++; U.n += m.n; U.ok += m.ok; return this.save(); } R.g++; R[how]++; for (const k in m) if (k in R) R[k] += m[k]; this.save(); }
+  match(r) { if (r.career) return; const R = this.d.rec, m = r.my, how = { win: 'w', walkoff: 'w', lose: 'l', tie: 't' }[r.res]; if (r.solo) { const O = this.d.one, B = r.sum.bat, A = r.sum.arm; O.g++; O[how]++; O.ab += B.ab; O.h += B.h; O.hr += B.hr; O.run += B.r; O.sb += B.sb; O.outs += A.o; O.k += A.k; O.lost += A.r; this.d.solo = null; return this.save(); } if (r.ump) { const U = this.d.ump; U.g++; U.n += m.n; U.ok += m.ok; return this.save(); } R.g++; R[how]++; for (const k in m) if (k in R) R[k] += m[k]; this.save(); }
   wipe() { const o = this.d.opt, m = this.d.me; this.d = BASE(); this.d.opt = o; this.d.me = m; this.save(); }
 }
