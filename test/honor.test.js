@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as K from '../src/game/career.js';
-import { ACH, TITLES, careerWar, honors, listOf, mark, ranksOf } from '../src/game/honor.js';
+import { ACH, TITLES, careerWar, honors, legends, listOf, mark, ranksOf } from '../src/game/honor.js';
 import { boards } from '../src/game/race.js';
 import { avgOf, eraOf, lineOf, sample, warOf, wrcOf } from '../src/game/stats.js';
 import { CareerMatch } from '../src/game/carmatch.js';
@@ -38,6 +38,7 @@ test('개인 타이틀 순위표는 차례대로이고 내 순위가 맞다', ()
 });
 test('은퇴한 선수에게 점수와 통산 순위가 있다', () => { const C = run(K.newCareer({ pos: 6, seed: 2 }), 600); assert.ok(C.done && C.score > 0 && Number.isFinite(careerWar(C))); for (const x of ranksOf(C)) assert.ok(x.rank >= 1 && x.rank <= 31); });
 
+test('통산 순위표는 많은 차례대로이고, 이름이 겹치지 않는다', () => { for (const k of ['h', 'hr', 'rbi', 'sb', 'w', 'k', 'sv']) { const L = legends(k); assert.ok(L.length >= 20); assert.equal(new Set(L.map((x) => x.name)).size, L.length); for (let i = 1; i < L.length; i++) assert.ok(L[i].v <= L[i - 1].v, k); } });
 test('새 기능이 없던 때의 저장도 그대로 이어서 할 수 있다', () => {
   const C = run(K.newCareer({ pos: 6, seed: 6 }), 20), T = JSON.stringify(C.T), old = JSON.parse(JSON.stringify(C)); for (const k of ['rung', 'hot', 'peak', 'streak', 'F', 'ach', 'title', 'fans', 'stage', 'rival', 'race', 'moved', 'score', 'fame']) delete old[k];
   K.fill(old); assert.equal(JSON.stringify(old.T), T); run(old, 30); assert.doesNotMatch(JSON.stringify([boards(old), old.fans, old.rung]), /NaN|undefined|null/);

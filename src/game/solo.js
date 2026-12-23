@@ -7,9 +7,10 @@ import { BEND, KIND, PITCHES } from '../play/pitches.js';
 import { eyeOf, FOE, Match, OURS } from './match.js';
 import { KIND_KO, pitchName } from './arms.js';
 import { nameOf } from './roster.js';
+import { squadOf, swingOf } from './players.js';
 import { EASE, judgeBat, keepBatting } from './sits/batter.js';
 import { batterEnd, keepPitching } from './sits/pitcher.js';
-import { BATS, LINEUP, PEN, PLAN, STAFF, STARTER } from './squad.js';
+import { PEN, PLAN, STARTER } from './squad.js';
 import { jo } from './why.js';
 
 export const LENGTHS = [3, 5, 9], EXTRA = 2;                                        // 고를 수 있는 길이, 비겼을 때 더 하는 이닝(9이닝이면 KBO 정규시즌처럼 11회까지)
@@ -33,16 +34,18 @@ const stealWhy = (P, ok) => { const j = P.p.jump ?? 0.3, v = P.pt?.kmh || 0; ret
 
 export class SoloMatch extends Match {
   // me: 내 선수의 자리(1~9). 내 선수도 아홉 명 가운데 한 명으로 나옴
-  constructor({ innings = 9, me = 6, ...o } = {}) {
-    super({ ...o, pos: 1, innings }); const r = this.r; this.solo = true; this.idx = me - 1; this.first = innings; this.max = innings + EXTRA; this.kit = Math.floor(r() * STARTER.length);
-    this.ord = { home: LINEUP.home.map((i) => (i === 9 && !this.idx ? 0 : i)), away: [...LINEUP.away] };                                                // 내 선수가 투수면 지명타자까지 겸함
+  // club: 우리 구단, foe: 상대 구단, turn: 몇 번째 선발이 나오나
+  constructor({ innings = 9, me = 6, club = 'waves', foe = 'wolves', turn = 0, homeTurn = 0, ...o } = {}) {
+    super({ ...o, pos: 1, innings }); const r = this.r; this.solo = true; this.teams = { home: [club, homeTurn], away: [foe, turn] }; this.idx = me - 1; this.first = innings; this.max = innings + EXTRA; this.kit = Math.floor(r() * STARTER.length);
+    this.ord = { home: this.squad('home').order.map((i) => (i === 9 && !this.idx ? 0 : i)), away: [...this.squad('away').order] };                                                // 내 선수가 투수면 지명타자까지 겸함
     this.staff = { home: [armLine(0)], away: [armLine(0)] }; this.box = { home: this.ord.home.map(batLine), away: this.ord.away.map(batLine) }; this.duty = {}; this.mix = []; this.told = []; this.seen = []; this.heat = 0; this.hand = false; this.new = null;
   }
   get name() { return '나 홀로'; }
-  bat(t, i) { return BATS[t][i]; }                                                  // 그 타자의 특징
+  squad(t) { return squadOf(...this.teams[t]); }
+  bat(t, i) { return this.squad(t).bats[i]; }                                                  // 그 타자의 특징
   get def() { return other(this.off); }
   // 지금 마운드에 선 투수
-  arm(t) { const S = this.staff[t], L = S[S.length - 1], A = STAFF[t][L.i]; return { ...A, i: L.i, line: L, arms: t === 'away' ? A.arms || STARTER[this.kit] : null, tired: clamp((L.n - TIRED[0] * A.lim) / (TIRED[1] * A.lim), 0, 1), fuel: clamp(1 - L.n / ((TIRED[0] + TIRED[1]) * A.lim), 0, 1) }; }
+  arm(t) { const S = this.staff[t], L = S[S.length - 1], A = this.squad(t).staff[L.i]; return { ...A, i: L.i, line: L, arms: t === 'away' ? A.arms || STARTER[this.kit] : null, tired: clamp((L.n - TIRED[0] * A.lim) / (TIRED[1] * A.lim), 0, 1), fuel: clamp(1 - L.n / ((TIRED[0] + TIRED[1]) * A.lim), 0, 1) }; }
   spare(t) { return PEN.filter((i) => !this.staff[t].some((p) => p.i === i)); }     // 아직 나오지 않은 투수. 한 번 내려간 투수는 다시 나올 수 없음
   swap(t, i) { if (!this.spare(t).includes(i)) return false; this.staff[t].push(armLine(i)); this.new = { t, i }; this.onSave?.(this); return true; }
   cast() { return { ...super.cast(), P: this.staff[this.def].at(-1).i }; }
@@ -50,7 +53,7 @@ export class SoloMatch extends Match {
   gear(o = {}) {
     const t = this.off, A = this.arm(this.def), sp = {}; sp.B = VB + 0.45 * this.bat(t, this.batter).spd; this.on.forEach((i, k) => { if (i !== null) sp['R' + (k + 1)] = VR + 0.5 * this.bat(t, i).spd; }); return { form: A.form, lefty: A.left ? { 1: true } : undefined, brisk: true, slip: this.slip, ...o, lead: { 2: 5.3, ...o.lead }, speed: { ...sp, ...o.speed } };
   }
-  sit(x = {}) { const s = super.sit(x), b = this.batter; s.lefty = this.mine && b === this.idx ? this.left : this.bat(this.off, b).left; s.leftP = !!this.arm(this.def).left; s.o = this.gear(x.o); return s; }
+  sit(x = {}) { const s = super.sit(x), b = this.batter; s.lefty = this.mine && b === this.idx ? this.left : this.bat(this.off, b).left; if (!(this.mine && b === this.idx)) s.clip = swingOf(this.squad(this.off).list[b].name); s.leftP = !!this.arm(this.def).left; s.o = this.gear(x.o); return s; }
 
   *stepG() {
     if (this.done) return { over: true }; if (this.turn) return this.change(); if (this.pass || this.hand) { this.pass = false; const T = this.mine ? OURS : FOE[this.level], k = this.r(); return yield* this.show(k < T.k ? 'strikeout' : k < T.k + T.bb ? 'walk' : 'hit'); }
@@ -102,7 +105,7 @@ export class SoloMatch extends Match {
   // 한 구종만 자꾸 던지면 타자들이 그 공을 기다림(0~1)
   read(t) { const L = this.mix; return L.length < 8 ? 0 : clamp((L.filter((x) => x === t).length / L.length - 0.35) / 0.4, 0, 1); }
   runner1() {
-    const r = this.r, i = this.on[0], L = STAFF.home[this.arm('home').i].left; if (i === null || this.on[1] !== null) return { eye: false, steal: null, jump: undefined, bat: undefined, o: this.gear() }; const sp = this.bat('away', i).spd, go = sp > -0.5 && r() < [0.12, 0.18, 0.24][this.level] * (1 + 0.6 * sp) * (this.wary ? 0.45 : 1) * (L ? 0.6 : 1);
+    const r = this.r, i = this.on[0], L = this.arm('home').left; if (i === null || this.on[1] !== null) return { eye: false, steal: null, jump: undefined, bat: undefined, o: this.gear() }; const sp = this.bat('away', i).spd, go = sp > -0.5 && r() < [0.12, 0.18, 0.24][this.level] * (1 + 0.6 * sp) * (this.wary ? 0.45 : 1) * (L ? 0.6 : 1);
     return { eye: true, steal: go ? [1] : null, jump: 0.2 + r() * 0.22, bat: go ? 'take' : undefined, o: this.gear({ lead: { 1: go ? 3.7 : this.wary ? 2.8 : 3.2 }, speed: { R1: 7.65 + 0.45 * sp + r() * 0.45 }, dance: { R1: go ? { a: 1.1, far: 1.6, near: 1.1 } : { a: 0.4, far: 1.0, near: 1.5 } } }) };
   }
   armFlow(P, g) {
@@ -152,9 +155,9 @@ export class SoloMatch extends Match {
   // ── 저장하고 이어서 하기 ──
   save() { const o = { v: 1 }; for (const k of KEEP) o[k] = this[k]; return JSON.parse(JSON.stringify(o)); }
   static load(d) {
-    try { if (d?.v !== 1 || !LENGTHS.includes(d.first) || d.ord.home.length !== 9 || !d.st.score) return null; const M = new SoloMatch({ innings: d.first, me: d.idx + 1, seed: d.seed, level: d.level, left: d.left }); for (const k of KEEP) if (d[k] !== undefined) M[k] = JSON.parse(JSON.stringify(d[k])); M.r = rng(d.seed + d.n * 7919 + 13); M.r(); M.turn = d.turn || { half: d.st.half, inning: d.st.inning, back: true }; M.arm('home'); M.arm('away'); return M; } catch { return null; }
+    try { if (d?.v !== 1 || !LENGTHS.includes(d.first) || d.ord.home.length !== 9 || !d.st.score) return null; const M = new SoloMatch({ innings: d.first, foe: d.teams?.away[0], turn: d.teams?.away[1], me: d.idx + 1, seed: d.seed, level: d.level, left: d.left }); for (const k of KEEP) if (d[k] !== undefined) M[k] = JSON.parse(JSON.stringify(d[k])); M.r = rng(d.seed + d.n * 7919 + 13); M.r(); M.turn = d.turn || { half: d.st.half, inning: d.st.inning, back: true }; M.arm('home'); M.arm('away'); return M; } catch { return null; }
   }
 }
-export const KEEP = ['seed', 'n', 'level', 'left', 'idx', 'first', 'N', 'max', 'kit', 'st', 'ord', 'at', 'on', 'runs', 'hits', 'my', 'turn', 'staff', 'box', 'duty', 'mix', 'told', 'heat', 'hot', 'hand', 'wary', 'asked', 'new'];
+export const KEEP = ['teams', 'seed', 'n', 'level', 'left', 'idx', 'first', 'N', 'max', 'kit', 'st', 'ord', 'at', 'on', 'runs', 'hits', 'my', 'turn', 'staff', 'box', 'duty', 'mix', 'told', 'heat', 'hot', 'hand', 'wary', 'asked', 'new'];
 // 아웃의 수를 던진 이닝으로: 19 → '6⅓이닝'
 export const outsKo = (o) => `${Math.floor(o / 3) || (o % 3 ? '' : 0)}${['', '⅓', '⅔'][o % 3]}이닝`;

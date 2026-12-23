@@ -2,13 +2,13 @@
 // 투수라면 맡은 이닝을 던진다. 선수의 능력(career.js의 powers)이 방망이, 발, 어깨, 공에 그대로 옮겨진다.
 import { rng, stir } from '../sim/base.js';
 import { before } from './chances.js';
-import { has, jobKo, orderOf, powers } from './career.js';
+import { faceOff, has, jobKo, orderOf, powers } from './career.js';
 import { gradeOf, headline, honors, mark, titleOf } from './honor.js';
 import { CLUBS } from './league.js';
 import { avgOf, eraOf, fipOf, lineOf as blank, obpOf, opsOf, plus, slgOf, warOf, whipOf, wrcOf } from './stats.js';
 import { Match, POS } from './match.js';
 import { nameOf } from './roster.js';
-import { BATS, LINEUP, PEN, PLAN } from './squad.js';
+import { PEN, PLAN } from './squad.js';
 import { KEEP, SoloMatch } from './solo.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), pick = (L, r) => L[Math.floor(r() * L.length)];
@@ -17,14 +17,14 @@ const line = (i) => ({ i, n: 0, o: 0, k: 0, bb: 0, h: 0, hr: 0, r: 0 });
 
 export class CareerMatch extends SoloMatch {
   constructor(C, o = {}) {
-    super({ innings: 9, me: C.pos, left: C.left, level: 1, seed: stir(C.seed + C.year * 1009 + C.stop * 97 + (C.post ? 7 + C.post.r : 0)), ...o }); this.career = true; this.C = C; this.pos = C.pos; this.idx = C.pos - 1; this.P = powers(C); this.max = C.post ? 30 : 11; this.log = []; this.from = null; this.late = 0; this.feat = {}; this.told_ = [];
+    super({ innings: 9, me: C.pos, left: C.left, level: 1, seed: stir(C.seed + C.year * 1009 + C.stop * 97 + (C.post ? 7 + C.post.r : 0)), club: C.club, foe: C.foe || undefined, turn: faceOff(C).turn, homeTurn: C.pos === 1 ? 0 : faceOff(C).turn, ...o }); this.guest = faceOff(C).guest; this.career = true; this.C = C; this.pos = C.pos; this.idx = C.pos - 1; this.P = powers(C); this.max = C.post ? 30 : 11; this.log = []; this.from = null; this.late = 0; this.feat = {}; this.told_ = [];
     const A = C.A, u = (k) => clamp(((A[k] ?? 50) - 60) / 32, -1.2, 1.2); this.own = C.pos === 1 ? null : { pow: u('pow'), eye: u('con'), spd: u('spd'), weak: 'drop', left: C.left }; this.role = C.pos === 1 ? C.role || 'mid' : null;
-    const L = LINEUP.home.filter((i) => i !== this.idx); if (C.pos > 1) L.splice(orderOf(C) - 1, 0, this.idx); this.ord.home = L; this.box.home = L.map((i) => ({ i, pa: 0, ab: 0, h: 0, b2: 0, b3: 0, hr: 0, bb: 0, so: 0, rbi: 0, r: 0, sb: 0, log: [] }));
+    const L = this.squad('home').order.filter((i) => i !== this.idx); if (C.pos > 1) L.splice(orderOf(C) - 1, 0, this.idx); this.ord.home = L; this.box.home = L.map((i) => ({ i, pa: 0, ab: 0, h: 0, b2: 0, b3: 0, hr: 0, bb: 0, so: 0, rbi: 0, r: 0, sb: 0, log: [] }));
     if (this.role && this.role !== 'start') { this.staff.home = [line(11)]; this.lead_in(); }
   }
   get name() { return POS[this.pos]; }
-  bat(t, i) { return t === 'home' && i === this.idx && this.own ? this.own : BATS[t][i]; }
-  arm(t) { const A = super.arm(t); if (t === 'away') return { ...A, kmh: A.kmh + (this.P.kmh && !this.role ? this.P.kmh : 0) }; if (A.i) return A; const lim = this.role === 'start' ? 88 * this.P.sta : 34 * this.P.sta; return { ...A, kmh: this.P.kmh, lim, tired: clamp((A.line.n - 0.7 * lim) / (0.5 * lim), 0, 1), fuel: clamp(1 - A.line.n / (1.2 * lim), 0, 1) }; }
+  bat(t, i) { return t === 'home' && i === this.idx && this.own ? this.own : t === 'away' && this.guest?.bat && i === this.guest.i ? this.guest.bat : super.bat(t, i); }
+  arm(t) { const A = super.arm(t); if (t === 'away' && !A.i && this.guest?.arm) Object.assign(A, this.guest.arm); if (t === 'away') return { ...A, kmh: A.kmh + (this.P.kmh && !this.role ? this.P.kmh : 0) }; if (A.i || !this.role) return A; const lim = this.role === 'start' ? 88 * this.P.sta : 34 * this.P.sta; return { ...A, form: 'Pitch_A', left: this.C.left || undefined, kmh: this.P.kmh, lim, tired: clamp((A.line.n - 0.7 * lim) / (0.5 * lim), 0, 1), fuel: clamp(1 - A.line.n / (1.2 * lim), 0, 1) }; }
   thief() { return null; }                                                             // 다른 주자의 도루는 감독이 정함
   gear(o = {}) { const me = this.on.indexOf(this.idx), sp = {}; if (this.own && this.off === 'home') { if (me >= 0) sp['R' + (me + 1)] = this.P.run + 0.35; if (this.batter === this.idx) sp.B = this.P.run; } return super.gear({ ...(this.own && this.off === 'away' ? { gear: { [this.pos]: { v: this.P.v, arm: this.P.arm } } } : {}), ...o, speed: { ...sp, ...o.speed } }); }
 

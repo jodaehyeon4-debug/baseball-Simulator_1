@@ -10,10 +10,14 @@ import { PITCHES, PITCH_ORDER } from '../play/pitches.js';
 import { Backdrop } from '../game/backdrop.js';
 import { born, nameOf, numOf, rename } from '../game/roster.js';
 import { STAFF } from '../game/squad.js';
+import { IDS } from '../game/league.js';
 import { jo } from '../game/why.js';
 import { cleanName, cleanNum } from './store.js';
 import { STAR } from './hud.js';
 import { CareerPages } from './career.js';
+
+// 경기마다 다른 상대: 아홉 구단 가운데 하나와 그 팀의 선발 다섯 명 가운데 하나
+const anyFoe = () => ({ id: IDS[1 + Math.floor(Math.random() * (IDS.length - 1))], turn: Math.floor(Math.random() * 5) });
 
 const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; }, V = new THREE.Vector3();
 const CAGE = ['x-bat', 'x-derby', 'x-pitch'], LEVEL = ['쉬움', '보통', '어려움'], STEP = ['', '기본', '응용', '도전'];
@@ -119,7 +123,7 @@ export class App {
   setRows() { const o = this.store.opt, V5 = [[0, '끔'], [0.4, '작게'], [0.8, '보통'], [1.2, '크게']]; return `<div class="set"><label>난이도</label>${seg('level', LEVEL.map((x, i) => [i, x]), o.level)}</div><div class="set"><label>효과음</label>${seg('sfx', V5, o.sfx)}</div><div class="set"><label>심판 목소리</label>${seg('voice', V5.map(([v, t]) => [v === 0.8 ? 0.9 : v, t]), o.voice)}</div><div class="set"><label>화면</label>${seg('look', [['auto', '자동'], ['low', '가볍게'], ['mid', '보통'], ['high', '곱게']], o.look)}</div><div class="set"><label>하늘</label>${seg('sky', [['auto', '자동'], ['day', '낮'], ['dusk', '노을'], ['night', '밤']], o.sky)}</div>`; }
   s_set() { this.back.side(0.19); this.back.show('play'); this.html(`<section class="setting">${this.bar('설정')}<div class="rows">${this.setRows()}<button class="plain wipe" data-wipe>별과 기록 지우기</button></div></section>`); }
   s_about() {
-    this.back.side(0.19); this.back.show('play'); this.html(`<section class="about">${this.bar('만든 이야기')}<div class="rows"><p>규칙은 한국야구위원회(KBO) 공식 야구규칙을 바탕으로 쉽게 풀어 썼어요. 두 팀과 선수, 광고판의 이름은 모두 지어낸 것이에요.</p><h3>동작</h3><p>투구와 타격은 실제 선수의 움직임을 기록한 자료로 만들었어요. OpenBiomechanics Project(Driveline Baseball), CC BY-NC-SA 4.0. 이 동작을 고쳐 만든 자료에도 같은 조건이 붙고, 돈을 버는 일에는 쓸 수 없어요. 달리기와 걷기 등은 CMU Graphics Lab Motion Capture Database(mocap.cs.cmu.edu)를 썼어요.</p><h3>소리</h3><p>방망이와 글러브, 발소리는 소리가 나는 원리를 계산해서 만들고, Kenney와 rubberduck이 공개한 녹음(CC0)을 얇게 겹쳤어요. 심판의 목소리는 ElevenLabs로 만든 합성 음성이에요.</p><h3>몸과 글꼴</h3><p>사람의 몸은 MakeHuman(CC0)에서 시작해 유니폼과 장비를 새로 입혔어요. 글꼴은 SUIT, 검은고딕, Barlow Condensed, Graduate(OFL 1.1)와 Yellowtail(Apache 2.0)이에요. 화면은 three.js(MIT)로 그려요.</p></div></section>`);
+    this.back.side(0.19); this.back.show('play'); this.html(`<section class="about">${this.bar('만든 이야기')}<div class="rows"><p>규칙은 한국야구위원회(KBO) 공식 야구규칙을 바탕으로 쉽게 풀어 썼어요. 구단과 선수, 광고판의 이름은 모두 지어낸 것이에요. 커리어 모드의 통산 순위에만 실제 KBO 리그 선수들의 기록을 적었어요.</p><h3>동작</h3><p>투구와 타격은 실제 선수의 움직임을 기록한 자료로 만들었어요. OpenBiomechanics Project(Driveline Baseball), CC BY-NC-SA 4.0. 이 동작을 고쳐 만든 자료에도 같은 조건이 붙고, 돈을 버는 일에는 쓸 수 없어요. 달리기와 걷기 등은 CMU Graphics Lab Motion Capture Database(mocap.cs.cmu.edu)를 썼어요.</p><h3>소리</h3><p>방망이와 글러브, 발소리는 소리가 나는 원리를 계산해서 만들고, Kenney와 rubberduck이 공개한 녹음(CC0)을 얇게 겹쳤어요. 심판의 목소리는 ElevenLabs로 만든 합성 음성이에요.</p><h3>몸과 글꼴</h3><p>사람의 몸은 MakeHuman(CC0)에서 시작해 유니폼과 장비를 새로 입혔어요. 글꼴은 SUIT, 검은고딕, Barlow Condensed, Graduate(OFL 1.1)와 Yellowtail(Apache 2.0)이에요. 화면은 three.js(MIT)로 그려요.</p></div></section>`);
   }
 
   // ── 경기로 ──
@@ -127,10 +131,10 @@ export class App {
   begin(run) { if (!this.run) this.trail.add({ s: this.scr, a: this.args }); this.run = run; this.hud.blink(); this.enter(); }
   // 상황 하나. L: 이어서 할 목록
   async sit(id, L, seed) { const s = byId(id); this.begin({ id, L, from: this.run?.from || { s: this.scr, a: this.args } }); this.sky('day'); this.pick ||= {}; const m = this.store.me; if (s.opts?.some((o) => o.id === 'left') && !this.pick[id]) this.pick[id] = { left: m.left ? 1 : 0 }; const d = deal(s, { seed, level: this.game.level, opt: this.pick[id] }); this.dress(d); this.game.load(d); }
-  match(ump = this.run ? this.run.ump : this.at === 'U0') { const o = this.store.opt, m = this.store.me; this.league(); this.begin({ match: true, ump, from: this.run?.from || { s: 'match', a: { at: ump ? 'U0' : String(m.pos) } } }); const M = ump ? new UmpMatch({ level: o.level, innings: o.innings }) : new Match({ pos: m.pos, level: o.level, left: m.left, innings: o.innings }); this.dress(); this.game.startMatch(M); }
+  match(ump = this.run ? this.run.ump : this.at === 'U0') { const o = this.store.opt, m = this.store.me; this.begin({ match: true, ump, foe: anyFoe(), from: this.run?.from || { s: 'match', a: { at: ump ? 'U0' : String(m.pos) } } }); this.league(); const M = ump ? new UmpMatch({ level: o.level, innings: o.innings }) : new Match({ pos: m.pos, level: o.level, left: m.left, innings: o.innings }); this.dress(); this.game.startMatch(M); }
   // 나 홀로 경기. M: 이어서 할 경기(없으면 새 경기). 공 하나가 끝날 때마다 저장해 둠
   solo(M = null) {
-    const o = this.store.opt, m = this.store.me, S = this.store; M ||= new SoloMatch({ innings: o.len, me: m.pos, level: o.level, left: m.left }); M.level = this.game.level; M.onSave = (x) => { S.d.solo = x.done ? null : x.save(); S.save(); }; this.begin({ match: true, solo: true, from: this.run?.from || { s: 'solo', a: {} } }); this.dress(); this.game.startMatch(M);
+    const o = this.store.opt, m = this.store.me, S = this.store; const f = anyFoe(); M ||= new SoloMatch({ foe: f.id, turn: f.turn, innings: o.len, me: m.pos, level: o.level, left: m.left }); M.level = this.game.level; M.onSave = (x) => { S.d.solo = x.done ? null : x.save(); S.save(); }; this.begin({ match: true, solo: true, foe: { id: M.teams.away[0], turn: M.teams.away[1] }, from: this.run?.from || { s: 'solo', a: {} } }); this.league(); this.dress(); this.game.startMatch(M);
   }
   // 경기에서 메뉴로. pop: 뒤로 가기를 눌러서 온 것이 아니면 기록을 한 칸 되돌림
   leave(pop = true) { const from = this.run?.from; this.run = null; this.closePause(); this.game.paused = false; this.game.quit(); if (pop) { this.to = from; this.trail.back(); } }

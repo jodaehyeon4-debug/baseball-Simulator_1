@@ -4,7 +4,8 @@ import { Actor } from './actor.js';
 import { TEAMS } from './teams.js';
 import { MOVE } from './moveinfo.js';
 import { B, BAG } from '../sim/base.js';
-import { nameOf, numOf } from '../game/roster.js';
+import { nameOf, numOf, sizeOf } from '../game/roster.js';
+import { toneOf } from '../game/players.js';
 
 const TONE = ['#ffffff', '#f3ddcb', '#e2bfa4', '#fff4ea', '#ecd0b8'];
 const OUT = { 1: 'pitcher', 2: 'catcher', 3: 'first' };
@@ -13,7 +14,7 @@ export class Cast {
   constructor({ scene, clips, props, decal = 1 }) { this.scene = scene; this.clips = clips; this.props = props; this.pool = new Map(); this.on = []; this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.me = null; this.bats = []; }
   // 자리(slot)마다 선수 모델 하나를 두고, 누가 서는지에 따라 옷만 갈아입힘. i: 명단의 번호
   actor(slot, team, outfit, i) {
-    const h = (i * 7 + (team === 'home' ? 0 : 5)) % 11, look = { team: TEAMS[team], name: team === 'ump' ? '' : nameOf(team, i), num: team === 'ump' ? [12, 34, 5, 41][i] : numOf(team, i), tone: TONE[(i * 3 + (team === 'away' ? 1 : 0)) % 5], scale: 0.975 + h * 0.0055, sleeve: i % 3 === 1 ? 0.6 : 0 }, who = [team, i, look.name, look.num, look.team.mark || ''].join(':');                      // 이름이나 등번호를 바꾸면 같은 선수라도 옷을 다시 입힘
+    const h = (i * 7 + (team === 'home' ? 0 : 5)) % 11, big = team === 'ump' ? null : sizeOf(team, i), look = { team: TEAMS[team], name: team === 'ump' ? '' : nameOf(team, i), num: team === 'ump' ? [12, 34, 5, 41][i] : numOf(team, i), tone: TONE[big === null ? (i * 3 + (team === 'away' ? 1 : 0)) % 5 : toneOf(nameOf(team, i))], scale: big === null ? 0.975 + h * 0.0055 : 1.003 + 0.034 * Math.max(-1, Math.min(1, big)), sleeve: i % 3 === 1 ? 0.6 : 0 }, who = [team, i, look.name, look.num, look.team.mark || ''].join(':');                      // 이름이나 등번호를 바꾸면 같은 선수라도 옷을 다시 입힘
     let a = this.pool.get(slot); if (!a) { a = new Actor({ clips: this.clips, outfit, face: +slot.slice(1) % 2, ...look }); a.who = who; this.pool.set(slot, a); this.scene.add(a.root); a.show(false); } else if (a.who !== who) { a.dress(look); a.who = who; } return a;
   }
   // o: { order: 타자의 번호, cast: { B, R1, R2, R3 } 명단의 번호 }

@@ -31,4 +31,4 @@ export const PLAN = { 3: [0, 11, 12], 5: [0, 0, 10, 11, 12], 9: [0, 0, 0, 0, 0, 
 
 const SHOW = [['pow', '힘이 세요'], ['spd', '발이 빨라요'], ['eye', '공을 잘 맞혀요']];
 // 그 타자를 한마디로: 가장 두드러진 것
-export const traitOf = (b) => { const [k, t] = [...SHOW].sort((x, y) => b[y[0]] - b[x[0]])[0]; return b[k] >= 0.4 ? t : b.spd <= -0.8 ? '발이 느려요' : '두루 잘해요'; };
+export const traitOf = (b) => { if (b.say) return b.say; const [k, t] = [...SHOW].sort((x, y) => b[y[0]] - b[x[0]])[0]; return b[k] >= 0.4 ? t : b.spd <= -0.8 ? '발이 느려요' : '두루 잘해요'; };

@@ -42,7 +42,7 @@
 
 ```bash
 python3 -m http.server 8000     # http://localhost:8000 에서 열기(파일을 바로 열면 불러오지 못함)
-node --test                     # 전체 검사 376개, 1분쯤 걸림(Node 18 이상, 설치할 것 없음)
+node --test                     # 전체 검사 385개, 1분쯤 걸림(Node 18 이상, 설치할 것 없음)
 ```
 
 - `?s=ss-dp`처럼 상황 이름을 붙이면 그 상황으로, `?match=6`처럼 수비 번호를 붙이면 내 경기로 바로 들어갑니다(`0`은 심판). `?solo=9`는 나 홀로 9이닝입니다(`3`, `5`도 됨). `&seed=7`을 붙이면 늘 같은 판이 나옵니다.
@@ -60,7 +60,7 @@ node --test                     # 전체 검사 376개, 1분쯤 걸림(Node 18 �
 | `src/rules.js` | 판정 엔진. 아래 표 참고 |
 | `src/play/` | 공의 물리(공기 저항과 회전), 구종, 경기장 치수, 관중석과 전광판에 부딪힌 공 |
 | `src/sim/` | 경기 엔진. 투구, 타구, 수비, 송구, 주루, 판정을 그림 없이 계산합니다. `play.js`가 중심이고, `space.js`는 사람들이 서로 뚫고 지나가지 않게 설 자리를 고릅니다 |
-| `src/game/` | 게임의 진행. `game.js`(한 판), `match.js`(내 경기), `solo.js`(나 홀로 9이닝), `career.js`·`carmatch.js`·`story.js`·`league.js`(커리어 모드의 셈, 경기, 이야기, 가상 구단 열 곳), `stats.js`·`honor.js`·`race.js`(기록 셈, 업적과 칭호, 개인 타이틀 경쟁), `squad.js`(두 팀 선수의 솜씨와 구종), `umpmatch.js`(심판 경기), `director.js`(다시 보기 카메라), `eye.js`와 `over.js`(내 눈과 내 뒤의 카메라), `sound.js` |
+| `src/game/` | 게임의 진행. `game.js`(한 판), `match.js`(내 경기), `solo.js`(나 홀로 9이닝), `career.js`·`carmatch.js`·`story.js`·`league.js`(커리어 모드의 셈, 경기, 이야기, 가상 구단 열 곳), `stats.js`·`honor.js`·`race.js`(기록 셈, 업적과 칭호, 개인 타이틀 경쟁), `players.js`(열 구단 선수 170명의 이름, 솜씨, 폼과 구종), `squad.js`(처음 두 팀 선수의 솜씨와 구종), `umpmatch.js`(심판 경기), `director.js`(다시 보기 카메라), `eye.js`와 `over.js`(내 눈과 내 뒤의 카메라), `sound.js` |
 | `src/game/roles/` | 맡은 일마다의 조작과 화면(수비수, 투수, 포수, 타자, 주자, 심판) |
 | `src/game/sits/` | 상황 48가지. 글, 규칙 설명, 채점 |
 | `src/gfx/` | 선수 모델, 동작 섞기, 발 붙이기, 야구장, 효과 |

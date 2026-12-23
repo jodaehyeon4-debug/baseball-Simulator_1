@@ -2,6 +2,8 @@
 import * as K from '../game/career.js';
 import { CareerMatch } from '../game/carmatch.js';
 import { CLUBS, ranked, setClubs } from '../game/league.js';
+import { squadOf } from '../game/players.js';
+import { traitOf } from '../game/squad.js';
 import { POS } from '../game/match.js';
 import { born, rename } from '../game/roster.js';
 import { jo } from '../game/why.js';
@@ -19,7 +21,9 @@ const seg = (k, L, v) => `<div class="seg" role="group">${L.map(([x, t]) => `<bu
 export const CareerPages = {
   inCareer() { return !!(this.run ? this.run.career : this.scr === 'career') && !!(this.store.d.car || this.new_); },
   // 화면에 맞는 두 구단의 옷과 이름을 입힘. 커리어 밖에서는 처음 두 팀으로
-  league() { const C = (this.run ? this.run.career : this.scr === 'career') && this.store.d.car, k = C ? C.club + '/' + C.foe : 'base'; if (k === (this.clubs_ || 'base')) return; this.clubs_ = k; C ? setClubs(C.club, C.foe) : setClubs(); this.hud.clubs(); },
+  league() { const C = (this.run ? this.run.career : this.scr === 'career') && this.store.d.car, f = C ? K.faceOff(C) : this.run?.foe, k = C ? [C.club, C.foe, f.turn, f.guest?.name].join('/') : f ? [f.id, f.turn].join('/') : 'base'; if (k === (this.clubs_ || 'base')) return; this.clubs_ = k; C ? setClubs(C.club, C.foe || undefined, { ...f, homeTurn: C.pos === 1 ? 0 : f.turn, me: C.pos - 1 }) : f ? setClubs('waves', f.id, f) : setClubs(); this.hud.clubs(); },
+  // 오늘 만날 사람: 라이벌이 있으면 라이벌, 아니면 상대 선발(투수라면 상대 4번 타자)
+  foeSay(C, arm) { const f = K.faceOff(C), Q = squadOf(C.foe, f.turn), four = Q.order[3]; return `<p>${f.guest ? `라이벌 <b>${f.guest.name}</b> 선수가 나와요. 지지 마세요!` : arm ? `4번 타자 <b>${Q.list[four].name}</b>, ${traitOf(Q.bats[four])}` : `선발 투수 <b>${Q.list[0].name}</b>, ${Q.staff[0].say}`}</p>`; },
   careerDress() { const C = this.store.d.car || this.new_; rename('home', C.pos - 1, { name: C.name || born('home', C.pos - 1).name, num: C.num === '' ? (C.pos === 1 ? 47 : 37) : +C.num }); },
   careerSay() { const C = this.store.d.car; return C.done ? `${jo(C.name, '은/는')} 은퇴했어요` : `${C.name}, ${C.year}년차 ${K.LEAGUE[C.lvl]}`; },
   // 선수의 업적을 모두의 업적 모음에도 적고, 은퇴한 선수는 명예의 전당에 남김
@@ -55,7 +59,7 @@ export const CareerPages = {
   fanBar(C) { const k = stageOf(C.fans), a = STAGE[k][0], b = STAGE[k + 1]?.[0]; return `<div class="fanbar"><b>${STAGE[k][1]}</b>${bar(b ? ((C.fans - a) / (b - a)) * 100 : 100)}<span>팬 ${C.fans.toLocaleString()}명</span></div>`; },
   careerNext(C, s, arm) {
     const F = CLUBS[C.foe], P = arm ? K.PREP_ARM : K.PREP, st = C.post, M = this.careerSaved(), G = C.goals.map((g) => K.GOAL[g]), trust = Math.round(C.trust);
-    const when = st ? K.POST[st.r] : K.WHEN[C.stop], h = `${st ? '' : `<div class="year" aria-label="시즌 진행">${K.WHEN.map((_, i) => `<i class="${i < C.stop ? 'past' : i === C.stop ? 'now' : ''}"></i>`).join('')}</div>`}<div class="versus" style="--c:${F.c}"><small>${when}, ${st ? '가을야구' : K.LEAGUE[C.lvl]}</small><b>${jo(F.name, '과/와')} 경기해요</b></div>
+    const when = st ? K.POST[st.r] : K.WHEN[C.stop], h = `${st ? '' : `<div class="year" aria-label="시즌 진행">${K.WHEN.map((_, i) => `<i class="${i < C.stop ? 'past' : i === C.stop ? 'now' : ''}"></i>`).join('')}</div>`}<div class="versus" style="--c:${F.c}"><small>${when}, ${st ? '가을야구' : K.LEAGUE[C.lvl]}</small><b>${jo(F.name, '과/와')} 경기해요</b>${this.foeSay(C, arm)}</div>
       <dl class="how_"><div><dt>${arm ? '맡은 일' : '타순'}</dt><dd class="job"><b>${K.jobKo(C)}</b>${C.rung < 6 && !(arm && C.role === 'close') ? `${bar(K.nextRung(C) * 100)}<small>${arm ? '잘 던지면 더 중요한 자리를 맡아요' : `잘 치면 올라가요. 가장 높은 자리는 ${K.topOf(C)}번이에요`}</small>` : `<small>${arm ? '팀에서 가장 믿는 자리예요' : '내가 오를 수 있는 가장 높은 타순이에요'}</small>`}</dd></div><div><dt>감독의 믿음</dt><dd>${bar(trust, trust < 30 ? 'low' : '')}<small>${C.lvl ? (trust < 30 ? '낮으면 퓨처스리그로 내려가요' : '높을수록 자주 나가요') : '높아지면 1군으로 올라가요'}</small></dd></div>${!arm && C.streak >= 3 ? `<div><dt>연속 안타</dt><dd>${C.streak}경기째</dd></div>` : ''}<div><dt>몸 상태</dt><dd>${K.tiredKo(C.tired)}</dd></div><div><dt>요즘 감각</dt><dd>${K.formKo(C.form)}</dd></div></dl>
       ${M ? '' : `<div class="set wide"><label>오늘의 목표</label><div class="two_g">${G.map((g, i) => `<button data-car="goal" data-v="${i}" class="${C.goal === i ? 'on' : ''}" aria-pressed="${C.goal === i}"><b>${g[0]}</b><small>훈련 점수 ${g[1]}점</small></button>`).join('')}</div></div>${st ? '' : `<div class="set wide"><label>경기 전에 할 일</label>${seg('prep', Object.entries(P).map(([k, x]) => [k, x[0]]), C.prep || 'study')}<p class="tip">${P[C.prep || 'study'][1]}</p></div>`}${arm ? '' : `<div class="set"><label>내 차례</label>${seg('only', [[false, '모두'], [true, '타석만']], !!C.only)}</div>`}`}<div class="skip"><button class="quiet" data-car="sim">이번 경기 맡기기</button>${st ? '' : '<button class="quiet" data-car="simall">일이 생길 때까지 맡기기</button>'}</div>`;
     return [h, `<button class="big" data-car="play" data-first>${M ? `${M.st.inning}회부터 이어서 하기` : '경기 뛰기'}<kbd>Enter</kbd></button>`];
@@ -70,7 +74,7 @@ export const CareerPages = {
   careerRec(C, arm) {
     const past = C.hist.filter((h) => h.S[1].g).map((h) => [`${h.y}년차`, h.S[1], h.war]), now = C.S.map((s, i) => [K.LEAGUE[i].replace('리그', ''), s, warNow(C, i), i]).filter(([, s]) => s.g).reverse(), awards = {}, v = C.rival, cw = careerWar(C); for (const a of C.awards) awards[a.t] = (awards[a.t] || 0) + 1; const all = { ...C.T[1] }; for (const k in all) all[k] += C.done ? 0 : C.S[1][k];
     return `<p class="pts">연봉 <b>${K.won(C.pay)}</b></p>${C.done ? '' : `<h3>${C.year}년차</h3>${now.length ? this.careerTable(now, arm) : '<p class="tip">시즌이 막 시작했어요.</p>'}`}${past.length ? `<h3>1군 기록</h3>${this.careerTable(past, arm, [all, cw])}` : ''}<p class="tip">${arm ? '' : '<b>wRC+</b>는 타석마다 점수를 얼마나 만들었는지 나타내요. 100이 리그 평균이고, 150이면 평균보다 50% 더 만든 거예요. '}<b>WAR</b>는 후보 선수 대신 내가 뛰어서 팀이 더 얻은 승리예요. 한 시즌 2면 주전, 5면 올스타, 8이면 최우수 선수를 다퉈요.</p>
-      ${all.g ? `<h3>통산 순위</h3><ul class="climb">${ranksOf(C).filter((x) => x.v).map((x) => { const u = x.k === 'w' ? '승' : '개'; return `<li><span>${x.t}<small>${x.v.toLocaleString()}${u}</small></span><b>${x.rank > 30 ? '30위 밖' : `${x.rank}위`}</b><small>${x.next ? `${x.next.name} ${x.next.v.toLocaleString()}${u}까지 ${(x.next.v - x.v + 1).toLocaleString()}${u}` : '가장 높은 자리예요'}</small></li>`; }).join('')}</ul>` : ''}
+      ${all.g ? `<h3>통산 순위</h3><ul class="climb">${ranksOf(C).filter((x) => x.v).map((x) => { const u = x.k === 'w' ? '승' : '개'; return `<li><span>${x.t}<small>${x.v.toLocaleString()}${u}</small></span><b>${x.rank > 30 ? `${x.last}위 밖` : `${x.rank}위`}</b><small>${x.next ? `${x.next.name} ${x.next.v.toLocaleString()}${u}까지 ${(x.next.v - x.v + 1).toLocaleString()}${u}` : '가장 높은 자리예요'}</small></li>`; }).join('')}</ul><p class="tip">실제 KBO 리그 선수들의 통산 기록과 견준 순위예요. 도루와 삼진은 2026시즌, 나머지는 2025시즌까지의 기록이에요.</p>` : ''}
       ${v ? `<h3>라이벌</h3><div class="rival" style="--c:${CLUBS[v.club].main}"><em>${v.num}</em><div><small>${CLUBS[v.club].name}</small><b>${v.name}</b><span>${sayLine(v.S.g || !v.hist.length ? v.S : v.hist.at(-1).S, arm)}</span></div><u><small>이긴 시즌</small>${C.F.rv || 0} : ${v.hist.length - (C.F.rv || 0)}</u></div>` : ''}
       ${C.awards.length ? `<h3>받은 상</h3><ul class="gain">${Object.entries(awards).map(([t, n]) => `<li><span>${t}</span><b>${n}번</b></li>`).join('')}</ul>` : ''}`;
   },

@@ -1,7 +1,7 @@
 // 커리어 모드의 리그: 가상 구단 열 곳의 이름과 색, 선수 이름, 순위표.
-import { rng, stir } from '../sim/base.js';
 import { TEAMS } from '../gfx/teams.js';
 import { CLUB, setRoster } from './roster.js';
+import { squadOf } from './players.js';
 
 // main 모자와 소매, accent 테두리, c 점수판의 색, mark 가슴 글씨. 이름은 모두 지어낸 것
 const club = (id, name, short, mark, main, accent, c) => ({ id, name, short, mark, letter: mark[0], main, accent, c });
@@ -19,17 +19,13 @@ export const CLUBS = {
 };
 export const IDS = Object.keys(CLUBS);
 
-const FAMILY = [...'김이박최정강조윤장임한오서신권황안송류홍전고문양손배백허남심노하곽성차주우구민진'], GIVEN = ['태경', '준혁', '건우', '민석', '성훈', '재윤', '동건', '승현', '진욱', '상혁', '도윤', '기백', '정환', '용진', '창모', '병헌', '규석', '원준', '찬혁', '인성', '경민', '광민', '세준', '효준', '태산', '시원', '근우', '무경', '한솔', '치영', '강민', '우람', '석환', '지혁', '형준', '명기', '보근'];
-// 구단마다 늘 같은 선수 열세 명(번호는 roster.js와 같은 자리)
-export function rosterOf(id) {
-  const r = rng(stir([...id].reduce((s, c) => s * 31 + c.charCodeAt(0), 7) % 1e9)), G = GIVEN, got = new Set(), nums = new Set(), L = []; r();
-  while (L.length < 13) { const f = FAMILY[Math.floor(r() * FAMILY.length)], g = G[Math.floor(r() * G.length)], n = 1 + Math.floor(r() * 68); if (got.has(g) || got.has('f' + f) || nums.has(n)) continue; got.add(g).add('f' + f); nums.add(n); L.push([f + g, n]); } return L;
-}
-// 두 팀의 옷과 이름을 그 구단으로 바꿈. 홈은 흰 유니폼, 원정은 회색 유니폼. null이면 처음 두 팀으로
-export function setClubs(home = 'waves', away = 'wolves') {
+// 구단마다 늘 같은 선수들(players.js). 번호는 roster.js와 같은 자리
+export const rosterOf = (id, turn = 0) => squadOf(id, turn).list;
+// 두 팀의 옷과 이름을 그 구단으로 바꿈. 홈은 흰 유니폼, 원정은 회색 유니폼. turn, homeTurn: 상대와 우리의 몇 번째 선발이 나오나, guest: { i, name, num } 그 자리에 대신 서는 선수(라이벌), me: 내 선수의 자리
+export function setClubs(home = 'waves', away = 'wolves', { turn = 0, homeTurn = 0, guest = null, me = -1 } = {}) {
   for (const [side, id] of [['home', home], ['away', away]]) {
     const K = CLUBS[id], T = TEAMS[side], h = side === 'home'; Object.assign(T, { name: K.name, short: K.short, mark: K.mark, letter: K.letter, main: K.main, accent: K.accent, ink: K.main, num: K.main, edge: h || K.id === 'wolves' ? (h ? K.accent : '#ffffff') : '#ffffff' });
-    Object.assign(CLUB[side], { id, name: K.name, short: K.short, c: K.c }); setRoster(side, id === (h ? 'waves' : 'wolves') ? null : rosterOf(id));
+    Object.assign(CLUB[side], { id, name: K.name, short: K.short, c: K.c }); const Q = squadOf(id, h ? homeTurn : turn), L = Q.list.map((x, i) => ({ ...x, size: Q.size?.[i] ?? null })); if (!h && guest) L[guest.i] = { name: guest.name, num: guest.num, size: 0.1 }; if (h && L[me]) L[me].size = 0; setRoster(side, L);
   }
 }
 

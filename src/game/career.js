@@ -5,7 +5,7 @@ import { CLUBS, IDS, newTable, playRound, ranked, rankOf } from './league.js';
 import { STORY } from './story.js';
 import { jo } from './why.js';
 import { ACH, TIER, GIFT, HALL, STAGE, bestRank, cheer, grant, honors, legacy, mark, markEnd, ranksOf, seasonWar, stageOf, careerWar } from './honor.js';
-import { board, newRace, newRival, nextRace, rivalWar, runRace } from './race.js';
+import { board, newRace, newRival, nextRace, renameRace, rivalWar, runRace } from './race.js';
 import { add, avgOf, dot3, eraOf, innOf, lineOf, one, opsOf, sample, warOf, wrcOf } from './stats.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), pick = (L, r) => L[Math.floor(r() * L.length)], gauss = (r) => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(6.2832 * r());
@@ -62,9 +62,14 @@ export function newCareer({ name = '', num = '', pos = 6, left = false, type = '
 }
 // 전에 저장한 선수에게도 새로 생긴 칸을 채워 줌
 export function fill(C, r = rng(stir(C.seed + 77))) {
-  C.F ||= {}; C.ach ||= {}; C.title ??= null; C.fans ??= C.year > 1 || C.stop ? Math.round(300 + C.T[1].g * 60 + C.S[1].g * 40 + C.awards.length * 4000) : 120; C.hot ??= 0; C.rung ??= C.lvl ? 1 : 2; C.streak ??= 0; C.F.ovr = Math.max(C.F.ovr || 0, ovr(C)); if (!C.rival) { C.rival = newRival(C, r); if (C.year > 1) C.rival.lvl = 1; } if (!C.race) { C.race = newRace(C, r); for (let i = 0; i < C.stop; i++) runRace(C, r); } for (const h of C.hist) h.war ??= warOf(h.S[1], { pos: C.pos, glv: C.A.glv, start: C.role === 'start' }); return C;
+  C.F ||= {}; C.ach ||= {}; C.title ??= null; C.fans ??= C.year > 1 || C.stop ? Math.round(300 + C.T[1].g * 60 + C.S[1].g * 40 + C.awards.length * 4000) : 120; C.hot ??= 0; C.rung ??= C.lvl ? 1 : 2; C.streak ??= 0; C.F.ovr = Math.max(C.F.ovr || 0, ovr(C)); if (!C.rival) { C.rival = newRival(C, r); if (C.year > 1) C.rival.lvl = 1; } if (!C.race) { C.race = newRace(C, r); for (let i = 0; i < C.stop; i++) runRace(C, r); } renameRace(C); for (const h of C.hist) h.war ??= warOf(h.S[1], { pos: C.pos, glv: C.A.glv, start: C.role === 'start' }); return C;
 }
 const R = (C) => rng(stir(C.seed + ++C.n * 7919));                                   // 저장했다가 이어 해도 같은 셈이 나오게 번호로 뽑음
+
+// 이번 상대: 몇 번째 선발이 나오나, 라이벌이 그 팀에 있으면 어느 자리에 서나
+export function faceOff(C) {
+  const v = C.rival, u = (k) => clamp((v.A[k] - 60) / 32, -1.2, 1.2), arm = isArm(C), on = v && v.club === C.foe && v.lvl === C.lvl; return { turn: (C.year + C.stop + (C.post ? 1 + C.post.r : 0)) % 5, guest: on ? { i: C.pos - 1, name: v.name, num: v.num, ...(arm ? { arm: { form: 'Pitch_B', kmh: Math.round((v.A.vel - 62) * 0.16), arms: ['four', 'slider', 'split', 'curve'], left: false, say: '나와 같은 해에 데뷔한 라이벌이에요' } } : { bat: { pow: u('pow'), eye: u('con'), spd: u('spd'), weak: 'drop', left: false, say: '나와 같은 해에 데뷔한 라이벌이에요' } }) } : null };
+}
 
 // ── 다음 경기: 상대와 고를 수 있는 두 목표 ──
 export const GOAL = {
@@ -171,7 +176,7 @@ export function card(C) {
   if (q.k === 'chase') { const d = q.d; return { tag: `${d.t} 경쟁`, h: d.rank === 1 ? `지금 ${d.t} 1위예요!` : `${d.t} ${d.rank}위, 앞이 보여요`, p: `내 기록은 <b>${d.me}</b>이고 ${d.rank === 1 ? '바로 뒤의' : '맨 앞의'} ${d.foe} 선수는 <b>${d.his}</b>예요. 시즌은 ${d.left * GAMES}경기 남았어요. 끝까지 1위를 지킨 선수가 <b>${d.award}</b>이 돼요.`, good: d.rank === 1, L: ok('끝까지 가 보기') }; }
   if (q.k === 'ach') { const L = q.L.map((id) => ACH[id]), hi = [...L].sort((a, b) => b.tier - a.tier)[0], T = L.filter((a) => a.title); return { tag: L.length > 1 ? `업적 ${L.length}개를 이뤘어요` : '업적을 이뤘어요', h: hi.t, p: L.length > 1 ? '' : `${hi.s}.`, medals: L.map((a) => a.id), chips: [['훈련 점수', '+' + L.reduce((s, a) => s + GIFT[a.tier], 0)], ...T.map((a) => ['새 칭호', a.title])], big: hi.tier >= 3, tier: hi.tier, good: true, L: T.length && C.title !== T.at(-1).id ? [['확인', () => {}], ...T.sort((a, b) => b.tier - a.tier).slice(0, 2).map((a) => [`칭호 ‘${a.title}’ 달기`, () => { C.title = a.id; }])] : ok() }; }
   if (q.k === 'fame') return { tag: `팬 ${C.fans.toLocaleString()}명`, h: STAGE[q.s][1], p: ['', '연습장 앞에 이름을 부르는 사람이 생겼어요. 이제 시작이에요.', '중계방송이 내 이름을 말하기 시작했어요. 가게 주인이 알아보고 음료수를 하나 더 줬어요.', '경기장에 내 등번호를 단 사람이 보여요. 응원가도 생겼어요.', '구단 달력의 첫 장이 내 사진이에요. 상대 팀 팬들도 내 이름을 알아요.', '다른 도시의 경기장에서도 박수를 받아요. 올스타 투표지에서 내 이름을 찾기가 쉬워졌어요.', '내가 나오는 날은 표가 먼저 팔려요. 아이들이 내 폼을 따라 해요.', '야구를 모르는 사람도 내 이름은 알아요. 아이들은 나를 보고 야구를 시작해요.'][q.s], chips: [['훈련 점수', '+' + (2 + q.s)]], big: q.s >= 4, tier: q.s >= 6 ? 4 : q.s >= 4 ? 3 : 0, good: true, L: ok() };
-  if (q.k === 'climb') { const d = q.d; return { tag: '리그 역사', h: d.rank === 1 ? `통산 ${d.t} 역대 1위!` : `통산 ${d.t} 역대 ${d.rank}위`, p: d.rank === 1 ? `${d.v.toLocaleString()}개. 이 숫자보다 앞에 있는 사람은 아무도 없어요. 이제부터 내가 치는 하나하나가 새 기록이에요.`.replace('치는', arm ? '던지는' : '치는').replace('개.', d.t === '승리' ? '승.' : '개.') : `지금까지 ${d.v.toLocaleString()}${d.t === '승리' ? '승' : '개'}예요.${d.next ? ` 바로 앞에는 ${d.next.name} 선수의 <b>${d.next.v.toLocaleString()}${d.t === '승리' ? '승' : '개'}</b>가 있어요.` : ''} 리그 역사에 내 이름이 적혔어요.`, big: d.rank <= 10, tier: d.rank === 1 ? 4 : 3, good: true, L: ok() }; }
+  if (q.k === 'climb') { const d = q.d; return { tag: 'KBO 통산 기록과 견주면', h: d.rank === 1 ? `통산 ${d.t} 역대 1위!` : `통산 ${d.t} 역대 ${d.rank}위`, p: d.rank === 1 ? `${d.v.toLocaleString()}개. 이 숫자보다 앞에 있는 사람은 아무도 없어요. 이제부터 내가 치는 하나하나가 새 기록이에요.`.replace('치는', arm ? '던지는' : '치는').replace('개.', d.t === '승리' ? '승.' : '개.') : `지금까지 ${d.v.toLocaleString()}${d.t === '승리' ? '승' : '개'}예요.${d.next ? ` 바로 앞에는 ${d.next.name} 선수의 <b>${d.next.v.toLocaleString()}${d.t === '승리' ? '승' : '개'}</b>가 있어요.` : ''} 실제 KBO 선수들의 기록 사이에 내 이름이 적혔어요.`, big: d.rank <= 10, tier: d.rank === 1 ? 4 : 3, good: true, L: ok() }; }
   if (q.k === 'rival') { const d = q.d, v = C.rival; return { tag: `라이벌 ${v.name}`, h: d.win ? '올해는 내가 앞섰어요!' : '올해는 라이벌이 앞섰어요', p: `${CLUBS[v.club].short} ${v.name}: ${arm ? `${innOf(d.S.o)}이닝, 평균자책점 ${eraOf(d.S).toFixed(2)}` : `타율 ${dot3(avgOf(d.S))}, 홈런 ${d.S.hr}개`}. ${d.win ? '시즌이 끝나고 짧은 문자가 왔어요. “내년에는 안 져.”' : '같은 해에 데뷔한 그 선수가 먼저 저만치 갔어요. 내년에는 따라잡아요.'}`, chips: [['내 WAR', one(d.war)], ['라이벌 WAR', one(d.his)]], good: d.win, L: ok() }; }
   if (q.k === 'hall') return { tag: '명예의 전당', h: `${N}, 전당에 오르다`, p: `은퇴한 선수 가운데 아주 적은 사람만 이곳에 이름을 남겨요. 우승도, 상도, 하루하루의 타석도 모두 모여서 <b>${q.v}점</b>이 되었어요. 앞으로 태어날 아이들도 이 이름을 읽을 거예요.`.replace('타석', arm ? '공 하나' : '타석'), big: true, tier: 4, good: true, L: ok('이름 남기기') };
   if (q.k === 'down') return { tag: '감독의 결정', h: '퓨처스리그로 내려가요', p: '감독이 말했어요. “경기에 자주 나가면서 감을 찾고 와.” 1군과 퓨처스리그를 오가는 선수는 많아요. 다시 믿음을 얻으면 올라갈 수 있어요.', L: ok() };

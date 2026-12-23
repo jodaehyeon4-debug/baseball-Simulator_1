@@ -1,13 +1,22 @@
 // 커리어 모드의 경쟁자들: 시즌마다 개인 타이틀을 다투는 다른 구단의 선수들과, 데뷔 때부터 함께 가는 라이벌 한 명.
-import { CLUBS, IDS, rosterOf } from './league.js';
+import { CLUBS, IDS } from './league.js';
+import { everyone, squadOf } from './players.js';
+import { rng, stir } from '../sim/base.js';
 import { add, avgOf, dot3, eraOf, innOf, lineOf, sample, warOf } from './stats.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), pick = (L, r) => L[Math.floor(r() * L.length)];
 // 어떤 선수들이 다투나: 거포 둘, 교타자 둘, 발 빠른 선수 둘, 두루 잘하는 선수 하나 / 선발 넷, 마무리 셋
 const BAT = [{ pow: 97, con: 62, eye: 68, spd: 40 }, { pow: 90, con: 66, eye: 64, spd: 45 }, { pow: 55, con: 92, eye: 80, spd: 60 }, { pow: 62, con: 87, eye: 74, spd: 55 }, { pow: 42, con: 72, eye: 68, spd: 93 }, { pow: 50, con: 68, eye: 64, spd: 88 }, { pow: 80, con: 80, eye: 76, spd: 66 }];
 const ARM = [{ role: 'start', vel: 88, brk: 86, ctl: 70 }, { role: 'start', vel: 70, brk: 80, ctl: 92 }, { role: 'start', vel: 92, brk: 76, ctl: 62 }, { role: 'start', vel: 74, brk: 74, ctl: 78 }, { role: 'close', vel: 90, brk: 82, ctl: 74 }, { role: 'close', vel: 82, brk: 86, ctl: 70 }, { role: 'close', vel: 76, brk: 74, ctl: 80 }];
+// 그 구단에서 이 재주에 어울리는 선수들의 이름. 그래서 홈런 1위를 다투는 선수를 경기에서도 거포로 만남
+function likely(club, A, role) {
+  if (role) return everyone(club).filter((p) => (role === 'close' ? p.i === 12 : p.i === 0)).map((p) => p.name); const Q = squadOf(club), ok = (b) => (A.pow > 80 && A.con < 80 ? b.pow > 0.75 : A.spd > 80 ? b.spd > 0.65 : A.con > 80 && A.pow < 75 ? b.eye > 0.5 : b.pow > 0.3 && b.eye > 0.3); return Q.order.filter((i) => ok(Q.bats[i])).map((i) => Q.list[i].name);
+}
+function star(clubs, A, role, used, r) { for (let i = 0; i < 200; i++) { const club = pick(clubs, r), L = likely(club, A, role).filter((n) => !used.has(n)); if (L.length) { const name = pick(L, r); used.add(name); return { name, club }; } } const club = clubs[0], name = everyone(club).find((p) => !used.has(p.name)).name; used.add(name); return { name, club }; }
+// 명단이 바뀌기 전에 저장한 경쟁자의 이름을 지금 명단의 선수로 바꿈
+export function renameRace(C) { const bad = C.race.filter((x) => !everyone(x.club).some((p) => p.name === x.name)); if (!bad.length) return; const r = rng(stir(C.seed + C.year)), used = new Set(C.race.map((x) => x.name)); for (const x of bad) Object.assign(x, star([x.club, ...IDS.filter((k) => k !== C.club)], x.A, x.role, used, r)); }
 export function newRace(C, r) {
-  const arm = C.pos === 1, used = new Set([C.rival?.name]), clubs = IDS.filter((x) => x !== C.club); return (arm ? ARM : BAT).map((T) => { const { role, ...K } = T, A = { con: 60, pow: 60, eye: 60, spd: 55, glv: 60, arm: 60, vel: 65, ctl: 65, brk: 65, sta: 78, hrt: 65 }; for (const k in K) A[k] = Math.round(K[k] + (r() - 0.5) * 12); let club, name; do { club = pick(clubs, r); name = pick(rosterOf(club), r)[0]; } while (used.has(name)); used.add(name); return { name, club, A, role: role || null, S: lineOf(arm) }; });
+  const arm = C.pos === 1, used = new Set([C.rival?.name]), clubs = IDS.filter((x) => x !== C.club); return (arm ? ARM : BAT).map((T) => { const { role, ...K } = T, A = { con: 60, pow: 60, eye: 60, spd: 55, glv: 60, arm: 60, vel: 65, ctl: 65, brk: 65, sta: 78, hrt: 65 }; for (const k in K) A[k] = Math.round(K[k] + (r() - 0.5) * 12); return { ...star(clubs, A, role || null, used, r), A, role: role || null, S: lineOf(arm) }; });
 }
 export function newRival(C, r) {
   const arm = C.pos === 1, A = { ...C.A }; for (const k in A) A[k] = clamp(A[k] + Math.round((r() - 0.5) * 10) + 3, 35, 66); const club = pick(IDS.filter((x) => x !== C.club), r), name = pick(['백도현', '윤서준', '한지후', '류강현', '서은호', '차민재', '남궁혁', '고은찬'].filter((x) => x !== C.name), r);
