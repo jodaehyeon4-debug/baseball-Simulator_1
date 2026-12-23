@@ -9,6 +9,7 @@ const BASE = () => ({
   one: { g: 0, w: 0, l: 0, t: 0, ab: 0, h: 0, hr: 0, run: 0, sb: 0, outs: 0, k: 0, lost: 0 },   // 나 홀로 경기: 우리 팀이 친 것과 내가 던진 것(k 잡은 삼진, lost 내준 점수)
   solo: null,                                                                      // 하다가 멈춘 나 홀로 경기
   car: null,                                                                       // 커리어 모드에서 키우는 선수(game/career.js)
+  fame: { ach: {}, hall: [] },                                                     // 여러 선수가 함께 모은 업적(처음 이룬 선수의 이름)과 명예의 전당
   best: {},
   fit: {},                                                                         // 이 기기에 맞는 그림 크기
 });

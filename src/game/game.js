@@ -16,6 +16,8 @@ import { Batter } from './roles/batter.js';
 import { Pitcher } from './roles/pitcher.js';
 import { Catcher } from './roles/catcher.js';
 import { MatchFlow } from './matchflow.js';
+import { CLUB } from './roster.js';
+import { TEAMS } from '../gfx/teams.js';
 import { isFair, perimeterRadius } from '../play/field.js';
 
 const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-dt * k)), V = new THREE.Vector3();
@@ -38,7 +40,7 @@ export class Game {
     const s = this.sit, P = (this.play = newPlay(s, { input: { assist: this.level, easy: this.level === 0 }, callWait: [6, 3.2, 2][this.level] })); P.onEvent = (e) => this.event(e); this.role = roleOf(s.user); this.tape = null; this.over = 0; this.ts = 1; this.think = 0; this.sel = 0; this.pitched = false; this.dec = null; this.decs = []; this.asking = null; this.asks_ = {}; this.callU = null; this.asked = null; this.keep = 0; this.thrown = false; this.relT = -9; this.rc = this.ch = this.then = null; this.call = null; this.early = 0; this.swing = null; this.tv = this.tvCam = null; this.in.mode = this.role?.aim ? 'aim' : 'move';
     this.net(true); this.S.fx.clear(); this.S.cast.bind(P, { order: s.order ?? 3, cast: s.cast }); this.S.cast.setMe(this.meTag); this.S.cast.sync(0, this.S.cam); const b = this.body; this.eye.reset(b ? b.yaw : 0); this.over_.reset(this.at > 0); this.full = null; this.lookL = null; this.hud.score(P.state, s.teams); this.board(P.state); s.ready?.(P, this);
   }
-  board(st) { const a = this.S.cast, nm = (t) => a.of(t)?.o?.name || ''; this.S.park.board?.draw({ inning: st.inning, top: st.half === 'top', score: [st.score.away, st.score.home], lines: this.sit.lines || [[0, st.score.away], [st.score.home, 0]], hits: this.sit.hits || [st.score.away + 3, st.score.home + 2], b: st.balls, s: st.strikes, o: st.outs, bases: st.bases.map(Boolean), pitcher: nm('1'), batter: nm('B'), msg: '' }); }
+  board(st) { const a = this.S.cast, nm = (t) => a.of(t)?.o?.name || ''; this.S.park.board?.draw({ inning: st.inning, top: st.half === 'top', score: [st.score.away, st.score.home], lines: this.sit.lines || [[0, st.score.away], [st.score.home, 0]], hits: this.sit.hits || [st.score.away + 3, st.score.home + 2], b: st.balls, s: st.strikes, o: st.outs, bases: st.bases.map(Boolean), pitcher: nm('1'), batter: nm('B'), msg: '', teams: [CLUB.away.short, CLUB.home.short], colors: [TEAMS.away.main, TEAMS.home.main] }); this.S.park.ribbon_?.draw(CLUB.home.name, CLUB.away.name); }
   callList() { return this.role?.calls?.(this)?.map((v, i, L) => ({ v, ...CALLS[v], k: Umpire.keyName(L.length, i) })) || null; }
   begin() { const s = this.sit; this.mode = 'set'; this.wait = s.wait ?? (this.at ? 0.8 : 1.1); this.role?.start?.(this); this.hud.play(this); this.hud.prompt(this.role?.hello?.(this) || s.cue || s.goal, s.tag); if (this.at === 0) this.dive = this.dive || 0; else this.dive = 1; this.eye.fresh = this.at > 0; if (!this.at) this.snd?.play('ready'); }
   again() { this.bag = []; this.log_ = []; this.seen = []; this.at = 0; this.got = []; this.hist = []; this.next = null; if (!this.series) this.all = this.all.slice(0, 1); this.sit = this.all[0]; this.reset(); this.hud.clear(); this.marks.clear(); this.dive = 1; this.from = null; this.begin(); this.eye.fresh = true; }
@@ -54,7 +56,7 @@ export class Game {
   }
   act(a, v) {
     if (a === 'opt' && this.mode === 'brief') return this.onAct?.(a, v);
-    if (a === 'start' && this.mode === 'brief') return this.begin(); if (a === 'again') return this.again(); if (a === 'arm') return this.relieve(v); if (a === 'skip') return this.mode === 'ticker' ? this.skipTicker() : this.mode === 'verdict' ? (this.M?.solo && this.clock - this.vt0 < 0.25 ? undefined : this.endVerdict()) : this.endReplay(); if (['next', 'quit', 'pause', 'whatif'].includes(a)) return this.onAct?.(a, v); if (a === 'view') return this.turnView(); if (!this.play || !['set', 'live'].includes(this.mode)) return; this.role?.act?.(this, a, v);
+    if (a === 'start' && this.mode === 'brief') return this.begin(); if (a === 'again') return this.again(); if (a === 'arm') return this.relieve(v); if (a === 'skip') return this.mode === 'ticker' ? this.skipTicker() : this.mode === 'verdict' ? (this.M?.solo && this.clock - this.vt0 < 0.25 ? undefined : this.endVerdict()) : this.endReplay(); if (['next', 'quit', 'pause', 'whatif', 'stats'].includes(a)) return this.onAct?.(a, v); if (a === 'view') return this.turnView(); if (!this.play || !['set', 'live'].includes(this.mode)) return; this.role?.act?.(this, a, v);
   }
 
   // 내 눈으로 볼지, 내 뒤에서 볼지 바꿈. 하는 일(치기, 던지기, 수비, 주루, 심판)마다 따로 기억함

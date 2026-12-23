@@ -110,22 +110,26 @@ function adsTexture(k = 1) {
   return canTex(c, { aniso: 8 });
 }
 
-function ribbonTexture() {
-  const [c, g] = canvas(2048, 88); const gr = g.createLinearGradient(0, 0, 0, 88); gr.addColorStop(0, '#0a1f4f'); gr.addColorStop(1, '#123a86'); g.fillStyle = gr; g.fillRect(0, 0, 2048, 88);
-  g.textBaseline = 'middle'; g.font = '56px "Black Han Sans", sans-serif'; g.fillStyle = '#ffffff'; g.fillText('섬진강 웨이브스', 60, 47); g.fillStyle = '#ff8a4c'; g.fillText('VS', 474, 47); g.fillStyle = '#ffffff'; g.fillText('지리산 울브스', 590, 47);
-  g.fillStyle = '#ffd84d'; g.fillText('안전하고 즐거운 야구장', 1090, 47); g.fillStyle = '#e4572e'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(1740 + i * 30, 70); g.lineTo(1760 + i * 30, 18); g.lineTo(1774 + i * 30, 18); g.lineTo(1754 + i * 30, 70); g.fill(); }
-  return canTex(c, { repeatX: true, aniso: 8 });
+// 관중석 앞 띠 전광판. 맞붙는 두 팀이 바뀌면 다시 그림
+class Ribbon {
+  constructor() { [this.c, this.g] = canvas(2048, 88); this.tex = canTex(this.c, { repeatX: true, aniso: 8 }); this.draw('섬진강 웨이브스', '지리산 울브스'); }
+  draw(home, away) {
+    const key = home + away; if (this.key === key) return; this.key = key; const g = this.g, gr = g.createLinearGradient(0, 0, 0, 88); gr.addColorStop(0, '#0a1f4f'); gr.addColorStop(1, '#123a86'); g.fillStyle = gr; g.fillRect(0, 0, 2048, 88);
+    g.textBaseline = 'middle'; g.font = '56px "Black Han Sans", sans-serif'; g.fillStyle = '#ffffff'; const a = g.measureText(home).width, v = g.measureText('VS').width; g.fillText(home, 60, 47); g.fillStyle = '#ff8a4c'; g.fillText('VS', 88 + a, 47); g.fillStyle = '#ffffff'; g.fillText(away, 116 + a + v, 47);
+    g.fillStyle = '#ffd84d'; g.fillText('안전하고 즐거운 야구장', 1130, 47); g.fillStyle = '#e4572e'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(1750 + i * 30, 70); g.lineTo(1770 + i * 30, 18); g.lineTo(1784 + i * 30, 18); g.lineTo(1764 + i * 30, 70); g.fill(); }
+    this.tex.needsUpdate = true;
+  }
 }
 
 // 전광판: 이닝별 점수, 볼·스트라이크·아웃, 투수·타자
 export class Board {
   constructor() { [this.c, this.g] = canvas(1248, 512); this.tex = canTex(this.c, { aniso: 8 }); this.draw({}); }
-  draw({ inning = 1, top = true, score = [0, 0], lines = [[], []], hits = [0, 0], b = 0, s = 0, o = 0, bases = [0, 0, 0], pitcher = '', batter = '', msg = '', teams = ['지리산', '섬진강'] } = {}) {
+  draw({ inning = 1, top = true, score = [0, 0], lines = [[], []], hits = [0, 0], b = 0, s = 0, o = 0, bases = [0, 0, 0], pitcher = '', batter = '', msg = '', teams = ['울브스', '웨이브스'], colors = ['#8f1d2c', '#12305e'] } = {}) {
     const g = this.g, W = 1248, H = 512; g.fillStyle = '#05080f'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#0c1b3a'; g.fillRect(12, 12, W - 24, 208); g.textBaseline = 'middle'; g.textAlign = 'center';
     g.fillStyle = '#8fb1ff'; g.font = '600 34px "Barlow Condensed", SUIT, sans-serif'; const X = (i) => 330 + i * 72;
     for (let i = 0; i < 9; i++) g.fillText(i + 1, X(i), 42); g.fillStyle = '#ffd84d'; ['R', 'H'].forEach((t, i) => g.fillText(t, 1010 + i * 96, 42));
-    [0, 1].forEach((k) => { const y = 98 + k * 74; g.fillStyle = k ? '#12305e' : '#8f1d2c'; g.fillRect(26, y - 31, 226, 62); g.fillStyle = '#fff'; g.font = '44px "Black Han Sans", sans-serif'; g.fillText(teams[k], 139, y + 3);
+    [0, 1].forEach((k) => { const y = 98 + k * 74; g.fillStyle = colors[k]; g.fillRect(26, y - 31, 226, 62); g.fillStyle = '#fff'; g.font = `${Math.min(44, 208 / [...teams[k]].length)}px "Black Han Sans", sans-serif`; g.fillText(teams[k], 139, y + 3);
       g.font = '600 52px "Barlow Condensed", sans-serif'; for (let i = 0; i < 9; i++) { const v = lines[k][i]; if (v === undefined) continue; const now = i + 1 === inning && (k === 0) === top; g.fillStyle = now ? '#ffd84d' : '#fff'; g.fillText(v, X(i), y + 2); }
       g.fillStyle = '#ffd84d'; g.font = '700 60px "Barlow Condensed", sans-serif'; g.fillText(score[k], 1010, y + 2); g.fillStyle = '#fff'; g.fillText(hits[k], 1106, y + 2); });
     // 아래: 투수·타자 이름, BSO, 주자
@@ -148,8 +152,8 @@ export class Park {
       fetch(base + 'park.bin').then((r) => { if (!r.ok) throw new Error('park.bin ' + r.status); return r.arrayBuffer(); }), picture(base + 'seat.webp', { srgb: true, repeat: true, aniso: A }),
       P.skyTex(times[0]), makeTurf({ base, quality, u: P.u }),
     ]);
-    const hl = new DataView(buf).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl))), off = 8 + hl; P.head = H; P.board = new Board();
-    const maps = { seat, ads: adsTexture(quality > 0 ? 1 : 0.5), ribbon: ribbonTexture(), screen: P.board.tex };
+    const hl = new DataView(buf).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl))), off = 8 + hl; P.head = H; P.board = new Board(); P.ribbon_ = new Ribbon();
+    const maps = { seat, ads: adsTexture(quality > 0 ? 1 : 0.5), ribbon: P.ribbon_.tex, screen: P.board.tex };
     for (const [k, m] of Object.entries(H.mats)) {
       const g = new THREE.BufferGeometry(), p = new Int16Array(buf, off + m.pos, m.nv * 3), n = new Int8Array(buf, off + m.nor, m.nv * 4), c = new Uint8Array(buf, off + m.col, m.nv * 3), S = H.scale, pos = new Float32Array(m.nv * 3), nor = new Float32Array(m.nv * 3), col = new Float32Array(m.nv * 3), C = new THREE.Color();
       for (let i = 0; i < m.nv; i++) { pos[i * 3] = p[i * 3] * S; pos[i * 3 + 1] = p[i * 3 + 2] * S; pos[i * 3 + 2] = -p[i * 3 + 1] * S; nor[i * 3] = n[i * 4] / 127; nor[i * 3 + 1] = n[i * 4 + 2] / 127; nor[i * 3 + 2] = -n[i * 4 + 1] / 127; C.setRGB(c[i * 3] / 255, c[i * 3 + 1] / 255, c[i * 3 + 2] / 255, THREE.SRGBColorSpace); col[i * 3] = C.r; col[i * 3 + 1] = C.g; col[i * 3 + 2] = C.b; }

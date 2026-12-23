@@ -7,6 +7,7 @@ import { bendIcon, pitchName } from '../game/arms.js';
 import { outsKo } from '../game/solo.js';
 import { STAFF, traitOf } from '../game/squad.js';
 import { jo, outKind } from '../game/why.js';
+import { TIER } from '../game/honor.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }, esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 // 문장마다 한 덩어리로 묶어서, 좁은 화면에서도 줄이 문장 사이에서 바뀌게 함
@@ -15,6 +16,9 @@ export const STAR = '<svg viewBox="0 0 40 40"><path d="M20 3l5.2 11 12 1.6-8.8 8
 const T = { away: { get name() { return CLUB.away.short; }, get c() { return CLUB.away.c; } }, home: { get name() { return CLUB.home.short; }, get c() { return CLUB.home.c; } } }, P0 = 134, PR = 98, PI_ = 50, v3 = new THREE.Vector3();
 // 경기장 좌표 → 베이스 판(홈이 아래)
 const padXY = (x, y, R = PI_) => { const k = R / (B * Math.SQRT1_2), u = (x + y) * Math.SQRT1_2 - B * Math.SQRT1_2, v = (x - y) * Math.SQRT1_2; return [P0 + v * k, P0 - u * k]; };
+// 업적의 메달: 베이스 모양의 마름모에 등급의 색
+export const medal = (tier, got = true) => `<i class="medal t${tier} ${got ? '' : 'off'}" aria-label="${TIER[tier] || ''} 등급"><svg viewBox="0 0 60 60"><path class="a" d="M30 2 58 30 30 58 2 30Z"/><path class="b" d="M30 9 51 30 30 51 9 30Z"/><path class="c" d="M30 17l3.9 8.3 9 1.2-6.6 6.2 1.7 9L30 37.3l-8 4.4 1.7-9-6.6-6.2 9-1.2z"/></svg></i>`;
+export const badge = (t) => (t ? `<span class="title t${t.tier}">${esc(t.t)}</span>` : '');
 export const diamond = (bases, o = {}) => `<svg class="dia" viewBox="0 0 66 62"><g transform="translate(33 ${o.dy ?? 33})">${[[15, -1], [0, -16], [-15, -1]].map(([x, y], i) => `<rect class="${bases[i] ? 'on' : ''}" x="-8.5" y="-8.5" width="17" height="17" transform="translate(${x} ${y}) rotate(45)"/>`).join('')}</g></svg>`;
 
 export class Hud {
@@ -82,13 +86,20 @@ export class Hud {
   wire(L, M) { const V = L.slice(-3); this.wireEl ||= this.root.appendChild(el('<div class="wire" hidden></div>')); this.wireEl.hidden = !V.length; this.wireEl.innerHTML = V.map((x, i) => `<p class="${x.k} ${i === V.length - 1 ? 'last' : ''}" style="--c:${T[x.by].c}"><b>${x.name}</b><span>${x.text}</span>${x.runs ? `<em>${x.runs}점</em>` : ''}</p>`).join(''); this.panel?.classList.toggle('told', !!V.length); }
   turn(s, M) { this.layer.appendChild(el(`<div class="turn"><b>${M.ump ? '판정할 차례' : '내 차례'}</b><small>${s.tag}</small></div>`)); this.under(); }
   // 내 플레이가 끝난 뒤의 한마디. 고칠 것이 있으면 까닭까지
-  lesson(J) { this.plate(null); this.buttons(null); this.pad.show(null); this.calls(null); this.prompt(null); this.move.hidden = true; this.layer.querySelectorAll('.stamp,.lesson,.call,.turn').forEach((e) => e.remove()); this.layer.appendChild(el(`<div class="lesson ${J.good === null ? '' : J.good ? 'ok' : 'no'}"><b>${J.title}</b>${J.why || J.sub ? `<p>${J.why || J.sub}</p>` : ''}${J.runs ? `<em>${J.runs}점</em>` : ''}</div>`)); if (J.why) this.layer.lastElementChild.appendChild(el('<button class="quiet" data-a="skip">알겠어요<kbd>Space</kbd></button>')); }
+  lesson(J) { this.plate(null); this.buttons(null); this.pad.show(null); this.calls(null); this.prompt(null); this.move.hidden = true; this.layer.querySelectorAll('.stamp,.lesson,.call,.turn').forEach((e) => e.remove()); this.layer.appendChild(el(`<div class="lesson ${J.good === null ? '' : J.good ? 'ok' : 'no'}"><b>${J.title}</b>${J.why || J.sub ? `<p>${J.why || J.sub}</p>` : ''}${J.runs ? `<em>${J.runs}점</em>` : ''}${J.stat ? `<div class="moved">${J.stat.map(([t, v, w]) => `<span><small>${t}</small><s>${w}</s><b class="${this.rose(t, v, w) ? 'up' : 'down'}">${v}</b></span>`).join('')}</div>` : ''}</div>`)); if (J.clutch) this.layer.lastElementChild.classList.add('clutch'); if (J.why) this.layer.lastElementChild.appendChild(el('<button class="quiet" data-a="skip">알겠어요<kbd>Space</kbd></button>')); }
+  // 숫자가 좋아졌나(평균자책점 같은 것은 낮을수록 좋음)
+  rose(t, v, w) { const d = parseFloat(v) - (parseFloat(w) || 0); return /평균자책|WHIP|FIP/.test(t) ? d <= 0 : d >= 0; }
+  // 내 타석이 시작될 때 지나가는 이름표
+  intro(o) { this.introEl?.remove(); this.introEl = this.root.appendChild(el(`<div class="intro ${o.clutch ? 'hot' : ''}" aria-live="polite"><em>${o.no}</em><div>${o.clutch ? '<small>승부처예요</small>' : badge(o.title) || `<small>${o.no}번 타자</small>`}<b>${esc(o.name)}</b><span>${o.say}</span></div></div>`)); setTimeout(() => this.introEl?.remove(), 3400); }
+  // 경기 중에 이룬 업적
+  won(L) { this.wonEl?.remove(); this.wonEl = this.root.appendChild(el(`<div class="won" role="status">${L.slice(0, 3).map((a) => `<div class="t${a.tier}">${medal(a.tier)}<p><small>${TIER[a.tier]} 업적</small><b>${a.t}</b>${a.title ? `<span>새 칭호 ‘${a.title}’</span>` : `<span>${a.s}</span>`}</p></div>`).join('')}</div>`)); setTimeout(() => this.wonEl?.remove(), 5200); }
   // ── 나 홀로 경기 ──
   // 점수판 아래에 붙는 타자 이름표: 누가 치는지, 무엇을 잘하고 못하는지, 오늘 어떻게 쳤는지, 지금 마운드에 누가 있는지
   plate(p) {
     this.plateEl?.remove(); this.plateEl = null; if (!p) return; const A = p.arm, foe = p.t === 'home' ? 'away' : 'home';
-    this.plateEl = this.top.firstElementChild.appendChild(el(`<div class="plate"><div class="who" style="--c:${T[p.t].c}"><em>${numOf(p.t, p.i)}</em><b>${nameOf(p.t, p.i)}</b><small>${p.no}번 타자${p.me ? ' · 내 선수' : ''}</small></div><p class="say">${traitOf(p.b)}${p.weak ? `<b>${p.weak}에 약해요</b>` : ''}</p>${p.log.length ? `<p class="log">${p.log.map((x) => `<i class="${/안타|루타|홈런/.test(x) ? 'hit' : ''}">${x}</i>`).join('')}</p>` : ''}<div class="mound"><small>${p.mine ? '상대 투수' : '우리 투수'}</small><b>${nameOf(foe, A.i)}</b>${p.mine ? `<span>${p.arms.map(pitchName).join(', ')}</span>` : this.fuel(A)}</div></div>`));
+    this.plateEl = this.top.firstElementChild.appendChild(el(`<div class="plate"><div class="who" style="--c:${T[p.t].c}"><em>${numOf(p.t, p.i)}</em><b>${nameOf(p.t, p.i)}</b><small>${p.no}번 타자${p.me ? ' · 내 선수' : ''}</small></div>${p.me && p.nums ? this.nums4(p) : `<p class="say">${traitOf(p.b)}${p.weak ? `<b>${p.weak}에 약해요</b>` : ''}</p>`}${p.log.length ? `<p class="log">${p.log.map((x) => `<i class="${/안타|루타|홈런/.test(x) ? 'hit' : ''}">${x}</i>`).join('')}</p>` : ''}<div class="mound"><small>${p.mine ? '상대 투수' : '우리 투수'}</small><b>${nameOf(foe, A.i)}</b>${p.mine ? `<span>${p.arms.map(pitchName).join(', ')}</span>` : this.fuel(A)}</div>${p.nums && !p.me ? `<div class="mynum">${this.nums4(p, p.mineName)}</div>` : ''}</div>`));
   }
+  nums4(p, name) { return `<button class="nums4" data-a="stats" aria-label="내 기록 자세히 보기">${name ? `<u>${esc(name)}</u>` : ''}${p.nums.map(([t, v]) => `<span><small>${t}</small><b>${v}</b></span>`).join('')}</button>`; }
   fuel(A) { return `<span class="fuel ${A.tired > 0.25 ? 'low' : ''}"><u>${A.line.n}개</u><i style="--v:${A.fuel.toFixed(3)}" aria-label="남은 힘 ${Math.round(A.fuel * 100)}%"></i></span>`; }
   // 던질 사람을 고르는 단추들
   pen(M) { return M.spare('home').map((i) => `<button data-a="arm" data-v="${i}"><em>${numOf('home', i)}</em><span><b>${nameOf('home', i)}</b><small>${STAFF.home[i].say}</small></span></button>`).join(''); }
@@ -105,8 +116,9 @@ export class Hud {
     this.panel = this.root.appendChild(el(`<div class="half solo car"><div class="hd"><h2>${k ? `${st.inning}회${st.half === 'top' ? '초' : '말'}` : '경기 끝'}</h2><p>${t}</p></div>${this.line(M)}<div class="mid"><h3>${k ? M.now() : ''}</h3><ol class="told">${L.length ? L.map((x) => `<li class="${x.k}"><b>${x.name}</b><span>${x.t}</span>${x.runs ? `<em>${x.me ? '내가 홈으로! ' : ''}${x.runs}점</em>` : ''}</li>`).join('') : `<li><span>${k === 'bat' ? '이번 공격의 첫 타자예요' : '아직 나온 타자가 없어요'}</span></li>`}</ol><h3>${k ? '오늘의 목표' : ''}</h3>${k ? `<p><b>${M.goal || ''}</b>${k === 'bat' ? `상대 투수 ${nameOf(foe, A.i)}<br>${A.arms.slice(0, M.level ? 4 : 3).map(pitchName).join(', ')}` : k === 'pitch' ? this.fuel(M.arm('home')) : ''}</p>` : ''}</div><button class="quiet" data-a="skip">${k ? '바로 시작' : '결과 보기'}<kbd>Space</kbd></button></div>`)); this.bug.hidden = true; this.menuB.hidden = false;
   }
   careerCard(r, M) {
-    const m = r.me, S = r.arm ? [['던진 이닝', outsKo(m.o)], ['내준 점수', `${m.r}점`], ['삼진', `${m.k}개`], ['맞은 안타', `${m.h}개`], ['볼넷', `${m.bb}개`], ...(m.w ? [['승리 투수', '1승']] : m.sv ? [['세이브', '1개']] : [])] : [['타석', `${m.ab}타수 ${m.h}안타`], ['홈런', `${m.hr}개`], ['타점', `${m.rbi}개`], ['득점', `${m.r}점`], ['볼넷', `${m.bb}개`], ['도루', `${m.sb}개`], ['잡은 아웃', `${m.outs}개`]];
-    this.panel = this.root.appendChild(el(`<div class="res box"><div class="in"><h2>${r.title}</h2>${this.line(M)}<div class="goal ${r.got ? 'ok' : ''}"><small>오늘의 목표</small><b>${M.goal || ''}</b><em>${r.got ? '이뤘어요' : '다음 기회에'}</em></div>${r.why ? `<p class="why">${r.why}</p>` : ''}<table class="my">${S.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table></div><div class="foot"><button class="big" data-a="quit">계속하기<kbd>Enter</kbd></button></div></div>`));
+    this.wonEl?.remove(); this.introEl?.remove();
+    const m = r.me, S = r.arm ? [['이닝', outsKo(m.o).replace('이닝', '')], ['실점', m.r], ['삼진', m.k], ['안타', m.h], ['볼넷', m.bb], ...(m.w ? [['승리', 1]] : m.sv ? [['세이브', 1]] : [])] : [['타수', m.ab], ['안타', m.h], ['홈런', m.hr], ['타점', m.rbi], ['득점', m.r], ['볼넷', m.bb], ['도루', m.sb], ['잡은 아웃', m.outs]];
+    this.panel = this.root.appendChild(el(`<div class="res box car"><div class="in"><h2>${r.title}</h2>${this.line(M)}<div class="paper g${r.grade}"><em aria-label="오늘의 평점">${r.grade}</em><div><small>내일 아침 신문</small><b>${esc(r.head)}</b></div></div>${r.ach?.length ? `<div class="got">${r.ach.map((x) => `<span class="t${x.tier}">${medal(x.tier)}<b>${x.t}</b></span>`).join('')}</div>` : ''}<div class="goal ${r.got ? 'ok' : ''}"><small>오늘의 목표</small><b>${M.goal || ''}</b><em>${r.got ? '이뤘어요' : '다음 기회에'}</em></div>${r.why ? `<p class="why">${r.why}</p>` : ''}<div class="cells">${S.map(([a, b]) => `<div class="${b && b !== '0' && !/타수|실점|이닝/.test(a) && !(r.arm && /안타|볼넷/.test(a)) ? 'on' : ''}"><small>${a}</small><b>${b}</b></div>`).join('')}</div><div class="moved wide">${r.nums.map(([t, v], i) => { const w = r.was[i][1]; return `<span><small>${t}</small>${w === v || w === '-' ? '' : `<s>${w}</s>`}<b class="${w === v || w === '-' ? '' : this.rose(t, v, w) ? 'up' : 'down'}">${v}</b></span>`; }).join('')}</div>${r.fans ? `<p class="fans">새로운 팬 <b>+${r.fans.toLocaleString()}명</b></p>` : ''}</div><div class="foot"><button class="big" data-a="quit">계속하기<kbd>Enter</kbd></button></div></div>`));
   }
   // 끝난 뒤 기록지: 회마다 낸 점수, 오늘의 선수, 타자와 투수의 기록
   soloCard(r, M) {

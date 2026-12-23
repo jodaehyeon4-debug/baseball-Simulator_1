@@ -19,7 +19,7 @@ const LEFTY = [2, 4, 7], gauss = (r) => Math.sqrt(-2 * Math.log(r() + 1e-9)) * M
 // 규칙 엔진은 9회부터 승부가 나면 회를 넘기지 않고 '경기 끝'으로 표시함. 경기를 끝낼지는 여기서 정하므로(짧은 경기, 연장전) 세 번째 아웃이면 늘 다음 공격으로 넘김
 const roll = (s) => (s.over && s.outs >= 3 ? { ...s, outs: 0, balls: 0, strikes: 0, bases: [false, false, false], half: s.half === 'top' ? 'bottom' : 'top', inning: s.inning + (s.half === 'top' ? 0 : 1) } : s);
 // 플레이가 끝났을 때 그 주자가 있는 베이스(0: 아직 타석, 4: 홈)
-const spot = (P, r) => (P.dead === 'home_run' ? 4 : P.dead === 'ground_rule_double' ? Math.min(4, r.k + 2) : r.done ? 4 : Math.max(r.touched, P.awarded?.[r.id] || 0));
+const spot = (P, r) => (P.dead === 'foul' ? r.k : P.dead === 'home_run' ? 4 : P.dead === 'ground_rule_double' ? Math.min(4, r.k + 2) : r.done ? 4 : Math.max(r.touched, P.awarded?.[r.id] || 0));
 // 삼진·볼넷의 비율과 타구 세기(m/s). 상대는 난이도에 따라 세지고, 우리 팀은 조금 더 잘 침
 export const FOE = [{ k: 0.21, bb: 0.06, v: 36.6 }, { k: 0.165, bb: 0.08, v: 38.2 }, { k: 0.14, bb: 0.09, v: 39.2 }], OURS = { k: 0.13, bb: 0.09, v: 39.2 };
 
@@ -159,7 +159,7 @@ export class Match {
 
   // 경기가 끝난 뒤의 기록지
   result() {
-    const m = this.my, { away, home } = this.st.score, win = this.res === 'win' || this.res === 'walkoff', good = m.h * 1.5 + m.bb + m.outs + m.sb + m.hr, stars = win ? (good >= 4 ? 3 : 2) : good >= 5 ? 2 : 1, title = { win: '이겼어요!', walkoff: '끝내기 승리!', lose: '아쉽게 졌어요', tie: '비겼어요' }[this.res];
+    const m = this.my, { away, home } = this.st.score, win = this.res === 'win' || this.res === 'walkoff', good = m.h * 1.5 + m.bb + m.outs + m.sb + m.hr, stars = win ? (good >= 4 ? 3 : 2) : good >= 5 ? 2 : 1, title = { win: '이겼어요!', walkoff: '끝내기 승리!', lose: Math.abs(home - away) > 3 ? '오늘은 졌어요' : '아쉽게 졌어요', tie: '비겼어요' }[this.res];
     const why = this.res === 'walkoff' ? '마지막 공격에서 앞서는 점수를 내면 남은 아웃과 상관없이 <b>그 자리에서 경기가 끝나요.</b> 이것이 끝내기예요.' : this.noLast ? `${this.N}회초가 끝났을 때 우리 팀이 이기고 있어서 <b>${this.N}회말 공격은 하지 않아요.</b> 이미 이긴 경기이기 때문이에요.` : this.res === 'tie' ? '연습 경기라서 연장전 없이 <b>비긴 것으로</b> 마쳤어요. 진짜 경기에서는 연장전을 해요.' : this.best ? `오늘 가장 좋았던 장면은 <b>‘${this.best.title}’</b>이에요.` : '공이 오기 전에 <b>어디로 던질지 먼저</b> 생각해 두면 더 잘할 수 있어요.';
     return { match: true, ok: win, stars, res: this.res, title, score: { away, home }, line: this.runs, hits: this.hits, why, my: m, pos: POS[this.pos], learn: this.learn[this.learn.length - 1] || null, best: this.best };
   }

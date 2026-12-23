@@ -30,13 +30,13 @@ export const MatchFlow = {
   // 지금 화면 자리를 적어 둠: 여기서부터 내 눈으로 날아 들어감
   keepCam() { const c = this.S.cam, L = (this.last ||= { p: c.position.clone(), q: c.quaternion.clone(), f: c.fov }); L.p.copy(c.position); L.q.copy(c.quaternion); L.f = c.fov; },
   mineStart(s) {
-    const cut = this.M.solo && this.mode === 'verdict'; this.fast = false; this.top = s; this.all = [s]; this.at = 0; this.balls = 0; this.got = []; this.hist = []; this.next = null; this.sit = s; this.bag = []; this.seen = []; this.log_ = []; this.hud.clear(); this.dive = cut ? 1 : 0; this.from = null; this.reset(); this.hud.wire([]); this.begin(); if (cut) { this.eye.fresh = true; this.over_.reset(true); this.hud.blink(); } if (!this.M.solo) this.hud.turn(s, this.M);
+    const cut = this.M.solo && this.mode === 'verdict'; this.fast = false; this.top = s; this.all = [s]; this.at = 0; this.balls = 0; this.got = []; this.hist = []; this.next = null; this.sit = s; this.bag = []; this.seen = []; this.log_ = []; this.hud.clear(); this.dive = cut ? 1 : 0; this.from = null; this.reset(); this.hud.wire([]); this.begin(); if (cut) { this.eye.fresh = true; this.over_.reset(true); this.hud.blink(); } if (!this.M.solo) this.hud.turn(s, this.M); else if (s.intro) { this.hud.intro(s.intro); if (s.intro.clutch) this.snd?.play('half'); }
   },
   // 내 플레이가 끝남
   mineDone(P) {
     const J = this.M.after(P, this); this.wire = []; if (J.res) { this.res = J.res; this.mode = 'verdict'; this.vt = 0.75; this.hud.clear(true); this.hud.banner('비디오 판독', '', 'note'); this.snd?.play('half'); this.then = () => { this.playback(); this.after_ = () => { const D = this.dir, c = (v) => [v.x, -v.z, v.y]; this.tv = { p: c(D.p), l: c(D.l), f: D.f }; this.hud.clear(true); this.tellMine(J); }; }; return; } this.tellMine(J);
   },
-  tellMine(J) { this.mode = 'verdict'; this.vt = J.vt ?? (J.why ? 4.6 : 1.9); this.vt0 = this.clock; J.show?.(this.play, this); this.late = J.calm || this.react(J.good) ? null : J.good ?? null; this.hud.score(J.state0.half === J.state.half ? J.state : { ...J.state0, outs: 3, bases: [0, 0, 0], score: J.state.score }); this.hud.lesson(J); this.snd?.play(J.good === null ? 'tick' : J.good ? 'good' : 'bad'); },
+  tellMine(J) { this.mode = 'verdict'; this.vt = J.vt ?? (J.why ? 4.6 : 1.9); this.vt0 = this.clock; J.show?.(this.play, this); this.late = J.calm || this.react(J.good) ? null : J.good ?? null; this.hud.score(J.state0.half === J.state.half ? J.state : { ...J.state0, outs: 3, bases: [0, 0, 0], score: J.state.score }); this.hud.lesson(J); this.snd?.play(J.ach?.length ? 'win' : J.good === null ? 'tick' : J.good ? 'good' : 'bad'); if (J.ach?.length) this.hud.won(J.ach); },
   // 나 홀로 경기에서 투수를 바꾸거나(선수 번호) 이번 이닝을 컴퓨터에게 맡김('hand'). 공이 움직이는 중이면 그 공이 끝난 다음에 함.
   // 볼카운트는 그대로 두고 새 투수로 이어 감
   relieve(v) {
