@@ -50,7 +50,7 @@ export class Game {
 
   // ── 손짓 ──
   key(c) {
-    const m = this.mode; if (m === 'brief') { if (c === 'Enter' || c === 'Space') this.act('start'); return; } if (m === 'ticker') { if (c === 'Enter' || c === 'Space') this.skipTicker(); else if (c === 'Escape') this.act('pause'); return; } if (m === 'result') { if (c === 'Enter') this.act('next'); if (c === 'KeyR') this.act('again'); return; } if (m === 'replay' || m === 'verdict') { if (c === 'Enter' || c === 'Space' || c === 'Escape') this.act('skip'); return; } if (c === 'Escape') return this.act('pause'); if (c === 'KeyV') return this.act('view'); if (m === 'idle') return; const r = this.role?.key?.(this, c); if (r) this.act(...r);
+    const m = this.mode; if (m === 'brief') { if (c === 'Enter' || c === 'Space') this.act('start'); return; } if (m === 'ticker') { if (c === 'Enter' || c === 'Space') this.skipTicker(); else if (c === 'Escape') this.act('pause'); return; } if (m === 'result') { if (c === 'Enter') this.act('next'); if (c === 'KeyR') this.act('again'); return; } if (m === 'replay' || m === 'verdict') { if (c === 'Escape' && m === 'verdict') this.act('pause'); else if (c === 'Enter' || c === 'Space' || c === 'Escape') this.act('skip'); return; } if (c === 'Escape') return this.act('pause'); if (c === 'KeyV') return this.act('view'); if (m === 'idle') return; const r = this.role?.key?.(this, c); if (r) this.act(...r);
   }
   act(a, v) {
     if (a === 'opt' && this.mode === 'brief') return this.onAct?.(a, v);
