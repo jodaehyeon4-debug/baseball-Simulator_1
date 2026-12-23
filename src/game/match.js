@@ -16,10 +16,15 @@ export const POS = { 1: '투수', 2: '포수', 3: '1루수', 4: '2루수', 5: '3
 const ORDER = [7, 3, 5, 2, 6, 4, 8, 1, 0];
 export const orderFor = (pos) => [pos - 1, ...ORDER.filter((i) => i !== pos - 1)];
 const LEFTY = [2, 4, 7], gauss = (r) => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(6.2832 * r()), pick = (L, r) => L[Math.floor(r() * L.length)], clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+// 규칙 엔진은 9회부터 승부가 나면 회를 넘기지 않고 '경기 끝'으로 표시함. 경기를 끝낼지는 여기서 정하므로(짧은 경기, 연장전) 세 번째 아웃이면 늘 다음 공격으로 넘김
+const roll = (s) => (s.over && s.outs >= 3 ? { ...s, outs: 0, balls: 0, strikes: 0, bases: [false, false, false], half: s.half === 'top' ? 'bottom' : 'top', inning: s.inning + (s.half === 'top' ? 0 : 1) } : s);
 // 플레이가 끝났을 때 그 주자가 있는 베이스(0: 아직 타석, 4: 홈)
 const spot = (P, r) => (P.dead === 'home_run' ? 4 : P.dead === 'ground_rule_double' ? Math.min(4, r.k + 2) : r.done ? 4 : Math.max(r.touched, P.awarded?.[r.id] || 0));
 // 삼진·볼넷의 비율과 타구 세기(m/s). 상대는 난이도에 따라 세지고, 우리 팀은 조금 더 잘 침
-const FOE = [{ k: 0.21, bb: 0.06, v: 36.6 }, { k: 0.165, bb: 0.08, v: 38.2 }, { k: 0.14, bb: 0.09, v: 39.2 }], OURS = { k: 0.13, bb: 0.09, v: 39.2 };
+export const FOE = [{ k: 0.21, bb: 0.06, v: 36.6 }, { k: 0.165, bb: 0.08, v: 38.2 }, { k: 0.14, bb: 0.09, v: 39.2 }], OURS = { k: 0.13, bb: 0.09, v: 39.2 };
+
+// 어떤 공을 칠지: 어려움에는 흰 창이 보이지 않음
+export const eyeOf = (lv) => `${lv < 2 ? '흰 창 안으로' : '존에'} 들어오는 공만 휘둘러요`;
 
 export class Match {
   // auto: 나 없이 컴퓨터끼리 하는 경기(첫 화면의 배경)
@@ -83,18 +88,18 @@ export class Match {
 
   // 플레이의 결과를 경기에 옮겨 적음: 점수, 아웃, 누가 어느 베이스에 있는지, 다음 타자
   settle(P) {
-    if (this.set?.P === P) return this.set.x; const a = this.st, side = this.off, s = P.result.state, C = this.cast(), on = [null, null, null], runs = Math.max(0, s.score[side] - a.score[side]), B_ = P.runner('B'), home = []; let over = false;
+    if (this.set?.P === P) return this.set.x; const a = this.st, side = this.off, s = roll(P.result.state), C = this.cast(), on = [null, null, null], runs = Math.max(0, s.score[side] - a.score[side]), B_ = P.runner('B'), home = []; let over = false;
     for (const r of P.R) { const w = r.out ? -1 : spot(P, r); if (r.id === 'B') { if (w === 0) continue; over = true; } if (w >= 4) home.push(C[r.id]); else if (w > 0) on[w - 1] = C[r.id]; } for (const i of home.slice(0, runs)) if (side === 'home' && i === this.idx) this.my.run++;
-    const hit = P.batted && P.dead !== 'foul' && !B_.out && over && !P.log.some((e) => e.k === 'out' && e.how === 'force') && !P.log.some((e) => e.k === 'drop'); if (hit) this.hits[side]++;
+    const stretch = B_.out && B_.touched >= 1 && !P.flyCaught && P.log.some((e) => e.k === 'out' && e.who === 'B' && e.base > 1), hit = P.batted && P.dead !== 'foul' && (!B_.out || stretch) && over && !P.log.some((e) => e.k === 'out' && e.how === 'force') && !P.log.some((e) => e.k === 'drop'); if (hit) this.hits[side]++;
     const L = this.runs[side]; L[a.inning - 1] = (L[a.inning - 1] || 0) + runs; if (over) this.at[side]++; const flip = s.half !== a.half; this.st = { ...s, bases: [...s.bases], over: false, result: null, ...(over || flip ? { balls: 0, strikes: 0 } : {}) }; this.on = flip ? [null, null, null] : on.map((v, i) => (s.bases[i] ? v ?? this.ord[side][(this.at[side] + 6 - i) % 9] : null));
     if (flip) { this.turn = { half: this.st.half, inning: this.st.inning }; this.due = clamp(this.due, 0.1, 0.6); const t = this.st.half === 'top' ? 'away' : 'home'; if (this.st.inning <= this.N) this.runs[t][this.st.inning - 1] ||= 0; }
-    const { away, home: h } = this.st.score, n = this.st.inning; if (n === this.N && this.st.half === 'bottom' && h > away) this.finish(flip ? 'win' : 'walkoff'); else if (n > this.N) this.finish(h > away ? 'win' : h < away ? 'lose' : 'tie'); const x = { runs, hit, over, flip }; this.set = { P, x }; return x;
+    const { away, home: h } = this.st.score, n = this.st.inning; if (n === this.N && this.st.half === 'bottom' && h > away) this.finish(flip ? 'win' : 'walkoff'); else if (n > this.N) this.finish(h > away ? 'win' : h < away ? 'lose' : 'tie'); const x = { runs, hit, over, flip, home: home.slice(0, runs) }; this.set = { P, x }; return x;
   }
   finish(k) { this.done = true; this.res = k; this.turn = null; if (k === 'win' && this.st.half === 'bottom') { this.runs.home[this.N - 1] = null; this.noLast = true; } this.runs.away.length = Math.min(this.N, this.runs.away.length); this.runs.home.length = Math.min(this.N, this.runs.home.length); }
 
   // ── 내 차례 ──
   now() { const b = this.st.bases, o = ['노아웃', '원아웃', '투아웃'][this.st.outs], L = [1, 2, 3].filter((k) => b[k - 1]); return `${o}, ${L.length === 3 ? '만루' : L.length ? '주자 ' + L.map((k) => k + '루').join('·') : '주자 없음'}`; }
-  batting() { const s = this.sit({ user: { R: 'B', bat: true }, tag: '내 타석', goal: `${this.now()}. 창 안으로 오는 공만 휘둘러요`, flow: (P, g) => this.on_(P, keepBatting(P, g)) }); s.pitch = nextPitch({ seed: s.seed }, 0, s.state, this.level); return s; }
+  batting() { const s = this.sit({ user: { R: 'B', bat: true }, tag: '내 타석', goal: `${this.now()}. ${eyeOf(this.level)}`, flow: (P, g) => this.on_(P, keepBatting(P, g)) }); s.pitch = nextPitch({ seed: s.seed }, 0, s.state, this.level); return s; }
   pitching() { return this.sit({ user: { F: 1, pitch: true }, tag: '투수', goal: this.now(), pitch: { type: 'four', to: [0.02, 0.7] }, wait: 0.35, ...this.runner1(), flow: (P, g) => { if (P.pick || P.log.some((e) => e.k === 'steal')) this.wary++; const n = batterEnd(P) ? null : this.on_(P, keepPitching(P, g)); return n && { ...n, ...this.runner1() }; } }); }
   // 내가 투수일 때 1루 주자가 하는 일: 공 하나마다 뛸지 말지 다시 정함. 뛸 생각이면 베이스에서 더 멀리 나오므로 1루를 보면 알 수 있음
   runner1() {

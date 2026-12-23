@@ -18,7 +18,7 @@ export class Cast {
   // o: { order: 타자의 번호, cast: { B, R1, R2, R3 } 명단의 번호 }
   bind(play, o = {}) {
     for (const a of this.on) { a.show(false); a.a.hideHead(false); a.a.fade(1); a.look(null); a.glove(null); } this.on = []; this.play = play; this.map = new Map(); this.o = o; const def = play.state.half === 'top' ? 'home' : 'away', off = def === 'home' ? 'away' : 'home'; this.def = def; this.off = off;
-    for (const n in play.F) this.attach(play.F[n], this.actor('F' + n, def, OUT[n] || 'fielder', +n - 1), { kind: 'F', no: +n });
+    for (const n in play.F) this.attach(play.F[n], this.actor('F' + n, def, OUT[n] || 'fielder', n === '1' ? o.cast?.P ?? 0 : +n - 1), { kind: 'F', no: +n });
     const ord = o.order ?? 3; for (const r of play.R) this.attach(r.b, this.actor('R' + r.k, off, r.id === 'B' ? 'batter' : 'runner', o.cast?.[r.id] ?? (ord + 9 - r.k) % 9), { kind: 'R', r });
     for (const k in play.U) this.attach(play.U[k], this.actor('U' + k, 'ump', play.U[k].outfit, +k), { kind: 'U', k: +k }); this.clearBats(); return this;
   }

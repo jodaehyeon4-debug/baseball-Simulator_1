@@ -5,6 +5,7 @@ import { Input } from '../game/input.js';
 import { ALL, deal } from '../game/sits/index.js';
 import { Match } from '../game/match.js';
 import { UmpMatch } from '../game/umpmatch.js';
+import { SoloMatch } from '../game/solo.js';
 import { Hud } from './hud.js';
 import { Store } from './store.js';
 import { App } from './app.js';
@@ -24,8 +25,8 @@ async function start() {
   hud.touch(input.touch); addEventListener('pointerdown', (e) => hud.touch(input.touch = e.pointerType !== 'mouse'), true);          // 손가락으로 만지는 기기에서는 자판 표시를 숨기고 손가락 안내를 보여 줌
   // 화면 설정: 기기에 맞는 그림 크기를 스스로 찾고, 찾은 것을 다음에도 씀
   const tune = (look) => { if (fix) return fit(); const f = store.d.fit, L = rungsFor(look, devicePixelRatio || 1); pace = new Pace({ rungs: L, at: f?.look === look ? f.i : 0, set: (r, i) => { scale = r.s; stage.lite(r.lite); fit(); if (pace) { store.d.fit = { look, i }; store.save(); } } }); }; tune(look); app.onLook = (v) => { if (v !== app.look0) { app.look0 = v; tune(v); } }; app.look0 = look; if (q.has('lv')) game.level = +q.get('lv');
-  // 주소로 바로 들어가기: ?s=상황 이름, ?match=수비 번호(0은 심판)
-  const seed = q.has('seed') ? +q.get('seed') : undefined; if (q.has('match')) { app.run = { match: true, from: { s: 'home', a: {} } }; app.enter(); app.run.ump = q.get('match') === '0'; game.startMatch(app.run.ump ? new UmpMatch({ level: game.level, seed }) : new Match({ pos: +q.get('match') || 6, level: game.level, seed })); } else if (q.has('s')) { const s = ALL.find((x) => x.id === q.get('s')) || ALL[0]; app.scr = 'home'; app.run = { id: s.id, L: [s.id], from: { s: 'home', a: {} } }; app.enter(); game.load(deal(s, { seed, level: game.level })); } else app.show(q.get('go') || 'home');
+  // 주소로 바로 들어가기: ?s=상황 이름, ?match=수비 번호(0은 심판), ?solo=이닝 수
+  const seed = q.has('seed') ? +q.get('seed') : undefined; if (q.has('solo')) { app.scr = 'home'; app.solo(new SoloMatch({ innings: +q.get('solo') || 9, me: store.me.pos, level: game.level, seed })); } else if (q.has('match')) { app.run = { match: true, from: { s: 'home', a: {} } }; app.enter(); app.run.ump = q.get('match') === '0'; game.startMatch(app.run.ump ? new UmpMatch({ level: game.level, seed }) : new Match({ pos: +q.get('match') || 6, level: game.level, seed })); } else if (q.has('s')) { const s = ALL.find((x) => x.id === q.get('s')) || ALL[0]; app.scr = 'home'; app.run = { id: s.id, L: [s.id], from: { s: 'home', a: {} } }; app.enter(); game.load(deal(s, { seed, level: game.level })); } else app.show(q.get('go') || 'home');
   const t0 = performance.now(); await stage.warm(); if (test) window.warmMs = performance.now() - t0;
   if (test) { Object.assign(window, { game, stage, hud, app, store, sound, SITS: ALL }); document.body.classList.add('test'); load.remove(); window.ready = true; return; }
   let last = performance.now(); const loop = (t) => { requestAnimationFrame(loop); const dt = (t - last) / 1000; last = t; try { app.frame(dt); } catch (e) { app.trouble(e); } if (!document.hidden) pace?.frame(dt); }; requestAnimationFrame(loop); requestAnimationFrame(() => requestAnimationFrame(() => { load.classList.add('done'); setTimeout(() => load.remove(), 600); }));

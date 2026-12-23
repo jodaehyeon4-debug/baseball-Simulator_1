@@ -30,6 +30,7 @@ export const foulHit = (r) => (r() < 0.55 ? { speed: 27 + r() * 9, angle: 38 + r
 export const Pitching = {
   // p: { type, to: [가로(1루 쪽 +), 높이], form, kmh, left, swing: { clip, hit } | { clip, miss: true }, hbp, pass: { dx, sp, lost(포수가 공을 찾는 시간) }, steal: [1, 2], jump }
   pitch(p = {}) {
+    p = { left: !!this.o.lefty?.[1], ...p }; if (p.left === undefined) p.left = !!this.o.lefty?.[1];
     const P = PITCHES[p.type || 'four'], b = this.F[1], form = p.form || this.o.form || 'Pitch_A', m = MOVE[form]; this.p = { type: 'four', to: [0, 0.8], form, ...p }; this.phase = 'windup'; if (p.hbp && this.batter) this.p.to = [this.bodySide() * Math.max(0.6, Math.abs(this.p.to[0])), clamp(this.p.to[1], 0.55, 1.35)]; b.left = !!p.left;
     b.play(form, { hold: true, keep: false, blend: 0.3 }); b.vx = b.vy = 0; this.windT = this.t; this.relT = this.t + m.release;
     const from = b.at(m.hand), to = [...uv(p.u ?? 0.30, this.p.to[0]), this.p.to[1]], kmh = p.kmh || P.kmh + (FORM[form]?.kmh || 0), a = aimWithSpin(from, to, (kmh / 3.6) * 1.045, spinFor(this.p.type, p.left, form)); this.pt = { from, to, ...a, kmh }; this.contactT = this.relT + a.T; this.wobble();
@@ -131,7 +132,7 @@ export const Pitching = {
   },
   hitBatter() {
     this.hbp = true; if (this.batter) this.batter.b.base = 'Rest'; const v = this.vel(this.t - 0.02), q = this.ballAt(); this.live(simulate(q, [-v[0] * 0.10, -v[1] * 0.10, 1.4], { maxT: 6 })); this.ball.loose = true; this.landed = true; this.truth = { ...this.judgePitch(), zone: false, swung: this.swung };
-    this.kind = this.swung ? 'strike' : 'hbp'; this.say(this.kind, { hbp: true, swung: this.swung }); this.dead = this.kind === 'hbp' ? 'hbp' : 'dead_strike'; if (this.dead === 'hbp') this.award({ B: 1 }, 1.9); this.endAt = this.t + (this.dead === 'hbp' ? 5.0 : 2.2);
+    this.kind = this.swung ? 'strike' : 'hbp'; this.say(this.kind, { hbp: true, swung: this.swung }); this.dead = this.kind === 'hbp' ? 'hbp' : 'dead_strike'; if (this.dead === 'hbp') this.award({ B: 1 }, 1.9); this.endAt = this.t + (this.dead === 'hbp' ? (this.o.brisk ? 3.6 : 5.0) : 2.2);
   },
   // 볼데드 뒤 안전하게 걸어가는 베이스. 밀리는 주자는 저절로 함께 감. to: { B: 1, R1: 2 … }
   award(to, wait = 0.5, jog = 0.42) {
@@ -143,9 +144,11 @@ export const Pitching = {
     if (this.kind) return; const st = this.state, T = this.truth || (this.truth = this.judgePitch()), kind = T.swung || T.zone ? 'strike' : 'ball', third = kind === 'strike' && st.strikes === 2, walk = kind === 'ball' && st.balls === 3, d3 = third && !caught && (!st.bases[0] || st.outs === 2); this.kind = kind; this.d3 = d3; this.uncaught = !caught;
     this.say(kind, { ...T, third, walk, d3, caught }); const B_ = this.batter;
     if (third && !d3 && B_) this.out('B', 'strikeout', 2);
-    if (walk && !this.R.some((r) => r.steal)) { this.award({ B: 1 }, 0.7); this.endAt = this.t + 3.4; return; }
+    // 볼넷에서 뛰던 주자: 밀려서 가는 주자는 태그와 상관없이 다음 베이스를 얻음. 1루가 빈 채 2루에서 뛴 주자만 태그로 잡을 수 있음
+    const free = this.R.some((r) => r.steal && !r.out && [...Array(r.k - 1)].some((_, i) => !st.bases[i])); if (walk && free) { this.awarded = { B: 1 }; Object.assign(B_, { jog: 0.42, walkAt: this.t + 0.7, walkTo: 1 }); this.later(3.4, () => { this.endAt ??= this.t; }); }
+    if (walk && !free) { this.award({ B: 1 }, 0.7); this.endAt = this.t + (this.o.brisk ? 2.2 : 3.4); return; }
     const moving = d3 || !caught || this.R.some((r) => r.k && !r.out && !r.done && r.aim > r.k * B + 6);
-    if (!moving || this.outs >= 3) { this.endAt = this.t + (third ? 2.0 : 1.35); for (const r of this.R) if (r.k) r.aim = Math.min(r.aim, r.k * B); return; }
+    if (!moving || this.outs >= 3) { this.endAt = this.t + (this.o.brisk ? (third ? 1.45 : 0.8) : third ? 2.0 : 1.35); for (const r of this.R) if (r.k) r.aim = Math.min(r.aim, r.k * B); return; }
     this.phase = 'live'; this.noBat = true; this.hitT = this.t; this.fair = 'live'; for (const n in this.F) { const f = this.F[n]; f.readyAt = Math.max(f.readyAt || 0, this.t + (n === '2' ? 0.12 + (this.p.pass?.lost || 0) : 0.2)); if (n !== '2') f.grab = null; } this.F[2].base = 'Ready'; this.F[2].shiftTo = null;
     if (d3 && B_) { this.batRun = true; B_.box = false; B_.goT = this.t + 0.45; B_.aim = B + 5; B_.through = true; if (this.user.R === 'B') B_.aim = 0; }
     if (!caught) this.assign(); else { this.F[2].job = null; for (const k of [1, 2, 3]) { const f = this.F[this.cov[k]]; if (f) f.job = { k: 'base', base: k }; } } this.runnersThink(true);
@@ -168,6 +171,7 @@ export const Pitching = {
   pitchResult() {
     const st = this.state, k = this.kind; if (this.pick || k === 'fake') { const s = R.resolvePlay(st, this.ev), over = s.state.half !== st.half; if (!over) { s.state.balls = st.balls; s.state.strikes = st.strikes; } return { ...s, call: k === 'fake' ? 'fake' : 'pickoff' }; }
     if (this.dead === 'hbp') { const a = R.applyPitch(st, 'hbp'); return { ...a, runs: this.runsOf(st, a.state), call: 'hbp' }; }
+    if (this.noBat && this.awarded?.B) return { ...R.resolvePlay(st, [...this.ev, { t: this.t, type: 'reach', who: 'B', base: 1 }]), call: 'walk' };
     if (!this.noBat || k === 'ball' && st.balls === 3) { const a = R.applyPitch(st, k, { thirdStrikeCaught: !this.uncaught || !this.d3 }); return { ...a, runs: this.runsOf(st, a.state), call: a.result }; }
     const s = R.resolvePlay(st, this.ev), over = s.state.half !== st.half || s.state.outs >= 3, third = k === 'strike' && st.strikes === 2; if (!over && !third) { s.state.balls = st.balls + (k === 'ball' ? 1 : 0); s.state.strikes = st.strikes + (k === 'strike' ? 1 : 0); } return { ...s, call: this.d3 ? 'dropped_third_strike' : third ? 'strikeout' : k };
   },

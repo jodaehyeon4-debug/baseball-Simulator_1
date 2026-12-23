@@ -10,7 +10,7 @@ const RULE = {
   d3: { name: '낫아웃', text: '세 번째 스트라이크를 포수가 잡지 못하고 놓치면 타자는 아직 아웃이 아니에요. 1루가 비어 있을 때, 또는 투아웃일 때는 1루로 뛸 수 있어요. 노아웃이나 원아웃에 1루에 주자가 있으면 뛸 수 없고 바로 아웃이에요.' },
   count: { name: '볼카운트', text: '홈플레이트 위, 무릎과 가슴 사이를 지나면 스트라이크, 벗어나면 볼이에요. 볼 네 개면 1루로 걸어 나가고(볼넷), 스트라이크 세 개면 아웃(삼진)이에요. 파울은 투 스트라이크까지만 스트라이크로 세요.' },
 };
-const EASE = { early: '조금 빨랐어요', late: '조금 늦었어요', aim: '공에서 벗어났어요', under: '공 아래를 휘둘렀어요', over: '공 위를 휘둘렀어요' };
+export const EASE = { early: '조금 빨랐어요', late: '조금 늦었어요', aim: '공에서 벗어났어요', under: '공 아래를 휘둘렀어요', over: '공 위를 휘둘렀어요' };
 const hw = 0.2525, inZone = (r, m = 0.05) => [(r() - 0.5) * 2 * (hw - m), 0.5 + m + r() * (0.55 - 2 * m)], outZone = (r, a = 0.09, b = 0.24) => { const k = a + (b - a) * r(), q = Math.floor(r() * 4); return q === 0 ? [hw + k, 0.6 + r() * 0.4] : q === 1 ? [-hw - k, 0.6 + r() * 0.4] : q === 2 ? [(r() - 0.5) * 0.3, 1.09 + k] : [(r() - 0.5) * 0.3, 0.46 - k]; };
 const TY = [['four', 'four', 'change'], ['four', 'four', 'slider', 'change', 'curve'], ['four', 'two', 'slider', 'curve', 'split', 'cutter', 'change']];
 // 다음에 던질 공. 볼이 많으면 존으로, 스트라이크가 많으면 벗어나게
@@ -34,7 +34,7 @@ export function judgeBat(P, g) {
 }
 export const BATTER = [
   { id: 'b-atbat', role: 'B', level: 1, tag: '타자', who: '타자가 되어', title: '내 타석, 볼카운트 싸움', state: st([0, 0, 0], 0), user: { R: 'B', bat: true }, rule: RULE.count, wait: 0.7,
-    text: '투수가 공을 던져요. 공이 <b>흰 창 안으로 들어오면 휘두르고, 벗어나면 참아요.</b> 볼 네 개면 걸어 나가고, 스트라이크 세 개면 아웃이에요.', goal: '창 안으로 오는 공만 휘둘러요',
+    text: '투수가 공을 던져요. 공이 <b>흰 창 안으로 들어오면 휘두르고, 벗어나면 참아요.</b> 볼 네 개면 걸어 나가고, 스트라이크 세 개면 아웃이에요.', goal: '흰 창 안으로 들어오는 공만 휘둘러요',
     deal(s, r) { return { pitch: { type: 'four', to: inZone(r, 0.08) } }; }, flow: keepBatting, judge: judgeBat },
   { id: 'b-bunt', role: 'B', level: 2, tag: '타자', who: '타자가 되어', title: '주자를 2루로 보내요', state: st([1, 0, 0], 0), user: { R: 'B', bat: true }, rule: RULE.bunt, wait: 0.7, bunt: true, pitchAt: (n, b, g) => { const r = rng(g.top.seed * 29 + n * 997); r(); return { type: 'four', to: inZone(r, 0.09), kmh: 138 }; },
     text: '노아웃에 1루 주자가 있어요. 감독이 <b>번트</b> 사인을 냈어요. 번트 단추를 눌러 자세를 잡고, 공이 오는 길에 방망이를 대요. 공을 살살 굴려야 주자가 2루에 갈 수 있어요.', goal: '번트 자세를 잡고 공을 기다려요',
