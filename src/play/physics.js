@@ -81,7 +81,7 @@ export function simulate(p0, v0, opts = {}) {
     const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
     flw = [0, 1].map(() => [0, 1, 2].map(() => ({ f: 2 * Math.PI * (2 + rnd() * 5), p: rnd() * 2 * Math.PI, a: 0.4 + rnd() * 0.6 })));
   }
-  let rollSurf = null, sx = 1e9, sy = 1e9;
+  let rollSurf = null, sx = 1e9, sy = 1e9, stuck = 0;
   const push = () => samples.push({ t, x: px, y: py, h: pz });
   const state = { t: 0, p: [0, 0, 0], v: [0, 0, 0], rolling: false, landed: false };
   push();
@@ -91,7 +91,7 @@ export function simulate(p0, v0, opts = {}) {
     let step = dt;
     if (!rolling) {
       airAccelInto(a, vx, vy, vz, wx, wy, wz);
-      if (flw) {
+      if (flw && !landed) {                              // 땅에 닿은 뒤로는 흔들리지 않음
         const sh = Math.hypot(vx, vy) || 1;
         const lx = -vy / sh, ly = vx / sh;            // 진행 방향의 옆(수평)
         let side = 0, upd = 0;
@@ -234,6 +234,9 @@ export function simulate(p0, v0, opts = {}) {
       }
     }
     t += step;
+    // 벽 밑에 끼어 시간이 흐르지 않는 공은 그 자리에 멈춘 것으로 봄(끝없이 돌지 않게)
+    if (step > 0) stuck = 0;
+    else if (++stuck > 12) { vx = vy = vz = 0; ev.settled = { t, x: px, y: py }; break; }
 
     if (stopWhen) {
       state.t = t; state.p[0] = px; state.p[1] = py; state.p[2] = pz; state.v[0] = vx; state.v[1] = vy; state.v[2] = vz;

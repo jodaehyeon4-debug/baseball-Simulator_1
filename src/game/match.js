@@ -1,7 +1,7 @@
 // 내 경기: 한 선수가 되어 3이닝을 뛴다. 내게 오는 공, 내 타석, 내 주루만 직접 하고 나머지는 중계 화면으로 빠르게 지나간다.
 // step()이 다음에 일어날 일을 하나씩 돌려주고, 내가 한 플레이가 끝나면 after()가 기록에 옮겨 적는다. 그림 없이도 돌아간다.
 import * as R from '../rules.js';
-import { rng, BASE_KO, backspin } from '../sim/base.js';
+import { rng, stir, BASE_KO, backspin } from '../sim/base.js';
 import { newPlay, HIT_AT, all, dealHitG, dealWithG, ghostG, runG } from './deal.js';
 import { before, catching, bunting } from './chances.js';
 import { judgeField } from './judge.js';
@@ -43,7 +43,7 @@ export class Match {
   cast() { return { B: this.batter, R1: this.on[0], R2: this.on[1], R3: this.on[2] }; }
   // 한 판에 함께 넘길 것: 상태, 투구, 누가 누구인지
   sit(x = {}) {
-    const r = this.r, b = this.batter, seed = this.seed + ++this.n * 101, me = this.mine && b === this.idx;
+    const r = this.r, b = this.batter, seed = stir(this.seed + ++this.n * 101), me = this.mine && b === this.idx;
     return { key: 'match-' + seed, seed, match: true, state: { ...this.st, bases: this.st.bases.map(Boolean) }, order: b, cast: this.cast(), lefty: me ? this.left : LEFTY.includes(b), clip: pick(['Swing_A', 'Swing_B', 'Swing_C'], r), pitch: { type: pick(['four', 'four', 'slider', 'change', 'curve'], r), to: [(r() - 0.5) * 0.3, 0.55 + r() * 0.35] }, wait: 0.6, lines: [this.runs.away.map((v) => v || 0), this.runs.home.map((v) => v || 0)], hits: [this.hits.away, this.hits.home], ...x };
   }
 
@@ -100,7 +100,7 @@ export class Match {
   // ── 내 차례 ──
   now() { const b = this.st.bases, o = ['노아웃', '원아웃', '투아웃'][this.st.outs], L = [1, 2, 3].filter((k) => b[k - 1]); return `${o}, ${L.length === 3 ? '만루' : L.length ? '주자 ' + L.map((k) => k + '루').join('·') : '주자 없음'}`; }
   batting() { const s = this.sit({ user: { R: 'B', bat: true }, tag: '내 타석', goal: `${this.now()}. ${eyeOf(this.level)}`, flow: (P, g) => this.on_(P, keepBatting(P, g)) }); s.pitch = nextPitch({ seed: s.seed }, 0, s.state, this.level); return s; }
-  pitching() { return this.sit({ user: { F: 1, pitch: true }, tag: '투수', goal: this.now(), pitch: { type: 'four', to: [0.02, 0.7] }, wait: 0.35, ...this.runner1(), flow: (P, g) => { if (P.pick || P.log.some((e) => e.k === 'steal')) this.wary++; const n = batterEnd(P) ? null : this.on_(P, keepPitching(P, g)); return n && { ...n, ...this.runner1() }; } }); }
+  pitching() { return this.sit({ user: { F: 1, pitch: true }, tag: '투수', goal: this.now(), pitch: { type: 'four', to: [0.02, 0.7] }, wait: 0.35, keen: 0.12, ...this.runner1(), flow: (P, g) => { if (P.pick || P.log.some((e) => e.k === 'steal')) this.wary++; const n = batterEnd(P) ? null : this.on_(P, keepPitching(P, g)); return n && { ...n, ...this.runner1() }; } }); }
   // 내가 투수일 때 1루 주자가 하는 일: 공 하나마다 뛸지 말지 다시 정함. 뛸 생각이면 베이스에서 더 멀리 나오므로 1루를 보면 알 수 있음
   runner1() {
     const r = this.r, i = this.on[0], can = i !== null && this.on[1] === null; if (!can) return { eye: false, steal: null, jump: undefined, bat: undefined, o: {} }; const quick = [3, 5, 6, 7].includes(i), go = r() < [0.13, 0.2, 0.26][this.level] * (quick ? 1.3 : 0.55) * (this.wary ? 0.45 : 1);

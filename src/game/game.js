@@ -7,7 +7,7 @@ import { Director } from './director.js';
 import { Marks } from '../gfx/marks.js';
 import { newPlay } from './deal.js';
 import { Tape } from '../sim/tape.js';
-import { BASE_KO } from '../sim/base.js';
+import { BASE_KO, stir } from '../sim/base.js';
 import { jo } from './why.js';
 import { Fielder } from './roles/fielder.js';
 import { Runner } from './roles/runner.js';
@@ -107,7 +107,7 @@ export class Game {
 
   // ── 끝: 다시 보기와 풀이 ──
   finish() {
-    const P = this.play, s = this.sit, n = s.flow?.(P, this); this.marks.clear(); if (n) { this.hist.push({ P, res: P.result }); this.next = { ...this.top, ...n, seed: this.top.seed + this.at + 1, key: this.top.key + '-' + (this.at + 1) }; this.mode = 'verdict'; this.vt = n.pause ?? 1.2; this.vt0 = this.clock; this.hud.between(P, n, this); (s.show || this.role?.show)?.call(this.role, P, this, n); this.tv = n.tv === false || P.batted && P.dead !== 'foul' ? null : this.role?.tv; if (this.tv) { this.S.cast.setMe(null); this.net(false); this.dir.cut = true; } return; } if (this.M) return this.mineDone(P); this.res = s.judge ? s.judge(P, this) : { ok: true, stars: 3, title: '끝', why: '' }; this.got.push(this.res); this.hud.tally(this); this.snd?.play(this.res.ok ? 'good' : 'bad'); if (!this.series) this.onResult?.(this.res, this.top);
+    const P = this.play, s = this.sit, n = s.flow?.(P, this); this.marks.clear(); if (n) { this.hist.push({ P, res: P.result }); this.next = { ...this.top, ...n, seed: stir(this.top.seed + this.at + 1), key: this.top.key + '-' + (this.at + 1) }; this.mode = 'verdict'; this.vt = n.pause ?? 1.2; this.vt0 = this.clock; this.hud.between(P, n, this); (s.show || this.role?.show)?.call(this.role, P, this, n); this.tv = n.tv === false || P.batted && P.dead !== 'foul' ? null : this.role?.tv; if (this.tv) { this.S.cast.setMe(null); this.net(false); this.dir.cut = true; } return; } if (this.M) return this.mineDone(P); this.res = s.judge ? s.judge(P, this) : { ok: true, stars: 3, title: '끝', why: '' }; this.got.push(this.res); this.hud.tally(this); this.snd?.play(this.res.ok ? 'good' : 'bad'); if (!this.series) this.onResult?.(this.res, this.top);
     if (s.quick) { this.mode = 'verdict'; this.vt = this.res.ok ? s.quick : s.quick + 0.9; this.hud.verdict(this.res); s.show?.(P, this, this.res); return; }
     if (!this.series && this.react(this.res.ok)) { this.mode = 'verdict'; this.vt = 1.75; this.hud.clear(true); this.hud.lesson({ good: this.res.ok, title: this.res.title }); this.then = () => this.playback(); return; } this.playback();
   }
