@@ -24,7 +24,7 @@ const spot = (P, r) => (P.dead === 'home_run' ? 4 : P.dead === 'ground_rule_doub
 export const FOE = [{ k: 0.21, bb: 0.06, v: 36.6 }, { k: 0.165, bb: 0.08, v: 38.2 }, { k: 0.14, bb: 0.09, v: 39.2 }], OURS = { k: 0.13, bb: 0.09, v: 39.2 };
 
 // 어떤 공을 칠지: 어려움에는 흰 창이 보이지 않음
-export const eyeOf = (lv) => `${lv < 2 ? '흰 창 안으로' : '존에'} 들어오는 공만 휘둘러요`;
+export const eyeOf = (lv) => `${lv < 2 ? '흰 창에' : '존에'} 들어오는 공만 쳐요`;
 
 export class Match {
   // auto: 나 없이 컴퓨터끼리 하는 경기(첫 화면의 배경)

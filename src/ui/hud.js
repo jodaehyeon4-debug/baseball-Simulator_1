@@ -9,6 +9,8 @@ import { STAFF, traitOf } from '../game/squad.js';
 import { jo } from '../game/why.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }, esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+// 문장마다 한 덩어리로 묶어서, 좁은 화면에서도 줄이 문장 사이에서 바뀌게 함
+const byLine = (t) => t.match(/.+?(?:[.!?]+(?:\s+|$)|$)/g).map((s) => `<u>${esc(s)}</u>`).join('');
 export const STAR = '<svg viewBox="0 0 40 40"><path d="M20 3l5.2 11 12 1.6-8.8 8.3 2.2 11.9L20 30l-10.6 5.8 2.2-11.9L2.8 15.6l12-1.6z"/></svg>';
 const T = { away: { name: CLUB.away.short, c: CLUB.away.c }, home: { name: CLUB.home.short, c: CLUB.home.c } }, P0 = 134, PR = 98, PI_ = 50, v3 = new THREE.Vector3();
 // 경기장 좌표 → 베이스 판(홈이 아래)
@@ -37,7 +39,7 @@ export class Hud {
   outs(n) { this.bug.querySelectorAll('.o i').forEach((x, i) => x.classList.toggle('on', i < n)); }
   // 보는 자리 단추: 지금 내 눈으로 보는지, 내 뒤에서 보는지. say면 바뀐 것을 글로도 알림
   view(k, back, say) { const b = this.viewB; b.hidden = !k || this.menuB.hidden; if (this.viewK === k + back && !say) return; this.viewK = k + back; b.classList.toggle('isback', !!back); if (say) { const e = b.lastElementChild; e.textContent = back ? '내 뒤에서 보기' : '내 눈으로 보기'; b.classList.remove('say'); void b.offsetWidth; b.classList.add('say'); } }
-  prompt(text, tag) { const was = this.cueEl.hidden; this.cueEl.hidden = !text; if (!text) return; const b = this.cueEl.querySelector('b'); if (b.textContent !== text) { b.textContent = text; this.cueEl.classList.remove('pop'); void this.cueEl.offsetWidth; this.cueEl.classList.add('pop'); this.under(); } else if (was) this.under(); if (tag) this.cueEl.querySelector('span').textContent = tag; }
+  prompt(text, tag) { const was = this.cueEl.hidden; this.cueEl.hidden = !text; if (!text) return; const b = this.cueEl.querySelector('b'); if (b.textContent !== text) { b.innerHTML = byLine(text); this.cueEl.classList.remove('pop'); void this.cueEl.offsetWidth; this.cueEl.classList.add('pop'); this.under(); } else if (was) this.under(); if (tag) this.cueEl.querySelector('span').textContent = tag; }
   buttons(L) { this.acts.hidden = !L?.length; this.acts.classList.toggle('alone', this.pad.e.hidden && !L?.[0]?.big); this.acts.classList.toggle('pick', !!L?.[0]?.big); if (L) this.acts.innerHTML = L.map((b) => `<button class="act ${b.c || ''}" data-p="${b.a}"${b.v ? ` data-v="${b.v}"` : ''}>${b.t}${b.k ? `<kbd>${b.k}</kbd>` : ''}</button>`).join(''); }
   calls(L) { this.callsEl.hidden = !L; if (L) this.callsEl.innerHTML = L.map((b) => `<button class="act ${b.c || ''}" data-p="call" data-v="${b.v}">${b.t}${b.k ? `<kbd>${b.k}</kbd>` : ''}</button>`).join(''); }
 
@@ -62,7 +64,7 @@ export class Hud {
   tally(g) { const n = g.series ? g.all.length : 0; this.pips.hidden = n < 2; if (n < 2) return; this.pips.innerHTML = g.all.map((_, i) => { const r = g.got[i]; return `<i class="${r ? (r.ok ? 'ok' : 'no') : i === g.at ? 'now' : ''}">${r ? (r.ok ? '<svg viewBox="0 0 20 20"><path d="M4 10.5l4.2 4L16 6"/></svg>' : '<svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg>') : ''}</i>`; }).join(''); }
   // 공 하나가 끝나고 다음 공으로 넘어갈 때: 짧은 알림과 볼카운트
   between(P, n, g) { this.prompt(null); this.buttons(null); this.pad.show(null); this.move.hidden = true; this.score(P.result?.state && P.result.state.half === P.state.half ? P.result.state : P.state); if (n.say) this.stamp(n.say[0], n.say[1], n.good ? 'ok' : n.bad ? 'no' : ''); else if (n.res) this.verdict(n.res); }
-  stamp(t, sub = '', c = '') { this.layer.querySelectorAll('.stamp, .call').forEach((e) => e.remove()); this.layer.appendChild(el(`<div class="stamp ${c}"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</div>`)); }
+  stamp(t, sub = '', c = '') { this.layer.querySelectorAll('.stamp, .call').forEach((e) => e.remove()); this.layer.appendChild(el(`<div class="stamp ${c}"><b>${t}</b>${sub ? `<small>${byLine(sub)}</small>` : ''}</div>`)); }
   picked(v) { this.callsEl.querySelectorAll('button').forEach((b) => b.classList.add(b.dataset.v === v ? 'chosen' : 'gone')); }
   blink() { this.dark.classList.remove('go'); void this.dark.offsetWidth; this.dark.classList.add('go'); }
   verdict(r) { this.layer.querySelectorAll('.stamp, .call').forEach((e) => e.remove()); this.calls(null); this.buttons(null); this.prompt(null); this.layer.appendChild(el(`<div class="stamp ${r.ok ? 'ok' : 'no'}"><b>${r.head || (r.ok ? '정확해요' : '틀렸어요')}</b><small>${r.line || r.title}</small></div>`)); }
@@ -143,7 +145,7 @@ export class Hud {
     { const L = (live || u.F || g.sit.steal && g.mode === 'live') && g.role?.lit?.(g); if (L) for (const b of this.acts.children) { const c = L[b.dataset.p]; if (c === undefined) continue; b.style.visibility = c ? '' : 'hidden'; if (c) { b.classList.toggle('hot', c === 'hot'); b.classList.toggle('dim', c !== 'hot'); } } }
     if ((live || run || g.mode === 'live' && (g.sit.steal || P.awarded) || g.mode === 'set' && u.pitch && !g.sit.free && g.wait < -0.3) && !g.asked) this.liveCue(g);
   }
-  liveCue(g) { const P = g.play; if (P.dead && !P.awarded && g.sit.user.U === undefined || P.endAt && !P.awarded && g.sit.user.U === undefined) return; const c = g.role?.cue?.(g); if (c === null || c === undefined) return; this.prompt(c || null); }
+  liveCue(g) { const P = g.play; if (g.tvCam || P.dead && !P.awarded && g.sit.user.U === undefined || P.endAt && !P.awarded && g.sit.user.U === undefined) return; const c = g.role?.cue?.(g); if (c === null || c === undefined) return; this.prompt(c || null); }
 
   replay(res, g) { const e = (this.rep = el(`<div class="bars"><div class="rtag ${res.video ? 'video' : ''}"><b>${res.video ? '비디오 판독' : '다시 보기'}</b></div>${res.head || g.series ? `<div class="stamp low ${res.ok ? 'ok' : 'no'} ${res.video ? 'wait' : ''}"><b>${res.head || (res.ok ? '정확해요' : '틀렸어요')}</b><small>${res.line || res.title}</small></div>` : ''}<div class="race" hidden></div><button class="quiet skip" data-a="skip" style="position:absolute;background:var(--ink)">건너뛰기</button></div>`)); this.layer.appendChild(e); const t = e.querySelector('.rtag'); t.style.position = e.querySelector('.race').style.position = 'absolute'; this.spinHint(e); }
   // 다시 보기를 손으로 돌려 볼 수 있다는 안내. 한 번 해 보면 더는 나오지 않음

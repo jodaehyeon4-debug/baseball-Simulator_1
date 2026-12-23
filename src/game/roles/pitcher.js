@@ -75,5 +75,5 @@ export const Pitcher = {
   tv: Batter.tv,
   hello: (g) => (g.sit.free ? `포수가 ${g.sign.say}에 미트를 댔어요` : g.sign ? `포수 사인: ${g.sign.say} ${pitchName(g.sign.type)}` : g.sit.goal),
   cue(g) { const P = g.play; if (P.phase === 'set') { const r = eyeing(g) ? P.runner(g.sit.pickR || 'R1') : null, out = r?.far && r.s - r.k * BAG[1][0] > 4.3; if (out && g.level < 2) return '주자가 지금 멀리 나왔어요!'; return g.peek ? '주자가 멀리 나오면 1루로 던져요' : g.sit.eye && g.sit.steal && g.level < 2 ? '1루 주자가 뛰려는 것 같아요. 1루를 한번 봐요' : this.hello(g); } if (throwing(P)) return null; if (P.dead || P.phase !== 'live') return ''; const j = P.F[1].job?.k; return j === 'ball' || j === 'base' || P.holder === P.F[1] ? Fielder.cue(g) : ''; },
-  event(g, e) { if (e.k === 'hit') { g.in.mode = 'move'; g.hud.pad.show('pick'); g.hud.buttons(Fielder.buttons(g)); } Fielder.event(g, e); },
+  event(g, e) { if (g.M) g.chase(e); if (e.k === 'hit') { g.in.mode = 'move'; g.hud.pad.show('pick'); g.hud.buttons(Fielder.buttons(g)); } Fielder.event(g, e); },
 };

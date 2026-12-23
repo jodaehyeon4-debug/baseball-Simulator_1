@@ -51,13 +51,15 @@ export class Director {
   camera(dt, ball) {
     const c = this.shot, cam = this.S.cam; if (!c) return; const b = (this.b = ball || [B / 2, B / 2, 1]);
     if (c.cam === 'base') { const [p, f] = BASE_CAM[c.base] || BASE_CAM[1], g = BAG[c.base]; this.set(cam, p, [g[0], g[1], 0.85], f, dt, 3); }
-    else if (c.cam === 'high') { const d = clamp(Math.hypot(b[0], b[1]) / 90, 0, 1); this.set(cam, [...uv(-19, 0), 13], [b[0] * 0.92 + 1, b[1] * 0.92 + 1, Math.max(0.5, b[2] * 0.55)], 46 - d * 24, dt, 5); }
+    else if (c.cam === 'run') { // 도루: 뛰는 주자를 안쪽에서 나란히 따라가다가 베이스에 멈춤. 좁은 화면에서는 주자가 가운데에 더 가깝게 옴
+      const g = BAG[c.base], h = BAG[c.base - 1], r = c.run, d = [(g[0] - h[0]) / B, (g[1] - h[1]) / B], k = clamp((g[0] - r.x) * d[0] + (g[1] - r.y) * d[1], 0, Math.min(2.2, cam.aspect * 1.5)); this.set(cam, [g[0] - d[1] * 10.5 - d[0] * 3.6, g[1] + d[0] * 10.5 - d[1] * 3.6, 1.9], [r.x + d[0] * k, r.y + d[1] * k, 0.9], 27, dt, 12);
+    } else if (c.cam === 'high') { const d = clamp(Math.hypot(b[0], b[1]) / 90, 0, 1); this.set(cam, [...uv(-19, 0), 13], [b[0] * 0.92 + 1, b[1] * 0.92 + 1, Math.max(0.5, b[2] * 0.55)], 46 - d * 24, dt, 5); }
     else if (c.cam === 'cf') this.set(cam, [...uv(112, -10.5), 9.0], [...uv(9.2, -0.1), 0.72], 4.3, dt, 5);                    // 중계 화면: 외야 가운데에서 투수의 등과 타자를 함께 봄
     else if (c.cam === 'plate') this.set(cam, [...uv(5.4, 2.6), 1.25], [...uv(0, 0), 0.95], 36, dt, 4);
     else if (c.cam === 'track') { const a = this.S.cast.of(c.tag); const x = a ? a.x : b[0], y = a ? a.y : b[1], d = Math.hypot(x, y) || 1, s = [y / d, -x / d]; this.set(cam, [x - (x / d) * 9 + s[0] * 5, y - (y / d) * 9 + s[1] * 5, 2.0], [x, y, 1.35], 32, dt, 5); }
     else if (c.cam === 'free' && c.p) this.set(cam, c.p, c.l === 'ball' ? b : c.l, c.f || 36, dt, 5);
     else this.set(cam, [...uv(-15.5, 1.5), 7.4], [clamp(b[0], 0, 34) * 0.62 + 6.5, clamp(b[1], 0, 34) * 0.62 + 6.5, 0.6], 47, dt, 3);
   }
-  // 경기 중 보기만 할 때
-  live(dt, play, ball) { this.C = [{ cam: play.batted && play.primary > 6 ? 'high' : 'home' }]; this.i = 0; this.camera(dt, ball); }
+  // 경기 중 보기만 할 때. shot: 보여 줄 곳을 정해 둔 카메라
+  live(dt, play, ball, shot = null) { this.C = [shot || { cam: play.batted && play.primary > 6 ? 'high' : 'home' }]; this.i = 0; this.camera(dt, ball); }
 }
