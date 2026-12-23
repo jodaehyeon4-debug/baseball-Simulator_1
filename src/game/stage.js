@@ -38,6 +38,6 @@ export class Stage {
   // 경기 중에 처음 그리느라 멈칫하지 않게, 쓸 셰이더를 미리 만들어 둠
   async warm() { const a = this.cast.on[0], hid = []; this.scene.traverse((o) => { if (!o.visible) hid.push(o); }); if (a) { a.a.hideHead(true); this.r.compile(this.scene, this.cam); a.a.hideHead(false); } await this.r.compileAsync(this.scene, this.cam); }
   // 멀리서 당겨 찍을 때는 가까운 쪽 한계를 밀어서, 옷과 살처럼 붙어 있는 면이 섞여 점이 생기지 않게 함
-  near() { const c = this.cam, p = c.position; let d = 60; for (const a of this.cast?.on || []) d = Math.min(d, Math.hypot(p.x - a.x, p.z + a.y, Math.max(0, p.y - 2.2))); const n = Math.max(0.1, Math.min((d - 1.3) * 0.5, p.y * 0.6, 6)); if (Math.abs(n - c.near) > c.near * 0.15) { c.near = n; c.updateProjectionMatrix(); } }
+  near() { const c = this.cam, p = c.position; let d = this.close || 60; for (const a of this.cast?.on || []) d = Math.min(d, Math.hypot(p.x - a.x, p.z + a.y, Math.max(0, p.y - 2.2))); const n = Math.max(0.1, Math.min((d - 1.3) * 0.5, p.y * 0.6, 6)); if (Math.abs(n - c.near) > c.near * 0.15) { c.near = n; c.updateProjectionMatrix(); } }
   render() { this.near(); if (this.half && (this.tick = !this.tick)) this.r.shadowMap.needsUpdate = true; this.r.render(this.scene, this.cam); }
 }

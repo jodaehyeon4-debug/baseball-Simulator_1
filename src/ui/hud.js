@@ -72,6 +72,10 @@ export class Hud {
   between(P, n, g) { this.prompt(null); this.buttons(null); this.pad.show(null); this.move.hidden = true; this.score(P.result?.state && P.result.state.half === P.state.half ? P.result.state : P.state); if (n.say) this.stamp(n.say[0], n.say[1], n.good ? 'ok' : n.bad ? 'no' : ''); else if (n.res) this.verdict(n.res); }
   stamp(t, sub = '', c = '') { this.layer.querySelectorAll('.stamp, .call').forEach((e) => e.remove()); this.layer.appendChild(el(`<div class="stamp ${c}"><b>${t}</b>${sub ? `<small>${byLine(sub)}</small>` : ''}</div>`)); }
   picked(v) { this.callsEl.querySelectorAll('button').forEach((b) => b.classList.add(b.dataset.v === v ? 'chosen' : 'gone')); }
+  // 컷씬: 위아래를 검게 두르고 타구의 빠르기와 각도를 보여 줌. null이면 거둠
+  film(o) { this.filmEl?.remove(); this.filmEl = null; this.root.classList.toggle('filming', !!o); if (!o) return; this.filmEl = this.root.appendChild(el(`<div class="film ${o.hr ? 'hr' : ''} ${o.mine ? 'mine' : ''}"><i class="lines"></i><i class="flash"></i><div class="ball"><span><small>타구 속도</small><b>${o.kmh}<em>km/h</em></b></span><span><small>발사각</small><b>${o.angle}<em>도</em></b></span><span class="far" hidden><small>비거리</small><b></b></span></div><button class="quiet" data-a="skip">건너뛰기<kbd>Space</kbd></button></div>`)); }
+  filmShot(i) { if (this.filmEl) this.filmEl.dataset.i = i; }
+  filmFar(m) { const e = this.filmEl?.querySelector('.far'); if (!e) return; e.hidden = false; e.querySelector('b').innerHTML = `${m}<em>m</em>`; }
   blink() { this.dark.classList.remove('go'); void this.dark.offsetWidth; this.dark.classList.add('go'); }
   verdict(r) { this.layer.querySelectorAll('.stamp, .call').forEach((e) => e.remove()); this.calls(null); this.buttons(null); this.prompt(null); this.layer.appendChild(el(`<div class="stamp ${r.ok ? 'ok' : 'no'}"><b>${r.head || (r.ok ? '정확해요' : '틀렸어요')}</b><small>${r.line || r.title}</small></div>`)); }
   // ── 내 경기 ──

@@ -1,5 +1,6 @@
 // 커리어 모드의 명예: 업적과 칭호, 팬과 명성, 통산 순위. 업적은 모두 "지금 값(C)이 얼마가 되면"으로 적어서 진행 막대를 그릴 수 있다.
 import { avgOf, eraOf, warOf, wrcOf } from './stats.js';
+import { halfWar } from './front.js';
 
 export const TIER = ['', '동', '은', '금', '전설'], GIFT = [0, 1, 2, 4, 8], CHEER = [0, 150, 900, 6000, 30000];     // 등급마다 받는 훈련 점수와 새 팬
 export const CATS = { road: '여정', game: '한 경기', season: '한 시즌', life: '통산' };
@@ -25,10 +26,12 @@ export const ACH = {
     roy: ['신인상', '신인상 받기', 3, kid('신인상'), 1, '괴물 신인'], gg: ['황금 장갑', '골든글러브 받기', 2, kid('골든글러브')], gg5: ['장갑이 다섯 개', '골든글러브 5번 받기', 4, (C) => aw(C, '골든글러브'), 5, '황금손'],
     mvp: ['최우수 선수', '정규시즌 최우수 선수가 되기', 3, kid('최우수 선수'), 1, '리그의 지배자'], mvp3: ['한 시대', '최우수 선수로 3번 뽑히기', 4, (C) => aw(C, '최우수 선수'), 3, '시대의 주인공'],
     ring: ['첫 우승 반지', '한국시리즈에서 우승하기', 3, kid('한국시리즈 우승'), 1, '챔피언'], ring3: ['왕조', '한국시리즈에서 3번 우승하기', 4, (C) => aw(C, '한국시리즈 우승'), 3, '왕조의 심장'], ksm: ['가을의 주인공', '한국시리즈 최우수 선수가 되기', 4, kid('한국시리즈 최우수 선수'), 1, '가을의 전설'],
-    rich1: ['억대 연봉', '연봉 1억 원 넘기기', 1, (C) => C.pay, 10000, null, { won: true }], rich2: ['대박 계약', '연봉 10억 원 넘기기', 3, (C) => C.pay, 100000, '귀하신 몸', { won: true }], fa: ['자유계약선수', '여덟 시즌을 채우고 FA가 되기', 2, (C) => +!!C.fa], one: ['한 팀의 이름', '한 구단에서만 1군 12시즌 뛰기', 4, (C) => (C.moved ? 0 : Math.floor(C.serv / 12)), 12, '원클럽맨'],
+    rich1: ['억대 연봉', '연봉 1억 원 넘기기', 1, (C) => C.pay, 10000, null, { won: true }], rich2: ['대박 계약', '연봉 10억 원 넘기기', 3, (C) => C.pay, 100000, '귀하신 몸', { won: true }], fa: ['자유계약선수', '여덟 시즌을 채우고 FA 선언하기', 2, (C) => +!!C.fa], one: ['한 팀의 이름', '한 구단에서만 1군 12시즌 뛰기', 4, (C) => (C.moved ? 0 : Math.floor(C.serv / 12)), 12, '원클럽맨'],
     fan1: ['이름을 알리다', '팬 1만 명 모으기', 1, (C) => C.fans, 10000], fan2: ['유니폼이 다 팔렸어요', '팬 20만 명 모으기', 3, (C) => C.fans, 200000, '구단의 얼굴'], fan3: ['온 나라가 아는 이름', '팬 100만 명 모으기', 4, (C) => C.fans, 1000000, '국민 선수'],
     o70: ['주전의 실력', '종합 능력 70 넘기기', 1, F('ovr'), 70], o80: ['손꼽히는 실력', '종합 능력 80 넘기기', 3, F('ovr'), 80, '완성형'], o90: ['약점이 없다', '종합 능력 90 넘기기', 4, F('ovr'), 90, '완전체'], perk: ['재주꾼', '특기 4개 얻기', 2, (C) => C.perks.length, 4, '팔방미인'],
     rv1: ['라이벌을 넘다', '라이벌보다 좋은 시즌 보내기', 2, F('rv')], rv5: ['영원한 맞수', '라이벌보다 좋은 시즌 5번 보내기', 3, F('rv'), 5, '맞수를 이긴 자'], old: ['나이는 숫자일 뿐', '서른여섯 살이 넘어서 WAR 3 넘기기', 3, F('old'), 1, '늙지 않는 별'],
+    two: ['두 개의 재능', '투타 겸업 선언하기', 2, F('two'), 1, '이도류'], ten: ['만화 같은 시즌', '한 시즌에 투수로 10승, 타자로 홈런 10개를 모두 하기', 4, (C) => (C.two ? Math.max(0, ...C.hist.map((h, i) => { const o = C.two.hist[i]?.S[1], s = h.S[1]; return o ? (s.pa === undefined ? Math.min(s.w, o.hr) : Math.min(o.w, s.hr)) : 0; })) : 0), 10, '만화 주인공'],
+    sw: ['양쪽 타석', '스위치 타격을 끝까지 익히기', 2, F('sw'), 1, '양손의 타자'], pos: ['어디든 맡겨 줘', '서로 다른 자리 세 곳에서 뛰기', 2, F('pos'), 3, '만능 선수'], trade: ['새 유니폼', '트레이드로 구단 옮기기', 1, F('trade')], deal: ['협상의 기술', '계약에서 처음 조건보다 더 받아 내기 5번', 2, F('deal'), 5, '협상가'], big: ['백억의 이름', 'FA 계약 100억 원 넘기기', 4, F('big'), 1000000, '백억의 선수', { won: true }],
     top10: ['역사 속으로', '통산 기록 하나에서 리그 10위 안에 들기', 3, (C) => +(bestRank(C) <= 10), 1, '살아 있는 역사'], top1: ['맨 위의 이름', '통산 기록 하나에서 리그 1위에 오르기', 4, (C) => +(bestRank(C) === 1), 1, '살아 있는 전설'],
   }),
   ...A('game', 'bat', {
@@ -70,7 +73,9 @@ export const ACH = {
 export const listOf = (arm) => Object.values(ACH).filter((a) => !a.kind || (a.kind === 'arm') === arm);
 export const TITLES = Object.values(ACH).filter((a) => a.title);
 export const seasonWar = (C) => warOf(C.S[1], { pos: C.pos, glv: C.A.glv, start: C.role === 'start' });
-export const careerWar = (C) => C.hist.reduce((s, h) => s + (h.war || 0), 0) + (C.done || C.hist.at(-1)?.y === C.year ? 0 : seasonWar(C));
+export const careerWar = (C) => ownWar(C) + halfWar(C);
+// 지금 보는 한쪽(타자 또는 투수)만의 통산 WAR
+export const ownWar = (C) => C.hist.reduce((s, h) => s + (h.war || 0), 0) + (C.done || C.hist.at(-1)?.y === C.year ? 0 : seasonWar(C));
 
 // 새로 이룬 업적을 적고 돌려줌
 export function honors(C, only = null) { const L = []; for (const a of listOf(C.pos === 1)) if (!C.ach[a.id] && (!only || only(a)) && a.v(C) >= a.n) L.push(a); return L; }
