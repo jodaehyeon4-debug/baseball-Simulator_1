@@ -9,7 +9,6 @@ import { ARSENAL, SLOTS, bendIcon, cleanArms, pitchName } from '../game/arms.js'
 import { PITCHES, PITCH_ORDER } from '../play/pitches.js';
 import { Backdrop } from '../game/backdrop.js';
 import { born, nameOf, numOf, rename } from '../game/roster.js';
-import { STAFF } from '../game/squad.js';
 import { IDS } from '../game/league.js';
 import { jo } from '../game/why.js';
 import { cleanName, cleanNum } from './store.js';
@@ -47,7 +46,7 @@ export class App {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(true); }); this.dress(); this.apply();
   }
   // 저장된 설정을 게임에 옮김
-  apply() { const o = this.store.opt; this.game.level = o.level; this.game.arms = cleanArms(o.arms); if (this.run?.solo && this.game.M) this.game.M.level = o.level; this.game.backs = { ...o.backs }; this.sound?.volume?.(o.sfx, o.voice); this.onLook?.(o.look); }
+  apply() { const o = this.store.opt; this.game.level = o.level; this.game.arms = cleanArms(o.arms); if (this.run?.solo && this.game.M) this.game.M.level = o.level; this.game.backs = { ...o.backs }; this.sound?.volume?.(o.sfx, o.voice, o.tune); this.onLook?.(o.look); }
   // 내 이름과 등번호를 입힘. d: 연습 상황(내가 맡은 자리의 선수가 나). 없으면 내 자리의 우리 팀 선수
   dress(d = null) {
     if (this.inCareer()) return this.careerDress();
@@ -120,10 +119,10 @@ export class App {
     const m = this.store.me, B = born('home', m.pos - 1), R = this.store.rec, U = this.store.d.ump, avg = R.ab ? (R.h / R.ab).toFixed(3).replace(/^0/, '') : '-', T = [['경기', R.g, R.g ? `${R.w}승 ${R.l}패${R.t ? ` ${R.t}무` : ''}` : ''], ['타율', avg, R.ab ? `${R.ab}타수 ${R.h}안타` : ''], ['홈런', R.hr], ['타점', R.rbi], ['도루', R.sb], ['잡아낸 아웃', R.outs], ...(U.g ? [['심판', Math.round((U.ok / Math.max(1, U.n)) * 100) + '%', `${U.g}경기, 판정 ${U.n}개`]] : [])]; this.sky('day'); this.back.side(0.18); this.back.show('me', { at: String(m.pos) });
     this.html(`<section class="mypage">${this.bar('내 선수')}<form autocomplete="off"><div class="two"><label>이름<input name="name" maxlength="5" value="${m.name}" placeholder="${B.name}" enterkeyhint="done"></label><label>등번호<input name="num" maxlength="2" inputmode="numeric" value="${m.num}" placeholder="${B.num}" enterkeyhint="done"></label></div><div class="set"><label>주로 뛰는 자리</label>${seg('pos', [1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => [p, POS[p]]), m.pos)}</div><div class="set"><label>타석</label>${seg('left', [[false, '오른손 타자'], [true, '왼손 타자']], m.left)}</div><dl>${T.map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}${c ? `<small>${c}</small>` : ''}</dd></div>`).join('')}</dl><p class="tip">이름은 유니폼 등에 새겨져요. 이름과 기록은 이 기기에만 남아요.</p></form></section>`);
   }
-  setRows() { const o = this.store.opt, V5 = [[0, '끔'], [0.4, '작게'], [0.8, '보통'], [1.2, '크게']]; return `<div class="set"><label>난이도</label>${seg('level', LEVEL.map((x, i) => [i, x]), o.level)}</div><div class="set"><label>효과음</label>${seg('sfx', V5, o.sfx)}</div><div class="set"><label>심판 목소리</label>${seg('voice', V5.map(([v, t]) => [v === 0.8 ? 0.9 : v, t]), o.voice)}</div><div class="set"><label>화면</label>${seg('look', [['auto', '자동'], ['low', '가볍게'], ['mid', '보통'], ['high', '곱게']], o.look)}</div><div class="set"><label>하늘</label>${seg('sky', [['auto', '자동'], ['day', '낮'], ['dusk', '노을'], ['night', '밤']], o.sky)}</div>`; }
+  setRows() { const o = this.store.opt, V5 = [[0, '끔'], [0.4, '작게'], [0.8, '보통'], [1.2, '크게']]; return `<div class="set"><label>난이도</label>${seg('level', LEVEL.map((x, i) => [i, x]), o.level)}</div><div class="set"><label>타격음</label>${seg('sfx', V5, o.sfx)}</div><div class="set"><label>빠밤 소리</label>${seg('tune', V5, o.tune)}</div><div class="set"><label>심판 목소리</label>${seg('voice', V5.map(([v, t]) => [v === 0.8 ? 0.9 : v, t]), o.voice)}</div><div class="set"><label>화면</label>${seg('look', [['auto', '자동'], ['low', '가볍게'], ['mid', '보통'], ['high', '곱게']], o.look)}</div><div class="set"><label>하늘</label>${seg('sky', [['auto', '자동'], ['day', '낮'], ['dusk', '노을'], ['night', '밤']], o.sky)}</div>`; }
   s_set() { this.back.side(0.19); this.back.show('play'); this.html(`<section class="setting">${this.bar('설정')}<div class="rows">${this.setRows()}<button class="plain wipe" data-wipe>별과 기록 지우기</button></div></section>`); }
   s_about() {
-    this.back.side(0.19); this.back.show('play'); this.html(`<section class="about">${this.bar('만든 이야기')}<div class="rows"><p>규칙은 한국야구위원회(KBO) 공식 야구규칙을 바탕으로 쉽게 풀어 썼어요. 구단과 선수, 광고판의 이름은 모두 지어낸 것이에요. 커리어 모드의 통산 순위에만 실제 KBO 리그 선수들의 기록을 적었어요.</p><h3>동작</h3><p>투구와 타격은 실제 선수의 움직임을 기록한 자료로 만들었어요. OpenBiomechanics Project(Driveline Baseball), CC BY-NC-SA 4.0. 이 동작을 고쳐 만든 자료에도 같은 조건이 붙고, 돈을 버는 일에는 쓸 수 없어요. 달리기와 걷기 등은 CMU Graphics Lab Motion Capture Database(mocap.cs.cmu.edu)를 썼어요.</p><h3>소리</h3><p>방망이와 글러브, 발소리는 소리가 나는 원리를 계산해서 만들고, Kenney와 rubberduck이 공개한 녹음(CC0)을 얇게 겹쳤어요. 심판의 목소리는 ElevenLabs로 만든 합성 음성이에요.</p><h3>몸과 글꼴</h3><p>사람의 몸은 MakeHuman(CC0)에서 시작해 유니폼과 장비를 새로 입혔어요. 글꼴은 SUIT, 검은고딕, Barlow Condensed, Graduate(OFL 1.1)와 Yellowtail(Apache 2.0)이에요. 화면은 three.js(MIT)로 그려요.</p></div></section>`);
+    this.back.side(0.19); this.back.show('play'); this.html(`<section class="about">${this.bar('만든 이야기')}<div class="rows"><p>규칙은 한국야구위원회(KBO) 공식 야구규칙을 바탕으로 쉽게 풀어 썼어요. 구단과 선수의 이름, 등번호, 기록은 2026시즌 KBO 리그의 실제 것이에요. 선수의 솜씨는 그 기록으로 셈했고, 투구 폼과 구종, 약한 공은 게임에 맞춰 정해서 실제와 달라요. 경기 결과와 이야기, 라이벌, 광고판은 모두 지어낸 것이에요. 학교에서 야구 규칙을 배우려고 만든 비상업 게임이고, KBO와 구단이 만들거나 허락한 게임이 아니에요.</p><h3>동작</h3><p>투구와 타격은 실제 선수의 움직임을 기록한 자료로 만들었어요. OpenBiomechanics Project(Driveline Baseball), CC BY-NC-SA 4.0. 이 동작을 고쳐 만든 자료에도 같은 조건이 붙고, 돈을 버는 일에는 쓸 수 없어요. 달리기와 걷기 등은 CMU Graphics Lab Motion Capture Database(mocap.cs.cmu.edu)를 썼어요.</p><h3>소리</h3><p>방망이와 글러브, 발소리는 소리가 나는 원리를 계산해서 만들고, Kenney와 rubberduck이 공개한 녹음(CC0)을 얇게 겹쳤어요. 심판의 목소리는 ElevenLabs로 만든 합성 음성이에요.</p><h3>몸과 글꼴</h3><p>사람의 몸은 MakeHuman(CC0)에서 시작해 유니폼과 장비를 새로 입혔어요. 글꼴은 SUIT, 검은고딕, Barlow Condensed, Graduate(OFL 1.1)와 Yellowtail(Apache 2.0)이에요. 화면은 three.js(MIT)로 그려요.</p></div></section>`);
   }
 
   // ── 경기로 ──
@@ -161,7 +160,7 @@ export class App {
     const a = u.U !== undefined ? ['ump', 'view'] : u.bat ? ['bat', ...(s.derby ? [] : ['run']), 'view'] : u.pitch ? ['pitch', ...(s.free || s.pick ? [] : ['throw']), 'view'] : u.R ? ['run', 'view'] : u.mask ? ['catch', 'throw'] : u.F ? ['move', 'throw', 'view'] : []; return a.map((k) => `<p>${L[k]}</p>`).join('') + (this.run.career ? `<p>${this.game.in.touch ? '이름표의 숫자를 누르면' : `${B('Tab')}을 누르면`} 내 기록을 자세히 봐요.</p>` : '');
   }
   // 멈춤 화면에서 투수를 고름
-  penList() { const M = this.game.M, n = this.pz.querySelector('nav'), A = M.arm('home'); n.className = 'pen'; n.innerHTML = `<p>지금 투수는 ${nameOf('home', A.i)}, 던진 공은 ${A.line.n}개예요. 내려간 투수는 다시 나올 수 없어요.</p>${M.spare('home').map((i) => `<button data-relieve="${i}"><em>${numOf('home', i)}</em><span><b>${nameOf('home', i)}</b><small>${STAFF.home[i].say}</small></span></button>`).join('')}<button class="quiet" data-resume>그대로 던지기</button>`; n.querySelector('button').focus(); }
+  penList() { const M = this.game.M, n = this.pz.querySelector('nav'), A = M.arm('home'); n.className = 'pen'; n.innerHTML = `<p>지금 투수는 ${nameOf('home', A.i)}, 던진 공은 ${A.line.n}개예요. 내려간 투수는 다시 나올 수 없어요.</p>${M.spare('home').map((i) => `<button data-relieve="${i}"><em>${numOf('home', i)}</em><span><b>${nameOf('home', i)}</b><small>${M.squad('home').staff[i].say}</small></span></button>`).join('')}<button class="quiet" data-resume>그대로 던지기</button>`; n.querySelector('button').focus(); }
   closePause() { this.pz?.remove(); this.pz = null; }
   resume() { this.closePause(); this.game.paused = false; }
 
@@ -176,7 +175,7 @@ export class App {
   }
   home() { this.trail.back(); }
   setting(k, v, b) {
-    const S = this.store, val = v === 'true' ? true : v === 'false' ? false : isNaN(v) ? v : +v; if (['pos', 'left'].includes(k)) { S.set('me', { [k]: val }); this.dress(); if (k === 'pos') return this.show('me'); } else { S.set('opt', { [k]: val }); this.apply(); if (k === 'sky') this.sky(this.run ? 'day' : 'dusk'); if (k === 'sfx' || k === 'voice') this.sound?.sample?.(k); }
+    const S = this.store, val = v === 'true' ? true : v === 'false' ? false : isNaN(v) ? v : +v; if (['pos', 'left'].includes(k)) { S.set('me', { [k]: val }); this.dress(); if (k === 'pos') return this.show('me'); } else { S.set('opt', { [k]: val }); this.apply(); if (k === 'sky') this.sky(this.run ? 'day' : 'dusk'); if (k === 'sfx' || k === 'voice' || k === 'tune') this.sound?.sample?.(k); }
     b.parentNode.querySelectorAll('button').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
   }
   // 이름과 등번호를 쓰는 대로 저장함. 한글은 글자를 조합하는 동안에도 저장해야 함(조합이 끝났다고 따로 알려 주지 않는 자판이 있음)

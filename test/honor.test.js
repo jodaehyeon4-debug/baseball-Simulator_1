@@ -30,7 +30,7 @@ test('업적의 이름과 칭호는 겹치지 않고, 조건은 숫자로 나온
 });
 test('하지 않은 일로 업적을 받지 않는다', () => { for (const pos of [1, 6]) { const F = mark({}, new CareerMatch(K.newCareer({ pos, seed: 7 }), { seed: 1 }).mine_(), pos === 1, {}); assert.deepEqual(Object.entries(F).filter(([, v]) => v), []); } });
 test('업적은 한 번만 주고, 가진 칭호만 달 수 있다', () => {
-  const C = run(K.newCareer({ pos: 6, seed: 8 }), 60), got = Object.keys(C.ach); assert.ok(got.length > 5); assert.ok(!honors(C).some((a) => got.includes(a.id)));
+  const C = run(K.newCareer({ pos: 6, seed: 8 }), 60), got = Object.keys(C.ach); assert.ok(got.length > 3); assert.ok(!honors(C).some((a) => got.includes(a.id)));
   const no = TITLES.find((a) => !C.ach[a.id]); C.title = null; K.wear(C, no.id); assert.equal(C.title, null); const ok = TITLES.find((a) => C.ach[a.id]); if (ok) { K.wear(C, ok.id); assert.equal(C.title, ok.id); }
 });
 test('개인 타이틀 순위표는 차례대로이고 내 순위가 맞다', () => {

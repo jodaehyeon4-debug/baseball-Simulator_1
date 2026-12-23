@@ -112,7 +112,7 @@ function adsTexture(k = 1) {
 
 // 관중석 앞 띠 전광판. 맞붙는 두 팀이 바뀌면 다시 그림
 class Ribbon {
-  constructor() { [this.c, this.g] = canvas(2048, 88); this.tex = canTex(this.c, { repeatX: true, aniso: 8 }); this.draw('섬진강 웨이브스', '지리산 울브스'); }
+  constructor() { [this.c, this.g] = canvas(2048, 88); this.tex = canTex(this.c, { repeatX: true, aniso: 8 }); this.draw('KIA 타이거즈', '삼성 라이온즈'); }
   draw(home, away) {
     const key = home + away; if (this.key === key) return; this.key = key; const g = this.g, gr = g.createLinearGradient(0, 0, 0, 88); gr.addColorStop(0, '#0a1f4f'); gr.addColorStop(1, '#123a86'); g.fillStyle = gr; g.fillRect(0, 0, 2048, 88);
     g.textBaseline = 'middle'; g.font = '56px "Black Han Sans", sans-serif'; g.fillStyle = '#ffffff'; const a = g.measureText(home).width, v = g.measureText('VS').width; g.fillText(home, 60, 47); g.fillStyle = '#ff8a4c'; g.fillText('VS', 88 + a, 47); g.fillStyle = '#ffffff'; g.fillText(away, 116 + a + v, 47);
@@ -124,7 +124,7 @@ class Ribbon {
 // 전광판: 이닝별 점수, 볼·스트라이크·아웃, 투수·타자
 export class Board {
   constructor() { [this.c, this.g] = canvas(1248, 512); this.tex = canTex(this.c, { aniso: 8 }); this.draw({}); }
-  draw({ inning = 1, top = true, score = [0, 0], lines = [[], []], hits = [0, 0], b = 0, s = 0, o = 0, bases = [0, 0, 0], pitcher = '', batter = '', msg = '', teams = ['울브스', '웨이브스'], colors = ['#8f1d2c', '#12305e'] } = {}) {
+  draw({ inning = 1, top = true, score = [0, 0], lines = [[], []], hits = [0, 0], b = 0, s = 0, o = 0, bases = [0, 0, 0], pitcher = '', batter = '', msg = '', teams = ['삼성', 'KIA'], colors = ['#0d4a94', '#b3122a'] } = {}) {
     const g = this.g, W = 1248, H = 512; g.fillStyle = '#05080f'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#0c1b3a'; g.fillRect(12, 12, W - 24, 208); g.textBaseline = 'middle'; g.textAlign = 'center';
     g.fillStyle = '#8fb1ff'; g.font = '600 34px "Barlow Condensed", SUIT, sans-serif'; const X = (i) => 330 + i * 72;

@@ -1,21 +1,21 @@
-// 커리어 모드의 리그: 가상 구단 열 곳의 이름과 색, 선수 이름, 순위표.
+// 커리어 모드의 리그: KBO 열 구단의 이름과 색, 선수 이름, 순위표.
 import { TEAMS } from '../gfx/teams.js';
 import { CLUB, setRoster } from './roster.js';
 import { squadOf } from './players.js';
 
-// main 모자와 소매, accent 테두리, c 점수판의 색, mark 가슴 글씨. 이름은 모두 지어낸 것
+// main 모자와 소매, accent 테두리, c 점수판의 색, mark 가슴 글씨. 앞의 영어 이름표는 저장 자료에 적힌 것이라 바꾸지 않음. 로고 대신 보통 글꼴로 이름만 적음
 const club = (id, name, short, mark, main, accent, c) => ({ id, name, short, mark, letter: mark[0], main, accent, c });
 export const CLUBS = {
-  waves: club('waves', '섬진강 웨이브스', '웨이브스', 'Waves', '#12305e', '#e4572e', '#2b57c4'),
-  wolves: club('wolves', '지리산 울브스', '울브스', 'Wolves', '#8f1d2c', '#1d1f24', '#c9203c'),
-  knights: club('knights', '한강 나이츠', '나이츠', 'Knights', '#23262d', '#c9a227', '#6b7385'),
-  cranes: club('cranes', '낙동강 크레인스', '크레인스', 'Cranes', '#0d5c63', '#d9e2e1', '#148a94'),
-  otters: club('otters', '금강 오터스', '오터스', 'Otters', '#5a3318', '#e9b44c', '#a1622f'),
-  falcons: club('falcons', '영산강 팰컨스', '팰컨스', 'Falcons', '#3b1f6e', '#d7c9f2', '#6f45c1'),
-  climbers: club('climbers', '설악산 클라이머스', '클라이머스', 'Climbers', '#1d5133', '#e8e2cf', '#2f8a56'),
-  storms: club('storms', '한라산 스톰스', '스톰스', 'Storms', '#b8470f', '#1b2a41', '#e2681f'),
-  sailors: club('sailors', '동해 세일러스', '세일러스', 'Sailors', '#0a6aa6', '#f3d54e', '#1e8fd6'),
-  anchors: club('anchors', '서해 앵커스', '앵커스', 'Anchors', '#4a1530', '#e7b9c6', '#a83a68'),
+  waves: club('waves', 'KIA 타이거즈', 'KIA', 'KIA', '#b3122a', '#1c1c20', '#c8102e'),
+  wolves: club('wolves', '삼성 라이온즈', '삼성', 'Samsung', '#0d4a94', '#b9c3cf', '#1f5fbf'),
+  knights: club('knights', 'LG 트윈스', 'LG', 'LG', '#22222a', '#c0184c', '#a5204c'),
+  cranes: club('cranes', 'KT 위즈', 'KT', 'KT', '#17171b', '#d8232f', '#565b68'),
+  otters: club('otters', '두산 베어스', '두산', 'Doosan', '#15183c', '#cf2a33', '#343a80'),
+  falcons: club('falcons', '한화 이글스', '한화', 'Hanwha', '#d85a12', '#1d2433', '#e2681f'),
+  climbers: club('climbers', 'NC 다이노스', 'NC', 'NC', '#1b4478', '#c3a077', '#2f6aa8'),
+  storms: club('storms', '키움 히어로즈', '키움', 'Kiwoom', '#6a1029', '#d9b8c0', '#8d2446'),
+  sailors: club('sailors', '롯데 자이언츠', '롯데', 'Lotte', '#0b2550', '#cc2233', '#2a56a0'),
+  anchors: club('anchors', 'SSG 랜더스', 'SSG', 'SSG', '#a8182c', '#f0b632', '#c0392b'),
 };
 export const IDS = Object.keys(CLUBS);
 

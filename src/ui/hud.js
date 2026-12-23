@@ -5,7 +5,7 @@ import { PITCHES } from '../play/pitches.js';
 import { CLUB, nameOf, numOf } from '../game/roster.js';
 import { bendIcon, pitchName } from '../game/arms.js';
 import { outsKo } from '../game/solo.js';
-import { STAFF, traitOf } from '../game/squad.js';
+import { traitOf } from '../game/squad.js';
 import { jo, outKind } from '../game/why.js';
 import { TIER } from '../game/honor.js';
 
@@ -97,12 +97,12 @@ export class Hud {
   // 점수판 아래에 붙는 타자 이름표: 누가 치는지, 무엇을 잘하고 못하는지, 오늘 어떻게 쳤는지, 지금 마운드에 누가 있는지
   plate(p) {
     this.plateEl?.remove(); this.plateEl = null; if (!p) return; const A = p.arm, foe = p.t === 'home' ? 'away' : 'home';
-    this.plateEl = this.top.firstElementChild.appendChild(el(`<div class="plate"><div class="who" style="--c:${T[p.t].c}"><em>${numOf(p.t, p.i)}</em><b>${nameOf(p.t, p.i)}</b><small>${p.no}번 타자${p.me ? ' · 내 선수' : ''}</small></div>${p.me && p.nums ? this.nums4(p) : `<p class="say">${traitOf(p.b)}${p.weak ? `<b>${p.weak}에 약해요</b>` : ''}</p>`}${p.log.length ? `<p class="log">${p.log.map((x) => `<i class="${/안타|루타|홈런/.test(x) ? 'hit' : ''}">${x}</i>`).join('')}</p>` : ''}<div class="mound"><small>${p.mine ? '상대 투수' : '우리 투수'}</small><b>${nameOf(foe, A.i)}</b>${p.mine ? `<span>${p.arms.map(pitchName).join(', ')}</span>` : this.fuel(A)}</div>${p.nums && !p.me ? `<div class="mynum">${this.nums4(p, p.mineName)}</div>` : ''}</div>`));
+    this.plateEl = this.top.firstElementChild.appendChild(el(`<div class="plate"><div class="who" style="--c:${T[p.t].c}"><em>${numOf(p.t, p.i)}</em><b>${nameOf(p.t, p.i)}</b><small>${p.no}번 타자${p.me ? ' · 내 선수' : ''}</small></div>${p.me && p.nums ? this.nums4(p) : `<p class="say">${traitOf(p.b)}${p.weak ? `<b>오늘은 ${p.weak}에 약해요</b>` : ''}</p>`}${p.log.length ? `<p class="log">${p.log.map((x) => `<i class="${/안타|루타|홈런/.test(x) ? 'hit' : ''}">${x}</i>`).join('')}</p>` : ''}<div class="mound"><small>${p.mine ? '상대 투수' : '우리 투수'}</small><b>${nameOf(foe, A.i)}</b>${p.mine ? `<span>${p.arms.map(pitchName).join(', ')}</span>` : this.fuel(A)}</div>${p.nums && !p.me ? `<div class="mynum">${this.nums4(p, p.mineName)}</div>` : ''}</div>`));
   }
   nums4(p, name) { return `<button class="nums4" data-a="stats" aria-label="내 기록 자세히 보기">${name ? `<u>${esc(name)}</u>` : ''}${p.nums.map(([t, v]) => `<span><small>${t}</small><b>${v}</b></span>`).join('')}</button>`; }
   fuel(A) { return `<span class="fuel ${A.tired > 0.25 ? 'low' : ''}"><u>${A.line.n}개</u><i style="--v:${A.fuel.toFixed(3)}" aria-label="남은 힘 ${Math.round(A.fuel * 100)}%"></i></span>`; }
   // 던질 사람을 고르는 단추들
-  pen(M) { return M.spare('home').map((i) => `<button data-a="arm" data-v="${i}"><em>${numOf('home', i)}</em><span><b>${nameOf('home', i)}</b><small>${STAFF.home[i].say}</small></span></button>`).join(''); }
+  pen(M) { return M.spare('home').map((i) => `<button data-a="arm" data-v="${i}"><em>${numOf('home', i)}</em><span><b>${nameOf('home', i)}</b><small>${M.squad('home').staff[i].say}</small></span></button>`).join(''); }
   soloHalf(M, X) {
     const st = X.state, foe = X.mine ? 'away' : 'home', A = M.arm(foe), nm = nameOf(foe, A.i), fresh = X.fresh !== null && X.fresh !== undefined;
     const side = X.ask ? `<div class="mid ask"><h3>${jo(nm, '이/가')} 지쳤어요. 투수를 바꿀까요?</h3><p>지치면 공이 느려지고 겨눈 곳에서 빗나가요. 내려간 투수는 다시 나올 수 없어요.</p><div class="pen">${this.pen(M)}</div></div>`

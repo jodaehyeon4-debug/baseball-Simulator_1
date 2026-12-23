@@ -8,15 +8,17 @@ const VOICE = { strike: 'strike', strike3: 'strikeout', ball: 'ball', ball4: 'wa
 const N = { bat: 3, dull: 2, tip: 2, bunt: 2, drop: 2, mitt: 3, glove: 3, pick: 2, pad: 2, swing: 2, arm: 2, dirt: 4, grass: 4, bag: 2, slide: 2, dive: 2, hop: 3, turf: 3, wall: 2 }; // 여러 벌 만들어 둔 소리
 const REF = { bat: 30, dull: 26, tip: 12, bunt: 14, mitt: 15, glove: 12, pick: 7, pad: 6, wall: 14, slide: 8, dive: 7, bag: 5, drop: 7, hop: 5, turf: 4, dirt: 2.6, grass: 2.4, swing: 6, arm: 4, hiss: 3 }; // 소리가 절반으로 줄어드는 거리(m)
 
+const TUNE = new Set(['good', 'good1', 'bad', 'half', 'win', 'ready']);                  // 짧은 음악(빠밤). 타격음과 따로 켜고 끔
+
 export class Sound {
   constructor({ base = './assets/' } = {}) {
-    this.base = base; this.sfx = 0.8; this.voc = 0.9; this.B = {}; this.last = {}; this.n = 0; this.menu = true; this.P = null; this.pack = fetch(base + 'pro/snd.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); const wake = () => this.wake();
+    this.base = base; this.sfx = 0.8; this.voc = 0.9; this.tun = 0.4; this.B = {}; this.last = {}; this.n = 0; this.menu = true; this.P = null; this.pack = fetch(base + 'pro/snd.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); const wake = () => this.wake();
     if (typeof window !== 'undefined') { for (const e of ['pointerdown', 'pointerup', 'keydown', 'touchend']) window.addEventListener(e, wake, { passive: true, capture: true }); document.addEventListener('visibilitychange', () => { const c = this.ctx; if (c) document.hidden ? c.suspend() : c.resume(); }); }
   }
   // 첫 손짓에 켜짐(브라우저 규칙)
   wake() {
     if (this.ctx) { if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume(); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = (this.ctx = new AC({ latencyHint: 'interactive' })), G = (v, to) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
-    const out = c.createDynamicsCompressor(); out.threshold.value = -10; out.knee.value = 8; out.ratio.value = 5; out.attack.value = 0.002; out.release.value = 0.14; out.connect(c.destination); this.gs = G(this.sfx, out); this.gv = G(this.voc, out);
+    const out = c.createDynamicsCompressor(); out.threshold.value = -10; out.knee.value = 8; out.ratio.value = 5; out.attack.value = 0.002; out.release.value = 0.14; out.connect(c.destination); this.gs = G(this.sfx, out); this.gv = G(this.voc, out); this.gt = G(this.tun, out);
     this.slow = c.createBiquadFilter(); this.slow.type = 'lowpass'; this.slow.frequency.value = 19000; this.slow.Q.value = 0.5; this.slow.connect(this.gs); this.field = G(1, this.slow); this.ui_ = G(1, this.gs);
     const hall = c.createConvolver(); hall.normalize = false; hall.buffer = this.stands(); hall.connect(this.slow); this.echo = G(1, hall); const vh = c.createConvolver(); vh.normalize = false; vh.buffer = hall.buffer; vh.connect(this.gv);
     const vc = c.createDynamicsCompressor(); vc.threshold.value = -26; vc.knee.value = 6; vc.ratio.value = 5; vc.attack.value = 0.003; vc.release.value = 0.12; this.mouth = G(1.5, vc); vc.connect(this.gv); this.vecho = G(0.5, vh);
@@ -39,11 +41,11 @@ export class Sound {
   }
 
   // ── 앱에서 부르는 것 ──
-  volume(s, v) { this.sfx = s ?? this.sfx; this.voc = v ?? this.voc; if (!this.ctx) return; const t = this.ctx.currentTime; this.gs.gain.setTargetAtTime(this.sfx, t, 0.03); this.gv.gain.setTargetAtTime(this.voc, t, 0.03); }
+  volume(s, v, m) { this.sfx = s ?? this.sfx; this.voc = v ?? this.voc; this.tun = m ?? this.tun; if (!this.ctx) return; const t = this.ctx.currentTime; this.gs.gain.setTargetAtTime(this.sfx, t, 0.03); this.gv.gain.setTargetAtTime(this.voc, t, 0.03); this.gt.gain.setTargetAtTime(this.tun, t, 0.03); }
   scene(s) { this.menu = s === 'menu'; this.P = null; }
   ui(k) { this.raw(k, this.ui_, 1); }
-  sample(k) { if (k === 'voice') this.raw('v_strike', this.mouth, 1); else this.raw('mitt1', this.ui_, 0.8); }
-  play(k) { this.raw(k, this.ui_, 1); }
+  sample(k) { if (k === 'voice') this.raw('v_strike', this.mouth, 1); else if (k === 'tune') this.play('good'); else this.raw('bat1', this.ui_, 0.8); }
+  play(k) { this.raw(k, TUNE.has(k) ? this.gt : this.ui_, 1); }
   raw(k, to, g = 1, rate = 1, at = 0) { const b = this.B[k], c = this.ctx; if (!b || !c || c.state !== 'running') return null; const s = c.createBufferSource(), v = c.createGain(); s.buffer = b; s.playbackRate.value = rate; v.gain.value = g; s.connect(v).connect(to); s.start(c.currentTime + at, b.t0); return s; }
 
   // ── 자리가 있는 소리 ──
