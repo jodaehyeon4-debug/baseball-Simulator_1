@@ -2,50 +2,56 @@
 import { BAG, uv, ZONE } from '../../sim/base.js';
 import { clamp } from '../../sim/body.js';
 import { PITCHES } from '../../play/pitches.js';
+import { ARSENAL, pitchName } from '../arms.js';
+import { FORM } from '../../sim/pitching.js';
 import { aiSwing, catcherSign } from '../../sim/aibat.js';
 import { Fielder, moundCam } from './fielder.js';
 import { Batter } from './batter.js';
 import { sampleAt } from '../../play/physics.js';
 import { where } from '../sits/practice.js';
 
-const NAME_ = { four: '직구', two: '투심', cutter: '커터', slider: '슬라이더', sweeper: '스위퍼', curve: '커브', kcurve: '너클커브', slurve: '슬러브', change: '체인지업', split: '스플리터', fork: '포크볼', palm: '팜볼', screw: '스크루볼', knuckle: '너클볼', eephus: '느린 공' };
 const TIME = [0.5, 0.17, 0.11], EARLY = 0.11;                                    // 손을 놓는 때의 폭(초). 딱 좋은 때는 공이 손을 떠나기 EARLY초 앞(조금 늦어도 던질 수 있게)
 // 지금 1루 주자를 보고 있나(견제할지 정하는 중)
 const eyeing = (g) => (g.sit.pick || g.peek) && g.play.phase === 'set';
 const throwing = (P) => ['set', 'windup', 'flight'].includes(P.phase) && !P.batted && !P.dead;
 // 내가 끼지 않는 플레이는 멀리 있는 공을 당겨서 봄
 export const far = (g) => { const P = g.play, b = g.S?.cast?.ballP || P.ballAt(), d = Math.hypot(b[0] - g.body.x, b[1] - g.body.y); return clamp(62 - (d - 14) * 0.95, 26, 60); };
-export const pitchName = (t) => NAME_[t] || PITCHES[t]?.name || t;
+const KEYS = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => [['Digit' + n, n - 1], ['Numpad' + n, n - 1]]), NTH = Object.fromEntries(KEYS);
 
 export const Pitcher = {
   ...Fielder, aim: true, aimU: 0.30, padWhen: (g) => !throwing(g.play), facing: () => -Math.PI / 4, up: (g) => (throwing(g.play) ? 1.2 : Fielder.up(g)), min: (g) => (throwing(g.play) ? -1.28 : Fielder.min(g)),
-  arms: (g) => g.sit.arms || ['four', 'slider', 'curve', 'change'],
+  arms: (g) => g.sit.arms || g.arms || ARSENAL,
+  // 던질 공을 고르는 판. 1루를 보고 있거나 견제만 하는 상황, 연습장에서는 나오지 않음
+  panel(g) { const P = g.play, s = g.sit; return P.phase !== 'set' || s.free || s.pick || g.peek ? null : { L: this.arms(g), v: g.ptype, sign: g.sign?.type, kmh: (t) => this.kmh(g, t) }; },
+  kmh(g, t) { return Math.round(PITCHES[t].kmh + (FORM[this.form(g)]?.kmh || 0) + (g.sit.arm?.kmh || 0)); },
+  form: (g) => g.sit.arm?.form || g.form || g.sit.form || 'Pitch_A',
+  draw(g) { g.hud.buttons(this.buttons(g)); g.hud.arms?.(this.panel(g)); },
   buttons(g) {
-    const P = g.play; if (!throwing(P)) return Fielder.buttons(g); if (P.phase !== 'set') return null; if (g.sit.free) return [{ a: 'down', t: '던지기', k: 'Space', c: 'hot' }]; const L = this.arms(g).map((v, i) => ({ a: 'type', v, t: pitchName(v), k: String(i + 1), c: v === g.ptype ? 'on' : 'dim' })), T = [{ a: 'down', t: '던지기', k: 'Space', c: 'hot' }];
+    const P = g.play; if (!throwing(P)) return Fielder.buttons(g); if (P.phase !== 'set') return null; if (g.sit.free) return [{ a: 'down', t: '던지기', k: 'Space', c: 'hot' }]; const T = [{ a: 'down', t: '던지기', k: 'Space', c: 'hot' }];
     if (g.sit.pick) return [{ a: 'fake', v: 1, t: '1루로 던지는 척', k: 'E' }, { a: 'pick', v: 1, t: '1루로 견제', k: 'Q' }, { a: 'down', t: '타자에게 던지기', k: 'Space', c: 'hot' }];
-    if (g.peek) return [{ a: 'peek', t: '타자 보기', k: 'E' }, { a: 'pick', v: 1, t: '1루로 견제', k: 'Q', c: 'hot' }]; return [...L, ...(g.sit.eye ? [{ a: 'peek', t: '1루 보기', k: 'Q', c: g.sit.steal && g.level < 2 ? 'warn' : '' }] : []), ...T];
+    if (g.peek) return [{ a: 'peek', t: '타자 보기', k: 'E' }, { a: 'pick', v: 1, t: '1루로 견제', k: 'Q', c: 'hot' }]; return [...(g.sit.eye ? [{ a: 'peek', t: '1루 보기', k: 'Q', c: g.sit.steal && g.level < 2 ? 'warn' : '' }] : []), ...T];
   },
   key(g, c) {
-    if (!throwing(g.play)) return Fielder.key(g, c); if (g.sit.free && ['KeyQ', 'KeyE', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(c)) { const A = this.arms(g), i = A.indexOf(g.ptype), d = { KeyQ: -1, ArrowLeft: -1, KeyE: 1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[c]; return ['type', A[(i + d + A.length) % A.length]]; } const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[c], A = this.arms(g); if (n !== undefined && A[n] && !g.sit.pick) return ['type', A[n]]; if (g.sit.eye && g.play.phase === 'set') { if (c === 'KeyQ') return g.peek ? ['pick', 1] : ['peek']; if (g.peek && ['KeyE', 'Space', 'Enter', 'Escape'].includes(c)) return ['peek']; } if (c === 'Space' || c === 'Enter') return ['down']; if (g.sit.pick && c === 'KeyQ') return ['pick', 1]; if (g.sit.pick && c === 'KeyE') return ['fake', 1];
+    if (!throwing(g.play)) return Fielder.key(g, c); if (g.sit.free && ['KeyQ', 'KeyE', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(c)) { const A = this.arms(g), i = A.indexOf(g.ptype), d = { KeyQ: -1, ArrowLeft: -1, KeyE: 1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[c]; return ['type', A[(i + d + A.length) % A.length]]; } const n = NTH[c], A = this.arms(g); if (n !== undefined && A[n] && !g.sit.pick) return ['type', A[n]]; if (g.sit.eye && g.play.phase === 'set') { if (c === 'KeyQ') return g.peek ? ['pick', 1] : ['peek']; if (g.peek && ['KeyE', 'Space', 'Enter', 'Escape'].includes(c)) return ['peek']; } if (c === 'Space' || c === 'Enter') return ['down']; if (g.sit.pick && c === 'KeyQ') return ['pick', 1]; if (g.sit.pick && c === 'KeyE') return ['fake', 1];
   },
   keyUp(g, c) { if (c === 'Space' || c === 'Enter') this.act(g, 'up'); },
-  start(g) { const P = g.play, s = g.sit; g.relE = null; g.held = g.peek = false; if (s.free) { g.ptype = this.arms(g).includes(g.ptype) ? g.ptype : 'four'; g.sign = { to: s.spot, type: g.ptype, say: where(s.spot, P.batter?.b.left) }; g.spot ||= [...s.spot]; this.mitt(g); g.hud.types?.(this.arms(g), g.ptype); return; } g.sign = s.pick || s.sign === false ? null : catcherSign(P.state, { arms: this.arms(g), seen: g.seen || [], left: P.batter?.b.left, r: P.r }); if (g.sign) { g.ptype = g.sign.type; if (!g.aimN || g.in.touch) g.spot = [...g.sign.to]; } g.ptype = this.arms(g).includes(g.ptype) ? g.ptype : this.arms(g)[0]; g.spot ||= [0, 0.62]; this.mitt(g); },
+  start(g) { const P = g.play, s = g.sit; g.relE = null; g.held = g.peek = false; if (s.free) { g.ptype = this.arms(g).includes(g.ptype) ? g.ptype : 'four'; g.sign = { to: s.spot, type: g.ptype, say: where(s.spot, P.batter?.b.left) }; g.spot ||= [...s.spot]; this.mitt(g); g.hud.types?.(this.arms(g), g.ptype); return; } g.sign = s.pick || s.sign === false ? null : catcherSign(P.state, { arms: this.arms(g), seen: g.seen || [], left: P.batter?.b.left, weak: s.weak, r: P.r }); if (g.sign) { g.ptype = g.sign.type; if (!g.aimN || g.in.touch) g.spot = [...g.sign.to]; } g.ptype = this.arms(g).includes(g.ptype) ? g.ptype : this.arms(g)[0]; g.spot ||= [0, 0.62]; this.mitt(g); },
   // 포수가 미트를 댐: 사인대로, 사인이 없으면 내가 겨눈 곳에
   mitt(g) { const c = g.play.F[2], t = g.sign?.to || g.spot; c.shiftTo = uv(-1.02, clamp(Math.abs(t[0]) > 0.2 ? t[0] - Math.sign(t[0]) * 0.16 : 0, -0.4, 0.4)); c.show = [...uv(-0.42, t[0]), clamp(t[1], 0.3, 1.2)]; },
   act(g, a, v) {
-    const P = g.play; if (!throwing(P)) return Fielder.act(g, a, v); if (a === 'type' && P.phase === 'set') { g.ptype = v; if (g.sit.free) g.hud.types?.(this.arms(g), v); g.hud.buttons(this.buttons(g)); g.snd?.play('tick'); return; }
-    if (a === 'peek' && P.phase === 'set' && g.sit.eye) { g.peek = !g.peek; g.hud.buttons(this.buttons(g)); g.hud.prompt(this.cue(g), g.sit.tag); g.snd?.play('tick'); return; }
-    if ((a === 'pick' || a === 'fake') && P.phase === 'set') { if (g.wait > 0 || !P.runner('R' + v) || !(g.sit.pick || g.sit.eye)) return; g.mode = 'live'; g.pitched = true; P.F[2].show = null; P.pickoff(v, { fake: a === 'fake' }); g.hud.buttons(null); return; }
+    const P = g.play; if (!throwing(P)) return Fielder.act(g, a, v); if (a === 'type' && P.phase === 'set') { if (!this.arms(g).includes(v)) return; g.ptype = v; if (g.sit.free) g.hud.types?.(this.arms(g), v); this.draw(g); g.snd?.play('tick'); return; }
+    if (a === 'peek' && P.phase === 'set' && g.sit.eye) { g.peek = !g.peek; this.draw(g); g.hud.prompt(this.cue(g), g.sit.tag); g.snd?.play('tick'); return; }
+    if ((a === 'pick' || a === 'fake') && P.phase === 'set') { if (g.wait > 0 || !P.runner('R' + v) || !(g.sit.pick || g.sit.eye)) return; g.mode = 'live'; g.pitched = true; P.F[2].show = null; P.pickoff(v, { fake: a === 'fake' }); g.hud.buttons(null); g.hud.arms?.(null); return; }
     if (a === 'down') { if (P.phase === 'set' && g.wait <= 0 && !g.peek) return this.throw_(g); if (P.phase === 'windup' && g.level > 0 && g.relE === null) return this.let(g); } // 한 번 눌러 시작하고, 떼거나 다시 눌러 놓음
     if (a === 'up' && P.phase === 'windup' && g.held && g.level > 0 && g.relE === null && P.t - P.windT > 0.45) this.let(g);
   },
   pointer(g, kind, c) { const P = g.play; if (eyeing(g)) return; if (P.phase === 'set') g.spot = [clamp(c[0], -0.62, 0.62), clamp(c[1], 0.12, 1.5)]; if (g.in.touch) return; if (kind === 'down') this.act(g, 'down'); if (kind === 'up') this.act(g, 'up'); },
   throw_(g) {
-    const P = g.play, s = g.sit, form = g.form || s.form || 'Pitch_A'; g.hud.types?.(null); g.mode = 'live'; g.pitched = true; g.held = true; g.aimTo = [...g.spot]; P.pitch({ ...s.pitch, type: g.ptype, to: [...g.spot], form, left: s.leftP, steal: s.steal, jump: s.jump }); g.hud.buttons(g.in.touch && g.level ? [{ a: 'down', t: '놓기', c: 'hot' }] : null); g.hud.prompt(g.level ? '고리가 겹칠 때 손을 떼요' : '던지는 중이에요', s.tag);
+    const P = g.play, s = g.sit, form = this.form(g); g.hud.types?.(null); g.hud.arms?.(null); g.mode = 'live'; g.pitched = true; g.held = true; g.aimTo = [...g.spot]; P.pitch({ ...s.pitch, type: g.ptype, to: [...g.spot], form, kmh: s.arm ? this.kmh(g, g.ptype) : s.pitch?.kmh, left: s.leftP, steal: s.steal, jump: s.jump }); g.hud.buttons(g.in.touch && g.level ? [{ a: 'down', t: '놓기', c: 'hot' }] : null); g.hud.prompt(g.level ? '고리가 겹칠 때 손을 떼요' : '던지는 중이에요', s.tag);
     P.onRelease = () => { // 손을 놓는 때가 어긋난 만큼 빗나감: 빠르면 높게, 늦으면 낮게
-      const e = g.level === 0 ? 0 : g.relE ?? 1.1, r = P.r, sc = [0.015, 0.032, 0.048][g.level], k = clamp(e, -1.4, 1.4), hard = PITCHES[g.ptype].kmh > 138 ? 1 : 1.25, w = Math.max(0, Math.abs(k) - 0.25), to = [g.aimTo[0] + (r() + r() - 1) * 1.6 * sc * hard - w * 0.05, Math.max(0.03, g.aimTo[1] + (r() + r() - 1) * 1.6 * sc * hard - Math.sign(k) * w * 0.36)]; P.aimPitch(to); P.F[2].show = null; g.hud.buttons(null);
-      const seen = (g.seen ||= []), sw = s.bat === 'take' ? null : s.swing || aiSwing(P, { seen, skill: s.skill ?? [0.2, 0.5, 0.8][g.level] }); if (sw) P.p.swing = { ...sw }; else { P.p.swing = undefined; if (P.batter && s.bat !== 'take' && to[0] * P.bodySide() > 0.55 && to[1] > 0.3 && to[1] < 1.65) P.p.hbp = true; }                          // 몸 쪽으로 너무 깊으면 타자가 맞음
-      seen.push({ type: g.ptype, kmh: P.pt.kmh, to });
+      const e = g.level === 0 ? 0 : g.relE ?? 1.1, r = P.r, sc = [0.015, 0.032, 0.048][g.level] * (s.arm?.loose || 1), k = clamp(e, -1.4, 1.4), hard = PITCHES[g.ptype].kmh > 138 ? 1 : 1.25, w = Math.max(0, Math.abs(k) - 0.25), to = [g.aimTo[0] + (r() + r() - 1) * 1.6 * sc * hard - w * 0.05, Math.max(0.03, g.aimTo[1] + (r() + r() - 1) * 1.6 * sc * hard - Math.sign(k) * w * 0.36)]; P.aimPitch(to); P.F[2].show = null; g.hud.buttons(null); const at = P.p.to;                                    // 너클볼은 겨눈 곳이 아니라 흔들려서 실제로 지나갈 곳
+      const seen = (g.seen ||= []), sw = s.bat === 'take' ? null : s.swing || aiSwing(P, { seen, skill: s.skill ?? [0.2, 0.5, 0.8][g.level], weak: s.weak, read: s.read?.(g.ptype) || 0 }); if (sw) P.p.swing = { ...sw }; else { P.p.swing = undefined; if (P.batter && s.bat !== 'take' && at[0] * P.bodySide() > 0.55 && at[1] > 0.3 && at[1] < 1.65) P.p.hbp = true; }                          // 몸 쪽으로 너무 깊으면 타자가 맞음
+      seen.push({ type: g.ptype, kmh: P.pt.kmh, to: at }); s.threw?.(g.ptype, P);
     };
   },
   let(g) { const P = g.play, e = (P.t - (P.relT - EARLY)) / TIME[g.level]; g.held = false; g.relE = e; const a = Math.abs(e); g.hud.prompt(a < 0.28 ? '딱 좋아요!' : e < 0 ? '조금 일러서 공이 높아져요' : '조금 늦어서 공이 낮아져요', g.sit.tag); g.snd?.play(a < 0.28 ? 'good1' : 'tick'); },

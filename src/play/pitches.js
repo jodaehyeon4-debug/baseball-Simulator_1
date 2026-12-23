@@ -20,6 +20,10 @@ export const PITCHES = {
   change: { name: '체인지업', kmh: 131, rpm: 1750, tilt: 2.2, eff: 0.75, grip: 'change',
             how: '팔 동작은 패스트볼과 같은데 공이 느리고 회전이 적어서, 타자가 일찍 휘두르게 만들어요. 팔 쪽으로 가라앉아요.',
             gripTip: '엄지와 검지로 동그라미(OK 모양)를 만들고, 나머지 세 손가락을 공 위에 얹어요(서클 체인지업).' },
+  // 킥 체인지업: 세운 가운뎃손가락이 놓는 순간 공을 차서(kick) 회전축이 3시 쪽으로 눕는다. 떠받치는 힘이 거의 사라져 체인지업보다 17cm쯤 더 떨어짐
+  kick:   { name: '킥 체인지업', kmh: 134, rpm: 1450, tilt: 2.95, eff: 0.8, grip: 'kick',
+            how: '세운 가운뎃손가락이 놓는 순간 공을 톡 차서 회전축이 옆으로 누워요. 체인지업처럼 팔 쪽으로 휘면서 스플리터만큼 뚝 떨어져요. 2025년 무렵부터 유행한 새 구종이에요.',
+            gripTip: '투심처럼 잡되 가운뎃손가락만 구부려 손톱 끝을 실밥에 세워요. 놓을 때 그 손가락이 마지막까지 공에 남아 옆으로 밀어 줘요.' },
   split:  { name: '스플리터', kmh: 136, rpm: 1200, tilt: 1.4, eff: 0.45, grip: 'split',
             how: '회전이 아주 적어서 위로 받쳐 주는 힘이 거의 없어요. 패스트볼처럼 오다가 홈플레이트 앞에서 뚝 떨어져요.',
             gripTip: '검지와 중지를 V자로 크게 벌려 공을 사이에 끼워요. 깊게 끼울수록 포크볼에 가까워져요.' },
@@ -33,7 +37,7 @@ export const PITCHES = {
   kcurve: { name: '너클 커브', kmh: 129, rpm: 2650, tilt: 6.6, eff: 0.78, grip: 'kcurve',
             how: '검지 끝을 접어 공을 눌러 주면 회전이 더 세게 걸려요. 보통 커브보다 빠르고 위에서 아래로(12시→6시) 날카롭게 떨어져요.',
             gripTip: '검지를 구부려 손톱(첫 마디)을 공에 세우고, 중지를 실밥에 대요. 엄지는 반대편 실밥 아래.' },
-  fork:   { name: '포크볼', kmh: 130, rpm: 850, tilt: 1.2, eff: 0.4, grip: 'fork',
+  fork:   { name: '포크볼', kmh: 130, rpm: 900, tilt: 1.6, eff: 0.16, grip: 'fork',
             how: '스플리터보다 손가락을 더 깊게, 더 넓게 끼워 회전이 거의 없어요. 위로 받쳐 주는 힘이 없어 홈 앞에서 크게 뚝 떨어져요.',
             gripTip: '검지와 중지를 최대한 벌려 공을 깊숙이 끼워요(공이 손가락 사이 뿌리까지). 엄지는 아래에서 받쳐요.' },
   palm:   { name: '팜볼', kmh: 118, rpm: 1350, tilt: 1.8, eff: 0.5, grip: 'palm',
@@ -49,17 +53,21 @@ export const PITCHES = {
             how: '아주 느리고 높게 무지개처럼 던지는 공이에요. 빠른 공에 맞춰진 타자의 타이밍을 완전히 무너뜨려요. 규칙상 높이 던져도 존을 지나면 스트라이크!',
             gripTip: '포심처럼 잡고, 팔을 평소처럼 휘두르다 마지막에 힘을 빼고 공을 위로 띄워 보내요.' },
 };
-export const PITCH_ORDER = ['four', 'two', 'cutter', 'slider', 'sweeper', 'curve', 'kcurve', 'slurve', 'change', 'split', 'fork', 'palm', 'screw', 'knuckle', 'eephus'];
+export const PITCH_ORDER = ['four', 'two', 'cutter', 'slider', 'sweeper', 'curve', 'kcurve', 'slurve', 'change', 'kick', 'split', 'fork', 'palm', 'screw', 'knuckle', 'eephus'];
 // 연구실에서 묶어 보여 줄 갈래
 export const PITCH_GROUPS = [
   ['빠른 공', ['four', 'two', 'cutter']],
   ['옆으로 휘는 공', ['slider', 'sweeper', 'slurve']],
   ['떨어지는 공', ['curve', 'kcurve', 'split', 'fork']],
-  ['느린 공·특이한 공', ['change', 'palm', 'screw', 'knuckle', 'eephus']],
+  ['느린 공·특이한 공', ['change', 'kick', 'palm', 'screw', 'knuckle', 'eephus']],
 ];
-export const SHORT = { four: 'FF', two: 'SI', cutter: 'FC', slider: 'SL', sweeper: 'ST', curve: 'CU', kcurve: 'KC', slurve: 'SV', change: 'CH', split: 'FS', fork: 'FO', palm: 'PB', screw: 'SC', knuckle: 'KN', eephus: 'EP' };
+// 구종마다 어느 갈래인지: 빠른 공, 옆으로 휘는 공, 떨어지는 공, 느린 공. 타자마다 약한 갈래가 다르고, 포수도 갈래를 섞어 가며 사인을 냄
+export const KIND = Object.fromEntries(PITCH_GROUPS.flatMap(([, L], i) => L.map((t) => [t, ['fast', 'side', 'drop', 'slow'][i]])));
+// 오른손 투수의 등 뒤에서 볼 때 직구보다 어느 쪽으로 휘는지 [오른쪽 +, 위 +]. 길이는 휘는 크기
+export const BEND = { four: [0, 0], two: [0.45, -0.3], cutter: [-0.45, -0.1], slider: [-0.7, -0.35], sweeper: [-1, -0.25], slurve: [-0.75, -0.65], curve: [-0.5, -0.85], kcurve: [-0.22, -1], change: [0.4, -0.5], kick: [0.45, -0.85], split: [0, -0.7], fork: [0, -1], palm: [0, -0.5], screw: [0.6, -0.8] };
+export const SHORT = { four: 'FF', two: 'SI', cutter: 'FC', slider: 'SL', sweeper: 'ST', curve: 'CU', kcurve: 'KC', slurve: 'SV', change: 'CH', kick: 'KK', split: 'FS', fork: 'FO', palm: 'PB', screw: 'SC', knuckle: 'KN', eephus: 'EP' };
 // 공이 휘는 갈래(타자 판단·컨택 계산에서 '변화구'로 보는 것)
-export const BREAKING = new Set(['slider', 'sweeper', 'slurve', 'curve', 'kcurve', 'split', 'fork', 'change', 'palm', 'screw', 'knuckle', 'eephus']);
+export const BREAKING = new Set(['slider', 'sweeper', 'slurve', 'curve', 'kcurve', 'split', 'fork', 'change', 'kick', 'palm', 'screw', 'knuckle', 'eephus']);
 
 export const FORMS = {
   three: { name: '스리쿼터', clip: 'Pitch', release: 27 / 30, kmh: 0 },

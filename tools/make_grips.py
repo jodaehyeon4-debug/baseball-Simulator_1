@@ -5,6 +5,8 @@ import json, sys, os
 
 src = sys.argv[1] if len(sys.argv) > 1 else 'out/grips.json'
 g = json.load(open(src, encoding='utf-8'))
+# 킥 체인지업은 투심 그립에서 가운뎃손가락만 너클볼처럼 세운 것이라 두 그립을 합쳐서 만든다(두 그립의 공 자리가 2mm 안에서 같아 손끝이 공에 그대로 닿음)
+g = {n: v for k, x in g.items() if k != 'kick' for n, v in ([(k, x), ('kick', {**g['two'], 'q': {**g['two']['q'], **{f'middle{i}': g['knuckle']['q'][f'middle{i}'] for i in (1, 2, 3)}}})] if k == 'change' else [(k, x)])}
 NOTE = {
     'four': '포심: 검지·중지 끝마디가 말굽 실밥을 가로질러 걸리고 엄지는 공 아래',
     'two': '투심: 검지·중지를 붙여 좁은 실밥 두 줄 위에 나란히',
@@ -12,6 +14,7 @@ NOTE = {
     'slider': '슬라이더: 공 바깥 1/3을 잡고 중지가 실밥을 따라 걸림',
     'curve': '커브: 깊게 쥐고 중지를 실밥에 댐, 엄지는 반대편',
     'change': '서클 체인지업: 검지와 엄지로 동그라미(OK), 세 손가락이 공 위를 덮음',
+    'kick': '킥 체인지업: 투심처럼 잡고 중지만 구부려 손톱 끝을 실밥에 세움',
     'split': '스플리터: 검지·중지를 V자로 벌려 공을 끼움',
     'sweeper': '스위퍼: 슬라이더보다 공 바깥쪽으로 더 치우쳐 잡고 엄지로 아래를 받침',
     'slurve': '슬러브: 커브보다 얕게, 중지를 실밥에 걸고 옆으로 치우침',

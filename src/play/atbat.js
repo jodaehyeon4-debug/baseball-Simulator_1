@@ -44,7 +44,7 @@ const gauss = (r) => { const u = Math.max(1e-9, r()), v = r(); return Math.sqrt(
 
 // ── 투수 제구: 노린 곳 + 오차(구종마다 다름) ─────────────────
 const COMMAND = { four: 0.15, two: 0.16, cutter: 0.16, slider: 0.19, curve: 0.21, change: 0.19, split: 0.21,
-  sweeper: 0.2, slurve: 0.21, kcurve: 0.21, fork: 0.23, palm: 0.2, screw: 0.22, knuckle: 0.3, eephus: 0.24 };
+  sweeper: 0.2, slurve: 0.21, kcurve: 0.21, fork: 0.23, palm: 0.2, screw: 0.22, knuckle: 0.3, eephus: 0.24, kick: 0.2 };
 export function execute(pitch, target, r, skill = 1) {
   const sd = (COMMAND[pitch] || 0.13) / skill;
   return [target[0] + gauss(r) * sd, target[1] + gauss(r) * sd * 0.9];
@@ -89,7 +89,7 @@ export function batterSwings(state, pitch, x, z, profile, prev, r) {
 // ── 컨택(맞혔나·파울·인플레이)과 타구 ─────────────────────────
 const CONTACT_P = { heart: 0.88, shadow: 0.79, chase: 0.56, waste: 0.36 };
 const WHIFF_ADD = { four: 0, two: 0.02, cutter: 0.04, slider: 0.1, curve: 0.09, change: 0.08, split: 0.12,
-  sweeper: 0.12, slurve: 0.09, kcurve: 0.1, fork: 0.13, palm: 0.06, screw: 0.08, knuckle: 0.11, eephus: -0.04 };   // 헛스윙을 더 끌어내는 정도(이퓨스는 느려서 오히려 맞히기 쉬움 — 대신 타이밍이 무너짐)
+  sweeper: 0.12, slurve: 0.09, kcurve: 0.1, fork: 0.13, palm: 0.06, screw: 0.08, knuckle: 0.11, eephus: -0.04, kick: 0.12 };   // 헛스윙을 더 끌어내는 정도(이퓨스는 느려서 오히려 맞히기 쉬움 — 대신 타이밍이 무너짐)
 // 노림수: 타자가 '높은 공'·'낮은 공'·'가운데'를 노리고 들어감. 노린 곳에 오면 잘 맞고, 아니면 덜 맞음
 export const GUESS_KO = { high: '높은 공', low: '낮은 공', mid: '가운데' };
 export function inGuess(guess, x, z) {

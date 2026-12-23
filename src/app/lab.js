@@ -8,9 +8,9 @@ import { toEngine } from './chapters.js';
 const S2 = Math.SQRT1_2;
 const uv = (u, v) => [(u + v) * S2, (u - v) * S2];
 const TARGET_Z = { four: 0.85, two: 0.62, cutter: 0.75, slider: 0.6, curve: 0.55, change: 0.55, split: 0.5,
-  sweeper: 0.62, slurve: 0.55, kcurve: 0.5, fork: 0.45, palm: 0.55, knuckle: 0.7, screw: 0.55, eephus: 0.8 };
+  sweeper: 0.62, slurve: 0.55, kcurve: 0.5, fork: 0.45, palm: 0.55, knuckle: 0.7, screw: 0.55, eephus: 0.8, kick: 0.5 };
 const TARGET_X = { four: 0.0, two: -0.12, cutter: 0.12, slider: 0.2, curve: 0.1, change: -0.1, split: 0.0,
-  sweeper: 0.25, slurve: 0.18, kcurve: 0.06, fork: 0.0, palm: -0.08, knuckle: 0.0, screw: -0.15, eephus: 0.0 };
+  sweeper: 0.25, slurve: 0.18, kcurve: 0.06, fork: 0.0, palm: -0.08, knuckle: 0.0, screw: -0.15, eephus: 0.0, kick: -0.12 };
 
 function line(points, color, dashed = false) {
   const g = new THREE.BufferGeometry().setFromPoints(points);

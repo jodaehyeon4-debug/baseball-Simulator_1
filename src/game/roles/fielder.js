@@ -11,7 +11,7 @@ const lowering = (b) => b.act && MOVE[b.act.name]?.glove?.[2] > 1.55 && b.act.t 
 const hold = (g) => g.keep > 0 && g.play.holder === g.body && (!g.asked || g.clock - g.asked < 0.24);          // 막 잡은 공을 글러브 안에서 한 번 보고 나서 고개를 듦
 const tagging = (b) => b.act && b.act.name.startsWith('Tag') && b.act.t < 0.95, comer = (P, k) => P.R.filter((x) => !x.done && !x.box && (!x.out || P.t - x.outT < 0.8)).sort((x, y) => Math.abs(k * B - x.s) - Math.abs(k * B - y.s))[0];
 // 마운드 뒤 붙박이 카메라: 던지는 내 뒷모습과 스트라이크 존이 함께 보임
-export const moundCam = (P) => { const s = P.F[1].left ? -1 : 1; return { at: [...uv(18.9, 0), 1.75], b: 11.5, r: 1.73 * s, u: 0.42, tall: { b: 11.5, r: 0.3 * s, u: 1.75 }, f: 9.4, l: [...uv(0, -0.20 * s), 0.98], k: 8, x: 7 }; };
+export const moundCam = (P) => { const s = P.F[1].left ? -1 : 1; return { at: [...uv(18.9, 0), 1.75], b: 11.5, r: 1.73 * s, u: 0.42, tall: { b: 11.5, r: 0.3 * s, u: 1.75, l: [...uv(0, -0.20 * s), 0.2] }, f: 9.4, l: [...uv(0, -0.20 * s), 0.98], k: 8, x: 7 }; };
 // 주자가 도루하는 동안 내가 맡은 베이스로 가야 하나
 const covering = (g) => { const P = g.play; return (['windup', 'flight'].includes(P.phase) || P.phase === 'live' && P.noBat && !P.pick && !P.ball.thrown && P.holder !== g.body) && P.guide?.kind === 'base' && g.sit.user.F > 2 ? P.guide : null; };
 const onMound = (g) => g.sit.user.F === 1 && !g.sit.user.pitch && !g.play.batted && ['set', 'windup', 'flight'].includes(g.play.phase);

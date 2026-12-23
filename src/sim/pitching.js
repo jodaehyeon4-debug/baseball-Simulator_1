@@ -32,7 +32,7 @@ export const Pitching = {
   pitch(p = {}) {
     const P = PITCHES[p.type || 'four'], b = this.F[1], form = p.form || this.o.form || 'Pitch_A', m = MOVE[form]; this.p = { type: 'four', to: [0, 0.8], form, ...p }; this.phase = 'windup'; if (p.hbp && this.batter) this.p.to = [this.bodySide() * Math.max(0.6, Math.abs(this.p.to[0])), clamp(this.p.to[1], 0.55, 1.35)]; b.left = !!p.left;
     b.play(form, { hold: true, keep: false, blend: 0.3 }); b.vx = b.vy = 0; this.windT = this.t; this.relT = this.t + m.release;
-    const from = b.at(m.hand), to = [...uv(p.u ?? 0.30, this.p.to[0]), this.p.to[1]], kmh = p.kmh || P.kmh + (FORM[form]?.kmh || 0), a = aimWithSpin(from, to, (kmh / 3.6) * 1.045, spinFor(this.p.type, p.left, form)); this.pt = { from, to, ...a, kmh }; this.contactT = this.relT + a.T;
+    const from = b.at(m.hand), to = [...uv(p.u ?? 0.30, this.p.to[0]), this.p.to[1]], kmh = p.kmh || P.kmh + (FORM[form]?.kmh || 0), a = aimWithSpin(from, to, (kmh / 3.6) * 1.045, spinFor(this.p.type, p.left, form)); this.pt = { from, to, ...a, kmh }; this.contactT = this.relT + a.T; this.wobble();
     const w = MOVE[p.swing?.clip || this.swingClip]; this.swingT = this.batter && w && !p.hbp && !this.sq ? this.contactT - w.contact + (p.swing?.off || 0) : undefined; this.loaded = !!this.sq; this.swung = this.took = false; this.crossed = false;
     if (p.swing?.clip === 'Bunt' && !this.sq) { this.swingT = undefined; this.later(Math.max(0, m.release - 0.42), () => this.square(true)); }                    // 컴퓨터 타자의 번트: 공이 손을 떠나기 조금 전에 방망이를 댐
     this.cov = { 1: 3, 2: p.cover2 || (this.batter?.b.left ? 6 : 4), 3: 5, 4: 1 }; this.primary = 2;
@@ -56,7 +56,12 @@ export const Pitching = {
     for (let k = 1; k <= 9; k++) { const c = k === 2 ? null : this.intercept(this.F[k], { late: 0.42 }); if (!c || c.dive) continue; if (c.air) g = Math.min(g, -c.slack); else if (k < 7) { const T = c.t - this.t + 0.95 + dist(c.root, BAG[1]) / 33; g = Math.min(g, (T - 4.35) * 2.2 + 0.4); } } this.ball = keep; return g;
   },
   // 던지기 전에 노리는 곳을 바꿈(사람이 투수일 때 손을 놓는 순간의 어긋남까지 넣어서)
-  aimPitch(to) { this.p.to = to; const from = this.pt.from, a = aimWithSpin(from, [...uv(this.p.u ?? 0.30, to[0]), to[1]], (this.pt.kmh / 3.6) * 1.045, spinFor(this.p.type, this.p.left, this.p.form)); Object.assign(this.pt, { to: [...uv(this.p.u ?? 0.30, to[0]), to[1]], ...a }); this.contactT = this.relT + a.T; const w = MOVE[this.p.swing?.clip || this.swingClip]; if (this.batter && w && this.swingT !== undefined) this.swingT = this.contactT - w.contact; },
+  aimPitch(to) { this.p.to = to; const from = this.pt.from, a = aimWithSpin(from, [...uv(this.p.u ?? 0.30, to[0]), to[1]], (this.pt.kmh / 3.6) * 1.045, spinFor(this.p.type, this.p.left, this.p.form)); Object.assign(this.pt, { to: [...uv(this.p.u ?? 0.30, to[0]), to[1]], ...a }); this.contactT = this.relT + a.T; this.wobble(); const w = MOVE[this.p.swing?.clip || this.swingClip]; if (this.batter && w && this.swingT !== undefined) this.swingT = this.contactT - w.contact; },
+  // 너클볼은 던질 때마다 다르게 흔들려서 겨눈 곳으로 가지 않음. 흔들림까지 넣어 홈을 지날 자리와 때를 미리 구해 둠(타자의 눈, 방망이, 판정이 모두 이 자리를 씀)
+  wobble() {
+    const amp = PITCHES[this.p.type].flutter, p = this.pt; if (!amp) return; p.fl = { amp, seed: 1 + Math.floor(this.r() * 1e9) }; const u = this.p.u ?? 0.30, e = simulate(p.from, p.v0, { spin: p.spin, airOnly: true, untilU: u, maxT: 3, flutter: p.fl }).end, v = (e.x - e.y) * S2;
+    this.p.to = [v, e.h]; p.to = [...uv(u, v), e.h]; this.contactT = this.relT + e.t;
+  },
   // 번트를 막으려고 1루수와 3루수가 달려 나올 자리: 홈 쪽으로 다섯 걸음 남짓
   chargeAt(f) { const p = this.POS[f.no], l = Math.hypot(p[0], p[1]) || 1, k = (l - 8.5) / l; return [p[0] * k, p[1] * k]; },
   // 번트 자세: 미리 대고 기다리면 공이 올 때 방망이에 맞음. 한 번 더 부르면 방망이를 뺌
@@ -69,7 +74,7 @@ export const Pitching = {
     const c = batContact({ e: 0, R: this.sqR || 0.23, aim, at: this.p.to, left: this.batter.b.left, r: this.r, bunt: true }); this.swung = true; this.bunt = true; this.contact = c; this.swingE = 0; this.say('swing', { e: 0, kind: c.kind, why: c.why, bunt: true, user: true }); return c;
   },
   release_() {
-    this.onRelease?.(this); this.phase = 'flight'; const p = this.pt, F1 = this.F[1]; this.live((this.pitchTr = simulate(p.from, p.v0, { spin: p.spin, maxT: 3.2 }))); this.ball.pitched = true; this.pitchT0 = this.t; this.ball.spin = p.spin; F1.h = groundH(F1.x, F1.y); for (const r of this.R) if (r.k && !r.steal && !r.out) r.aim = r.k * B + r.lead + [0, 1.5, 1.9, 2.2][r.k];      // 공이 떠나면 주자는 두어 걸음 더 나옴(세컨드 리드)
+    this.onRelease?.(this); this.phase = 'flight'; const p = this.pt, F1 = this.F[1]; this.live((this.pitchTr = simulate(p.from, p.v0, { spin: p.spin, maxT: 3.2, flutter: p.fl }))); this.ball.pitched = true; this.pitchT0 = this.t; this.ball.spin = p.spin; F1.h = groundH(F1.x, F1.y); for (const r of this.R) if (r.k && !r.steal && !r.out) r.aim = r.k * B + r.lead + [0, 1.5, 1.9, 2.2][r.k];      // 공이 떠나면 주자는 두어 걸음 더 나옴(세컨드 리드)
     if (this.hold1) { const f = this.F[3]; f.base = 'Ready'; f.go(25.5, 2.9, { v: 4.4, face: yawOf(-25.5, -2.9), shuffle: 9 }); }                    // 투수가 던지면 1루수는 두어 걸음 나와 수비 자세를 잡음
     this.say('release', { kmh: p.kmh, type: this.p.type }); this.planReceive();
   },

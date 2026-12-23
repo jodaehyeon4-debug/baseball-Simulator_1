@@ -87,7 +87,7 @@ test('담장 넘어가면 홈런 사건(페어)', () => {
 });
 
 // ── 2026-11-29 추가 구종 ──
-import { PITCHES, PITCH_ORDER, PITCH_GROUPS, SHORT, spinVector } from '../src/play/pitches.js';
+import { BEND, KIND, PITCHES, PITCH_ORDER, PITCH_GROUPS, SHORT, spinVector } from '../src/play/pitches.js';
 import { aimWithSpin } from '../src/play/physics.js';
 import { uv } from '../src/play/plan.js';
 import { GRIPS } from '../src/app/grips.js';
@@ -101,8 +101,9 @@ function breakOf(k, flutterSeed = 3) {
   const ghost = pl(simulate(from, aim.v0, { airOnly: true, untilU: -0.85, maxT: 3 }));
   return { v: (real.h - ghost.h) * 100, h: ((real.x - real.y) - (ghost.x - ghost.y)) * Math.SQRT1_2 * 100, real };
 }
-test('구종 15개: 표·갈래·줄임말·그립이 모두 있음', () => {
-  assert.equal(PITCH_ORDER.length, 15);
+test('구종 16개: 표·갈래·줄임말·그립이 모두 있음', () => {
+  assert.equal(PITCH_ORDER.length, 16);
+  assert.deepEqual(new Set(PITCH_ORDER), new Set(Object.keys(PITCHES)));
   assert.deepEqual(new Set(PITCH_GROUPS.flatMap((g) => g[1])), new Set(PITCH_ORDER));
   for (const k of PITCH_ORDER) { assert.ok(SHORT[k], k); assert.ok(GRIPS[PITCHES[k].grip]?.ball, `그립 ${k}`); }
 });
@@ -111,6 +112,17 @@ test('스위퍼는 슬라이더보다 옆으로 더, 포크볼은 스플리터�
   assert.ok(breakOf('fork').v < breakOf('split').v - 4);
   assert.ok(breakOf('kcurve').v < breakOf('curve').v);           // 너클 커브: 더 위→아래
   assert.ok(breakOf('screw').h < -20 && breakOf('screw').v < -15); // 스크루볼: 팔 쪽 + 아래
+});
+test('킥 체인지업은 체인지업보다 훨씬 더 떨어지면서 팔 쪽으로 휘고, 포크볼은 회전 덕을 거의 못 봄', () => {
+  const k = breakOf('kick'), c = breakOf('change'), f = breakOf('fork');
+  assert.ok(k.v < c.v - 12, `킥 ${k.v.toFixed(0)} 체인지업 ${c.v.toFixed(0)}`); assert.ok(k.h < -30, `팔 쪽으로 ${k.h.toFixed(0)}`);
+  assert.ok(Math.abs(f.v) < 12 && Math.abs(f.h) < 12, `포크볼 ${f.h.toFixed(0)} ${f.v.toFixed(0)}`);
+});
+test('구종 단추의 화살표는 직구와 견준 진짜 휘는 쪽과 같음', () => {
+  const o = breakOf('four'); for (const k of PITCH_ORDER) {
+    assert.ok(['fast', 'side', 'drop', 'slow'].includes(KIND[k]), k); const B = BEND[k]; if (!B) { assert.ok(['knuckle', 'eephus'].includes(k), k); continue; } if (k === 'four') continue; const b = breakOf(k), x = -(b.h - o.h), y = b.v - o.v;
+    if (Math.abs(B[0]) >= 0.4) assert.ok(x * B[0] > 0, `${k} 옆 ${x.toFixed(0)}`); assert.ok(B[1] < 0 && y < 0, `${k} 아래 ${y.toFixed(0)}`);
+  }
 });
 test('너클볼은 씨앗마다 다른 곳으로 흔들림(같은 씨앗이면 같은 곳)', () => {
   const a = breakOf('knuckle', 1), b = breakOf('knuckle', 2), a2 = breakOf('knuckle', 1);

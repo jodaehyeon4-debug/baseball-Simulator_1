@@ -1,12 +1,13 @@
 // 연습장: 정해진 판정 없이 마음껏 치고 던져 보는 곳. 고른 조건(opts)에 따라 공과 폼이 달라진다.
 import { rng } from '../../sim/base.js';
-import { PITCHES } from '../../play/pitches.js';
+import { PITCHES, PITCH_ORDER } from '../../play/pitches.js';
 import { simulate, sampleAt } from '../../play/physics.js';
 import { FORM } from '../../sim/pitching.js';
 import { jo } from '../why.js';
+import { pitchName } from '../arms.js';
 
 const S2 = Math.SQRT1_2, st = (o = {}) => ({ bases: [0, 0, 0], outs: 0, inning: 1, half: 'bottom', balls: 0, strikes: 0, score: { away: 0, home: 0 }, ...o });
-const FAST = ['four', 'two', 'cutter'], BEND = ['slider', 'curve', 'sweeper', 'slurve', 'kcurve'], SLOW = ['change', 'split', 'fork', 'palm', 'knuckle', 'eephus'];
+const FAST = ['four', 'two', 'cutter'], BEND = ['slider', 'curve', 'sweeper', 'slurve', 'kcurve'], SLOW = ['change', 'split', 'fork', 'kick', 'palm', 'knuckle', 'eephus'];
 const R_ = (stars, title, why, x = {}) => ({ ok: stars >= 1, stars, title, why, ...x });
 
 // ── 타격 ──
@@ -31,7 +32,7 @@ function judgeHits(P, g) {
 }
 
 // ── 투구 ──
-export const ARMS = Object.keys(PITCHES);
+export const ARMS = PITCH_ORDER;
 const FORMS = ['Pitch_C', 'Pitch_B', 'Pitch_Over', 'Pitch_Side', 'Pitch_Sub'];
 const THROW_OPT = [
   { id: 'form', name: '투구 폼', v: 'Pitch_C', L: FORMS.map((k) => [k, FORM[k].name]), info: (v) => FORM[v].say },
@@ -48,7 +49,7 @@ const bend = ([x, h]) => { const L = []; if (Math.abs(x) >= 6) L.push(`${x > 0 ?
 const keepThrowing = (P, g) => { const x = threwOf(P, g), n = g.at + 1; (g.bag ||= []).push(x); if (n >= g.top.balls) return null; const near = x.e < 9 ? '미트에 쏙!' : x.e < 20 ? '미트 가까이' : `미트에서 ${Math.round(x.e)}cm`; return { state: st(), spot: spotOf(g.top, n), say: [`${near} · ${x.kmh}km`, bend(x.b)], good: x.e < 20, bad: x.e > 34, pause: 2.6 }; };
 function judgeThrows(P, g) {
   const L = [...(g.bag || [])]; g.bag = []; const e = L.reduce((s, x) => s + x.e, 0) / Math.max(1, L.length), hit = L.filter((x) => x.e < 20).length, T = {}; for (const x of L) (T[x.type] ||= []).push(x); const fast = Math.max(...L.map((x) => x.kmh));
-  const table = [{ name: '제구', text: `미트에서 평균 ${Math.round(e)}cm`, me: true }, { name: '가장 빠른 공', text: `시속 ${fast}km` }, ...Object.entries(T).slice(0, 5).map(([k, v]) => ({ name: PITCHES[k].name.replace(/\(.+/, '').replace('포심 패스트볼', '직구'), text: `${v.length}개 · ${bend(v[0].b)}` }))];
+  const table = [{ name: '제구', text: `미트에서 평균 ${Math.round(e)}cm`, me: true }, { name: '가장 빠른 공', text: `시속 ${fast}km` }, ...Object.entries(T).slice(0, 5).map(([k, v]) => ({ name: pitchName(k), text: `${v.length}개 · ${bend(v[0].b)}` }))];
   return R_(hit >= L.length * 0.7 ? 3 : hit >= L.length * 0.45 ? 2 : hit ? 1 : 0, `${L.length}개 가운데 ${hit}개를 미트 가까이 던졌어요`, '포수가 미트를 댄 곳에 던지는 힘을 <b>제구력</b>이라고 해요. 고리가 겹치는 순간에 손을 떼면 공이 겨눈 곳으로 가요.', { table, best: hit, ok: true });
 }
 export { bend, where };
@@ -60,7 +61,7 @@ export const PRACTICE = [
   { id: 'x-derby', role: 'X', level: 2, tag: '홈런', who: '홈런 더비', title: '담장 너머로!', state: st(), user: { R: 'B', bat: true }, o: { derby: true }, balls: 10, wait: 0.55, derby: true, power: 5, lift: 9, opts: HIT_OPT.slice(2),
     text: '가운데로 오는 치기 좋은 공이 열 개 와요. 공의 <b>조금 아래쪽을 맞혀</b> 높이 띄우면 담장을 넘어가요. 몇 개나 넘길 수 있을까요?', goal: '담장을 넘겨 봐요',
     deal: (s) => ({ pitch: throwBP(s, 0), lefty: !!s.opt?.left }), flow: keepHitting, judge: judgeHits },
-  { id: 'x-pitch', role: 'X', level: 1, tag: '투구', who: '투구 연습장', title: '구종 열다섯 가지', state: st({ half: 'top' }), user: { F: 1, pitch: true }, balls: 12, wait: 0.3, bat: 'take', arms: ARMS, free: true, opts: THROW_OPT,
+  { id: 'x-pitch', role: 'X', level: 1, tag: '투구', who: '투구 연습장', title: '구종 열여섯 가지', state: st({ half: 'top' }), user: { F: 1, pitch: true }, balls: 12, wait: 0.3, bat: 'take', arms: ARMS, free: true, opts: THROW_OPT,
     text: '포수가 미트를 대면 그곳을 겨누고 던져요. <b>구종마다 공이 어떻게 휘는지</b> 하나씩 던져 보세요. 던지고 나면 공이 지나온 길을 다시 보여 줘요.', goal: '던질 공을 고르고 미트를 겨눠요',
     deal: (s) => { const o = s.opt || {}; return { spot: spotOf(s, 0), form: o.form || 'Pitch_C', leftP: !!o.left, batter: o.bat !== 2, lefty: o.bat === 1, o: { form: o.form || 'Pitch_C', lefty: o.left ? { 1: true } : undefined } }; }, flow: keepThrowing, judge: judgeThrows },
 ];
