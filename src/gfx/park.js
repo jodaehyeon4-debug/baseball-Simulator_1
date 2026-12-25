@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { makeTurf } from './turf.js';
 import { picture } from './pic.js';
+import { Fans } from './fans.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rad = Math.PI / 180;
 // 경기장 방위(1루 쪽 0°, 3루 쪽 90°)와 높이각 → three 방향
@@ -164,7 +165,7 @@ export class Park {
     }
     // 뒷그물의 기둥과 줄은 그물에 딸려 함께 숨겨지게 떼어 냄(중계 카메라 앞을 가리지 않게)
     { const g = P.solid.geometry, ix = g.index.array, c = new Uint8Array(buf, off + H.mats.solid.col, H.mats.solid.nv * 3), A1 = [], B1 = []; for (let i = 0; i < ix.length; i += 3) { const v = ix[i] * 3; (c[v] === 0x3a && c[v + 1] === 0x40 && c[v + 2] === 0x48 ? B1 : A1).push(ix[i], ix[i + 1], ix[i + 2]); } g.setIndex(new THREE.BufferAttribute(new Uint32Array(A1), 1)); const h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); h.setIndex(B1); const o = new THREE.Mesh(h, P.solid.material); o.name = 'park-post'; o.matrixAutoUpdate = false; P.net.add(o); }
-    P.turf = turf; P.group.add(turf.group);
+    P.fans = new Fans(P.seat, P.u, LIGHT, { quality }); P.group.add(P.fans.mesh); P.turf = turf; P.group.add(turf.group);
     // 하늘
     P.sky = new THREE.Mesh(dome(), new THREE.ShaderMaterial({ vertexShader: SKYV, fragmentShader: SKYF, side: THREE.DoubleSide, depthWrite: false, depthFunc: THREE.LessEqualDepth, uniforms: { tMap: { value: sky0 }, uGain: { value: 1 } } })); P.sky.frustumCulled = false; P.sky.renderOrder = 2; P.group.add(P.sky);
     // 불빛 번짐
@@ -204,8 +205,10 @@ export class Park {
   }
   // 가볍게: 비스듬히 멀어지는 땅과 의자의 무늬를 읽는 횟수를 줄임(올려 둔 그림은 그대로 두고 읽는 법만 바꿈)
   lite(v, r) {
-    const gl = r.getContext(), x = gl.getExtension('EXT_texture_filter_anisotropic'), n = v ? 2 : this.quality > 1 ? 8 : 4; if (!x) return;
+    this.fans?.lite(v); const gl = r.getContext(), x = gl.getExtension('EXT_texture_filter_anisotropic'), n = v ? 2 : this.quality > 1 ? 8 : 4; if (!x) return;
     for (const t of [...this.turf.sharp, this.seat.material.uniforms.tMap.value]) { t.anisotropy = n; const w = r.properties.get(t).__webglTexture; if (w) { r.state.bindTexture(gl.TEXTURE_2D, w); gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, n); } }
   }
-  update(dt) { this.u.uT.value += dt; }
+  // 맞붙는 두 구단의 색과 이름을 관중과 띠 전광판에 옮김
+  clubs(home, away) { this.ribbon_?.draw(home.name, away.name); this.fans?.colors(home.c, away.c); }
+  update(dt) { this.u.uT.value += dt; this.fans?.update(dt); }
 }

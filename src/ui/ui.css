@@ -213,3 +213,9 @@ button:focus-visible { outline: 3px solid var(--team); outline-offset: 3px; }
 @media (max-aspect-ratio: 1/1) { .intro { bottom: 40vh; min-width: 0; zoom: .84; } .won { top: 21vh; } .won > div { min-width: 0; max-width: 92vw; } .mynum { display: none; } .moved { gap: 11px; } .moved b { font-size: 21px; } .moved s { font-size: 17px; } .won > div { padding: 8px 20px 9px 12px; } .won > div:nth-child(n+3) { display: none; } .won .medal { width: 48px; height: 48px; } .won b { font-size: 25px; } .moved s::after { margin-left: 5px; } .moved span { gap: 4px; } .moved small { font-size: 12.5px; } }
 @media (prefers-reduced-motion: reduce) { .intro, .won > div, .won .medal { animation-name: none; } }
 @media (max-aspect-ratio: 1/1) { .half .mid ol:not(.told) li { flex-wrap: wrap; gap: 0 6px; line-height: 1.3; margin-bottom: 5px; } .half .mid ol:not(.told) li small { width: 100%; white-space: normal; } }
+/* 중계석의 말과 응원가의 노랫말 */
+.cap { display: flex; align-items: stretch; max-width: min(640px, 56vw); font-size: 17px; font-weight: 650; line-height: 1.35; background: rgba(10, 20, 36, .78); } .cap em { flex: none; display: grid; place-items: center; padding: 0 10px; font-size: 14px; font-weight: 750; font-style: normal; color: var(--ink); background: var(--chalk); } .cap b { padding: 6px 13px 7px; font-weight: 650; text-wrap: balance; } .cap.a em { background: #9fc3ea; } .cap.s em { background: var(--team); color: var(--team-ink, #0a1424); } .cap.in { animation: pop .22s ease-out; }
+#hud.filming .cap { visibility: visible; }
+@media (max-height: 520px) { .cap { font-size: 14.5px; } .cap em { font-size: 12.5px; padding: 0 8px; } .cap b { padding: 4px 10px 5px; } }
+@media (max-width: 700px) and (max-aspect-ratio: 1/1) { .cap { max-width: 100%; font-size: 15.5px; } .cap em { font-size: 13px; padding: 0 8px; } .cap b { padding: 5px 11px 6px; } }
+.asking .cap { display: none; }

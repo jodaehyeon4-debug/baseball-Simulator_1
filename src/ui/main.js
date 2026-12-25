@@ -10,6 +10,8 @@ import { Hud } from './hud.js';
 import { Store } from './store.js';
 import { App } from './app.js';
 import { Sound } from '../game/sound.js';
+import { Cheer } from '../game/cheer.js';
+import { Talk } from '../game/talk.js';
 import { Pace, rungsFor } from '../game/pace.js';
 
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), test = q.has('test'), load = $('load'), canvas = $('view');
@@ -19,7 +21,7 @@ const fail = (e) => { console.error(e); load.querySelector('p').innerHTML = '야
 
 async function start() {
   const store = new Store(), look = store.opt.look, quality = q.has('q') ? +q.get('q') : look === 'high' ? 2 : 1;
-  const stage = await Stage.create({ canvas, quality, time: q.get('time') || 'day', preserve: test, onProgress: step }), hud = new Hud($('hud')), input = new Input(canvas), sound = new Sound(), game = new Game({ stage, hud, input, sound });
+  const stage = await Stage.create({ canvas, quality, time: q.get('time') || 'day', preserve: test, onProgress: step }), hud = new Hud($('hud')), input = new Input(canvas), sound = new Sound(), game = new Game({ stage, hud, input, sound }); sound.cheer = game.cheer = new Cheer({ sound, fans: stage.park.fans, hud }); sound.talk = game.talk = new Talk({ sound, hud });
   const app = new App({ root: $('menu'), game, hud, store, sound, stage }), fix = q.has('dpr') ? +q.get('dpr') : 0; let scale = fix || 1, pace = null;
   const fit = () => { stage.size(innerWidth, innerHeight, scale); hud.size(innerWidth, innerHeight); }; addEventListener('resize', fit);
   hud.touch(input.touch); addEventListener('pointerdown', (e) => hud.touch(input.touch = e.pointerType !== 'mouse'), true);          // 손가락으로 만지는 기기에서는 자판 표시를 숨기고 손가락 안내를 보여 줌

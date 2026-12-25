@@ -2,6 +2,8 @@
 import * as K from '../game/career.js';
 import { CareerMatch } from '../game/carmatch.js';
 import { CLUBS, ranked, setClubs } from '../game/league.js';
+import { MOODS, compose } from '../game/song.js';
+import { ofCareer } from '../game/cheer.js';
 import { squadOf } from '../game/players.js';
 import { traitOf } from '../game/squad.js';
 import { POS } from '../game/match.js';
@@ -14,7 +16,8 @@ import { FA, other } from '../game/front.js';
 import { badge, medal } from './hud.js';
 import { cleanName, cleanNum } from './store.js';
 
-const TABS = { next: '경기', train: '훈련', way: '진로', ach: '업적', rec: '기록', rank: '순위' };
+const TABS = { next: '경기', train: '훈련', way: '진로', ach: '업적', rec: '기록', rank: '순위', song: '응원가' };
+const MOOD = [['', '알아서'], ...MOODS];
 const bar = (v, c = '') => `<i class="bar_ ${c}" style="--v:${Math.max(0, Math.min(100, v))}%"></i>`;
 const warNow = (C, i) => (i ? seasonWar(C) : warOf(C.S[0], { pos: C.pos, glv: C.A.glv, lvl: 0, start: C.role === 'start' }));
 const seg = (k, L, v) => `<div class="seg" role="group">${L.map(([x, t]) => `<button data-car="${k}" data-v="${x}" aria-pressed="${x === v}" class="${x === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
@@ -54,7 +57,7 @@ export const CareerPages = {
   // ── 다음 경기 · 훈련 · 기록 · 순위 ──
   careerHub(C, tab) {
     const arm = K.isArm(C), s = C.S[C.lvl], me = `<div class="card_" style="--c:${CLUBS[C.club].main}"><em>${C.num}</em><div><small>${CLUBS[C.club].name}</small><b>${C.name}${badge(titleOf(C))}</b><span>${K.jobKo(C)}${arm ? '' : `, ${POS[C.pos]}`}, ${C.age}살, ${C.year}년차</span></div><u><small>종합</small>${K.ovr(C)}</u></div>${this.fanBar(C)}`, tabs = `<div class="tabs" role="tablist">${Object.entries(TABS).map(([k, t]) => `<button role="tab" data-car="tab" data-v="${k}" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}">${t}${k === 'train' && C.pts ? `<sup>${C.pts}</sup>` : ''}</button>`).join('')}</div>`; let h, f = '';
-    if (tab === 'next') [h, f] = this.careerNext(C, s, arm); else if (tab === 'train') h = this.careerTrain(C); else if (tab === 'way') h = this.careerWay(C); else if (tab === 'ach') h = this.careerAch(C, arm); else if (tab === 'rec') h = this.careerRec(C, arm); else h = this.careerRank(C);
+    if (tab === 'next') [h, f] = this.careerNext(C, s, arm); else if (tab === 'train') h = this.careerTrain(C); else if (tab === 'way') h = this.careerWay(C); else if (tab === 'ach') h = this.careerAch(C, arm); else if (tab === 'rec') h = this.careerRec(C, arm); else if (tab === 'song') [h, f] = this.careerSong(C); else h = this.careerRank(C);
     this.page('hub', '커리어 모드', `${me}${tabs}${h}`, f);
   },
   fanBar(C) { const k = stageOf(C.fans), a = STAGE[k][0], b = STAGE[k + 1]?.[0]; return `<div class="fanbar"><b>${STAGE[k][1]}</b>${bar(b ? ((C.fans - a) / (b - a)) * 100 : 100)}<span>팬 ${C.fans.toLocaleString()}명</span></div>`; },
@@ -106,6 +109,15 @@ export const CareerPages = {
     const now = M.nums(), more = arm ? [['승', L.S.w], ['세이브', L.S.sv], ['이닝', K.innOf(L.S.o)], ['삼진', L.S.k], ['볼넷', L.S.bb], ['맞은 안타', L.S.h]] : [['안타', L.S.h], ['홈런', L.S.hr], ['타점', L.S.rbi], ['도루', L.S.sb], ['볼넷', L.S.bb], ['삼진', L.S.so], ['출루율', L.S.pa ? K.dot3((L.S.h + L.S.bb) / L.S.pa) : '-'], ['장타율', L.S.ab ? K.dot3(K.opsOf(L.S) - (L.S.h + L.S.bb) / L.S.pa) : '-']], cells = (X, c = '') => `<div class="cells ${c}">${X.map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join('')}</div>`;
     this.pz = document.createElement('div'); this.pz.className = 'app pause stats'; this.pz.innerHTML = `<section><h2>${C.name}${badge(t)}</h2><p class="who_">${K.jobKo(C)}, 팬 ${C.fans.toLocaleString()}명</p><h3>오늘</h3>${arm ? cells([['이닝', K.innOf(L.day.o)], ['실점', L.day.r], ['삼진', L.day.k], ['볼넷', L.day.bb]]) : `<p class="log">${B.log.length ? B.log.map((x) => `<i class="${/안타|루타|홈런/.test(x) ? 'hit' : ''}">${x}</i>`).join('') : '아직 타석에 서지 않았어요.'}</p>`}<h3>${st}</h3>${cells(now, 'main')}${cells(more)}<h3>1군 통산</h3>${L.T.g ? this.careerTable([], arm, [L.T, cw]) : '<p class="tip">아직 1군 기록이 없어요.</p>'}<p class="tip">${arm ? 'WHIP는 한 이닝에 내보낸 주자의 수, FIP는 수비의 도움을 뺀 평균자책점이에요. 낮을수록 좋아요.' : 'wRC+는 100이 리그 평균이에요. 높을수록 점수를 많이 만드는 타자예요.'} WAR는 내가 팀에 더 안긴 승리예요.</p><button class="big" data-resume data-first>돌아가기<kbd>Tab</kbd></button></section>`; document.body.appendChild(this.pz); this.pz.addEventListener('click', (e) => this.click(e)); this.pz.querySelector('[data-first]').focus({ preventScroll: true }); return true;
   },
+  // 내 선수의 응원가: 이름, 등번호, 유형으로 지은 노래를 들어 보고, 마음에 들 때까지 다시 만듦
+  songOf(C) { return ofCareer(C, CLUBS[C.club].short); },
+  careerSong(C) {
+    const w = this.songOf(C), S = compose(w, w.seed, w.mood), on = this.sound?.cheer?.on?.demo; return [`<div class="song"><h3>${C.name} 응원가<small>${Math.round(S.bpm)}박, ${MOODS.find((m) => m[0] === S.mood)[1]}</small></h3><ol>${S.lyric.map((t) => `<li>${t}</li>`).join('')}</ol></div><div class="set"><label>분위기</label><div class="seg" role="group">${MOOD.map(([k, t]) => `<button data-car="mood" data-v="${k}" aria-pressed="${(C.tune?.mood || '') === k}" class="${(C.tune?.mood || '') === k ? 'on' : ''}">${t}</button>`).join('')}</div></div><p class="tip">내가 ${C.pos === 1 ? '마운드에 오르면' : '타석에 서면'} 1루 쪽 관중석에서 이 노래를 불러요. 이름과 등번호, 선수 유형에 맞춰 노랫말과 가락을 새로 지었어요.</p>`, `<button class="big" data-car="hear" data-first>${on ? '멈추기' : '들어 보기'}<kbd>Enter</kbd></button><button class="quiet" data-car="tune">다시 만들기</button>`];
+  },
+  careerSing(C) {
+    const Y = this.sound?.cheer, b = this.root.querySelector('[data-car="hear"]'); clearInterval(this.singing); if (!Y) return; if (Y.on?.demo) { Y.stop(0.2); if (b) b.firstChild.textContent = '들어 보기'; this.root.querySelectorAll('.song li').forEach((e) => e.classList.remove('on')); return; } const s = Y.try_(this.songOf(C)); if (b) b.firstChild.textContent = '멈추기';
+    this.singing = setInterval(() => { const L = this.root.querySelectorAll('.song li'); if (!Y.on?.demo || !L.length) return clearInterval(this.singing); const t = ((Y.beat % s.S.beats) + s.S.beats) % s.S.beats, i = Math.min(4, Math.floor(t / 8)); L.forEach((e, k) => e.classList.toggle('on', k === i)); }, 100);
+  },
   careerHall(C) { this.page('hub', '커리어 모드', `<div class="card_" style="--c:${CLUBS[C.club].main}"><em>${C.num}</em><div><small>은퇴한 선수</small><b>${C.name}${badge(titleOf(C))}</b><span>${POS[C.pos]}, ${C.hist.length}시즌</span></div><u><small>${C.fame ? '명예의 전당' : '선수 점수'}</small>${C.score}</u></div><p class="tip">${C.fame ? '명예의 전당에 이름을 남겼어요.' : `${HALL}점을 넘으면 명예의 전당에 올라요.`} WAR, 상, 우승, 통산 순위를 모아 점수를 매겨요.</p>${this.careerRec(C, K.isArm(C))}${this.careerAch(C, K.isArm(C))}`, '<button class="big" data-car="fresh" data-first>새 선수로 시작<kbd>Enter</kbd></button>'); },
 
   // ── 누르기 ──
@@ -113,7 +125,7 @@ export const CareerPages = {
   careerDo(k, v, b) {
     const S = this.store, C = S.d.car, N = this.new_, val = v === 'true' ? true : v === 'false' ? false : isNaN(v) || v === undefined ? v : +v, again = (tab = this.args.tab) => { this.keep(); const e = this.root.querySelector('.rows'), y = e?.scrollTop || 0; this.show('career', { tab, cat: this.args.cat }); const n = this.root.querySelector('.rows'); if (n && k !== 'tab' && k !== 'card') n.scrollTop = y; };
     if (!C) { if (k === 'pos' || k === 'left' || k === 'type') { N[k] = val; return again(); } if (k === 'make') { S.d.car = K.newCareer({ ...N, num: N.num === '' ? '' : N.num, gift: this.gift() }); this.new_ = null; return again('next'); } return; }
-    if (k === 'tab') return again(v); if (k === 'card') { const club = C.club; K.answer(C, +v); if (club !== C.club) this.clubs_ = null; return again('next'); } if (k === 'way') { if (!b.dataset.sure && b.dataset.ask !== '') { b.dataset.sure = 1; b.textContent = b.dataset.ask || `${b.textContent}, 한 번 더 누르기`; b.classList.add('sure'); return; } K.go(C, v, b.dataset.o); this.clubs_ = null; this.sang = null; return again(C.Q.length ? 'next' : 'way'); } if (k === 'today') { K.today(C, v === 'arm'); this.clubs_ = null; } else if (k === 'goal') C.goal = +v; else if (k === 'prep') C.prep = v; else if (k === 'only') C.only = val; else if (k === 'up') K.train(C, v); else if (k === 'auto') K.spend(C); else if (k === 'perk') K.equip(C, v); else if (k === 'wear') K.wear(C, v); else if (k === 'cat') this.args.cat = v; else if (k === 'play') return this.careerPlay(); else if (k === 'sim') { this.careerSim(C); return again('next'); }
+    if (k === 'hear') return this.careerSing(C); if (k === 'tune' || k === 'mood') { C.tune = { n: C.tune?.n || 0, mood: C.tune?.mood || '' }; if (k === 'tune') C.tune.n++; else C.tune.mood = v; again('song'); return this.careerSing(C); } if (k === 'tab') return again(v); if (k === 'card') { const club = C.club; K.answer(C, +v); if (club !== C.club) this.clubs_ = null; return again('next'); } if (k === 'way') { if (!b.dataset.sure && b.dataset.ask !== '') { b.dataset.sure = 1; b.textContent = b.dataset.ask || `${b.textContent}, 한 번 더 누르기`; b.classList.add('sure'); return; } K.go(C, v, b.dataset.o); this.clubs_ = null; this.sang = null; return again(C.Q.length ? 'next' : 'way'); } if (k === 'today') { K.today(C, v === 'arm'); this.clubs_ = null; } else if (k === 'goal') C.goal = +v; else if (k === 'prep') C.prep = v; else if (k === 'only') C.only = val; else if (k === 'up') K.train(C, v); else if (k === 'auto') K.spend(C); else if (k === 'perk') K.equip(C, v); else if (k === 'wear') K.wear(C, v); else if (k === 'cat') this.args.cat = v; else if (k === 'play') return this.careerPlay(); else if (k === 'sim') { this.careerSim(C); return again('next'); }
     else if (k === 'simall') { for (let i = 0; i < K.STOPS && !C.post && !C.done; i++) { this.careerSim(C); const at = C.Q.findIndex((q) => q.k !== 'week' && !(q.k === 'ach' && q.L.every((id) => ACH[id].tier < 2))); if (at >= 0) { C.Q.splice(0, Math.max(0, at - 1)); break; } } return again('next'); }
     else if (k === 'retire' || k === 'fresh') { if (k === 'fresh') { S.d.car = null; return again(); } if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 은퇴해요'; b.classList.add('sure'); return; } K.retire(C); return again('next'); } again();
   },

@@ -1,5 +1,5 @@
 // 소리: 경기에서 일어나는 일을 듣는 자리에 맞게 들려준다. 멀면 작고 늦고 둔하게, 옆이면 옆에서.
-// 재료는 assets/pro/snd.bin(tools/sound/make.py로 만든 꾸러미)과 심판 목소리 assets/voice/call_*.mp3.
+// 재료는 assets/pro/snd.bin(tools/sound/make.py로 만든 꾸러미), 관중 소리 assets/pro/crowd.bin(tools/sound/crowd.py)과 심판 목소리 assets/voice/call_*.mp3.
 import { surfaceAt } from '../play/field.js';
 import { sampleAt } from '../play/physics.js';
 
@@ -12,22 +12,37 @@ const TUNE = new Set(['good', 'good1', 'bad', 'half', 'win', 'ready']);         
 
 export class Sound {
   constructor({ base = './assets/' } = {}) {
-    this.base = base; this.sfx = 0.8; this.voc = 0.9; this.tun = 0.4; this.B = {}; this.last = {}; this.n = 0; this.menu = true; this.P = null; this.pack = fetch(base + 'pro/snd.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); const wake = () => this.wake();
+    this.base = base; this.sfx = 0.8; this.voc = 0.9; this.tun = 0.4; this.crw = 0.8; this.tlk = 0.9; this.B = {}; this.last = {}; this.n = 0; this.menu = true; this.P = null; const get = (f) => fetch(base + f).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null); this.pack = get('pro/snd.bin'); this.pack2 = get('pro/crowd.bin'); const wake = () => this.wake();
     if (typeof window !== 'undefined') { for (const e of ['pointerdown', 'pointerup', 'keydown', 'touchend']) window.addEventListener(e, wake, { passive: true, capture: true }); document.addEventListener('visibilitychange', () => { const c = this.ctx; if (c) document.hidden ? c.suspend() : c.resume(); }); }
   }
   // 첫 손짓에 켜짐(브라우저 규칙)
   wake() {
     if (this.ctx) { if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume(); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = (this.ctx = new AC({ latencyHint: 'interactive' })), G = (v, to) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
-    const out = c.createDynamicsCompressor(); out.threshold.value = -10; out.knee.value = 8; out.ratio.value = 5; out.attack.value = 0.002; out.release.value = 0.14; out.connect(c.destination); this.gs = G(this.sfx, out); this.gv = G(this.voc, out); this.gt = G(this.tun, out);
+    const out = c.createDynamicsCompressor(); out.threshold.value = -10; out.knee.value = 8; out.ratio.value = 5; out.attack.value = 0.002; out.release.value = 0.14; out.connect(c.destination); this.gs = G(this.sfx, out); this.gv = G(this.voc, out); this.gt = G(this.tun, out); this.gc = G(this.crw * 0.8, out); this.gk = G(this.tlk, out);
     this.slow = c.createBiquadFilter(); this.slow.type = 'lowpass'; this.slow.frequency.value = 19000; this.slow.Q.value = 0.5; this.slow.connect(this.gs); this.field = G(1, this.slow); this.ui_ = G(1, this.gs);
     const hall = c.createConvolver(); hall.normalize = false; hall.buffer = this.stands(); hall.connect(this.slow); this.echo = G(1, hall); const vh = c.createConvolver(); vh.normalize = false; vh.buffer = hall.buffer; vh.connect(this.gv);
     const vc = c.createDynamicsCompressor(); vc.threshold.value = -26; vc.knee.value = 6; vc.ratio.value = 5; vc.attack.value = 0.003; vc.release.value = 0.12; this.mouth = G(1.5, vc); vc.connect(this.gv); this.vecho = G(0.5, vh);
-    this.air(); this.load();
+    this.cs = c.createBiquadFilter(); this.cs.type = 'lowpass'; this.cs.frequency.value = 19000; this.cs.Q.value = 0.5; this.duck = G(1, this.gc); this.cs.connect(this.duck); this.air(); this.load();
   }
   async load() {
     const c = this.ctx, dec = (a) => new Promise((ok) => { try { const p = c.decodeAudioData(a, ok, () => ok(null)); p?.catch?.(() => ok(null)); } catch { ok(null); } }), put = (k, b) => { if (!b) return; const d = b.getChannelData(0); let m = 0, at = 0; for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > m) { m = v; at = i; } } let s = 0; while (s < d.length && Math.abs(d[s]) < m * 0.02) s++; b.t0 = s / b.sampleRate; b.pk = at / b.sampleRate - b.t0; this.B[k] = b; };
-    const voices = Object.values(VOICE).map((v) => fetch(`${this.base}voice/call_${v}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((a) => a && dec(a)).then((b) => put('v_' + v, b)).catch(() => {})), a = await this.pack; if (!a) return; const len = new DataView(a).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(a, 8, len))), o = 8 + len;
+    const voices = Object.values(VOICE).map((v) => fetch(`${this.base}voice/call_${v}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((a) => a && dec(a)).then((b) => put('v_' + v, b)).catch(() => {})), a = await this.pack; this.load2(dec); if (!a) return; const len = new DataView(a).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(a, 8, len))), o = 8 + len;
     await Promise.all([...Object.entries(H).map(([k, [at, n]]) => dec(a.slice(o + at, o + at + n)).then((b) => put(k, b))), ...voices]); this.ready = true;
+  }
+  // 관중 소리 꾸러미. 웅성거림은 끝없이 돌림
+  async load2(dec) {
+    const a = await this.pack2; if (!a) return; const len = new DataView(a).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(a, 8, len))), o = 8 + len; await Promise.all(Object.entries(H).map(([k, [at, n]]) => dec(a.slice(o + at, o + at + n)).then((b) => { if (b) this.B['c_' + k] = b; })));
+    const b = this.B.c_mur, c = this.ctx; if (!b) return; const s = c.createBufferSource(), g = (this.mur = c.createGain()); s.buffer = b; s.loop = true; s.loopStart = 0.05; s.loopEnd = 12.05 < b.duration ? 12.05 : b.duration; g.gain.value = 0; s.connect(g).connect(this.cs); s.start();
+  }
+  murmur(v) { if (this.mur && Math.abs(v - (this.murV ?? -1)) > 0.01) { this.murV = v; this.mur.gain.setTargetAtTime(v, this.ctx.currentTime, 0.25); } }
+  // 관중의 함성, 탄식, 박수. pan: 왼쪽 −1 ~ 오른쪽 1
+  crowd(k, g = 1, pan = 0, at = 0, rate = 1) { const b = this.B['c_' + k], c = this.ctx; if (!b || !c || c.state !== 'running' || !(this.crw > 0)) return; const s = c.createBufferSource(), v = c.createGain(); s.buffer = b; s.playbackRate.value = rate; v.gain.value = g * 0.9; s.connect(v).connect(this.pan_(pan)); s.start(c.currentTime + at); }
+  pan_(p, to = this.cs) { const c = this.ctx; if (!c.createStereoPanner) return to; const n = c.createStereoPanner(); n.pan.value = p; n.connect(to); return n; }
+  buffer(data, sr) { const b = this.ctx.createBuffer(1, data.length, sr); b.getChannelData(0).set(data); return b; }
+  // 응원가를 처음부터 끝없이 되풀이함. 돌려준 것으로 크기, 방향, 멈춤을 다룸
+  song(buf, pan = 0, g = 1) {
+    const c = this.ctx, s = c.createBufferSource(), v = c.createGain(), n = this.pan_(pan), w = c.createGain(); s.buffer = buf; s.loop = true; v.gain.value = 0; s.connect(v).connect(n); w.gain.value = 0.5; v.connect(w).connect(this.echo); const t0 = c.currentTime + 0.03; s.start(t0); if (g) v.gain.setTargetAtTime(g * 0.62, t0, 0.1);
+    return { gain: (x, k = 0.3) => v.gain.setTargetAtTime(x * 0.62, c.currentTime, k), pan: (p) => { if (n.pan) n.pan.value = p; }, time: () => Math.max(0, c.currentTime - t0), stop: (f = 0.4) => { v.gain.setTargetAtTime(0, c.currentTime, f / 3); s.stop(c.currentTime + f * 1.5); } };
   }
   // 빈 관중석에서 돌아오는 메아리: 본부석은 빠르고 외야는 0.6초 뒤
   stands() {
@@ -41,10 +56,10 @@ export class Sound {
   }
 
   // ── 앱에서 부르는 것 ──
-  volume(s, v, m) { this.sfx = s ?? this.sfx; this.voc = v ?? this.voc; this.tun = m ?? this.tun; if (!this.ctx) return; const t = this.ctx.currentTime; this.gs.gain.setTargetAtTime(this.sfx, t, 0.03); this.gv.gain.setTargetAtTime(this.voc, t, 0.03); this.gt.gain.setTargetAtTime(this.tun, t, 0.03); }
+  volume(s, v, m, w, k) { this.crw = w ?? this.crw; this.tlk = k ?? this.tlk; this.sfx = s ?? this.sfx; this.voc = v ?? this.voc; this.tun = m ?? this.tun; if (!this.ctx) return; const t = this.ctx.currentTime; this.gs.gain.setTargetAtTime(this.sfx, t, 0.03); this.gv.gain.setTargetAtTime(this.voc, t, 0.03); this.gt.gain.setTargetAtTime(this.tun, t, 0.03); this.gc.gain.setTargetAtTime(this.crw * 0.8, t, 0.03); this.gk.gain.setTargetAtTime(this.tlk, t, 0.03); }
   scene(s) { this.menu = s === 'menu'; this.P = null; }
   ui(k) { this.raw(k, this.ui_, 1); }
-  sample(k) { if (k === 'voice') this.raw('v_strike', this.mouth, 1); else if (k === 'tune') this.play('good'); else this.raw('bat1', this.ui_, 0.8); }
+  sample(k) { if (k === 'voice') this.raw('v_strike', this.mouth, 1); else if (k === 'tune') this.play('good'); else if (k === 'crowd') this.crowd('yea', 1); else if (k === 'talk') this.talk?.sample(); else this.raw('bat1', this.ui_, 0.8); }
   play(k) { this.raw(k, TUNE.has(k) ? this.gt : this.ui_, 1); }
   raw(k, to, g = 1, rate = 1, at = 0) { const b = this.B[k], c = this.ctx; if (!b || !c || c.state !== 'running') return null; const s = c.createBufferSource(), v = c.createGain(); s.buffer = b; s.playbackRate.value = rate; v.gain.value = g; s.connect(v).connect(to); s.start(c.currentTime + at, b.t0); return s; }
 
@@ -66,7 +81,7 @@ export class Sound {
   // ── 매 프레임: 지금 보이는 판(경기, 다시 보기, 중계)을 듣는다 ──
   // v: 시간의 빠르기(느린 순간이면 0에 가까움)
   listen(g, dt, v = g.ts) {
-    const cast = g.S.cast, P = cast.play, c = this.ctx; this.cam = g.S.cam; this.me = cast.me; if (!P || !c) return; const now = P.t, tape = !!P.src; this.bend = v < 0.6 ? 0.68 + 0.5 * clamp(v, 0, 0.6) : 1;
+    const cast = g.S.cast, P = cast.play, c = this.ctx; this.cam = g.S.cam; this.cheer?.frame(g, dt, v); this.talk?.frame(g, dt, v); this.me = cast.me; if (!P || !c) return; const now = P.t, tape = !!P.src; this.bend = v < 0.6 ? 0.68 + 0.5 * clamp(v, 0, 0.6) : 1;
     if (this.P !== P || now < this.t - 0.02 || now > this.t + 0.6) { this.P = P; this.t = now; this.i = tape ? 0 : P.log.length; if (tape) while (this.i < P.log.length && P.log[this.i].t <= now) this.i++; this.tr = null; this.st = new Map(); }
     const L = P.log; while (this.i < L.length && (!tape || L[this.i].t <= now)) this.heard(L[this.i++], P, g, v); this.soon = (this.soon || []).filter((x) => { if (x.P !== P) return false; if (now < x.t) return true; x.f(); return false; });
     this.ball(P, v); if (v > 0) this.feet(cast, P, dt); this.mood(g, dt, v); this.t = now;
@@ -108,7 +123,7 @@ export class Sound {
   }
   // 느린 순간: 소리가 물속처럼 먹먹해지고 심장이 뜀
   mood(g, dt, v) {
-    const c = this.ctx, live = g.mode === 'live' && !!this.me, slow = live && v < 0.42; if (slow !== this.dim) { this.dim = slow; this.slow.frequency.setTargetAtTime(slow ? 950 : 19000, c.currentTime, slow ? 0.05 : 0.09); if (slow) { this.raw('dip', this.ui_, 0.55); this.beat = 0.25; } }
+    const c = this.ctx, live = g.mode === 'live' && !!this.me, slow = live && v < 0.42; if (slow !== this.dim) { this.dim = slow; for (const f of [this.slow, this.cs]) f.frequency.setTargetAtTime(slow ? 950 : 19000, c.currentTime, slow ? 0.05 : 0.09); if (slow) { this.raw('dip', this.ui_, 0.55); this.beat = 0.25; } }
     if (slow && g.asked) { this.beat -= dt; if (this.beat <= 0) { const k = clamp(g.think / 3, 0, 1); this.raw('heart', this.ui_, 0.55 + 0.25 * k, 1 + 0.08 * k); this.beat = 0.98 - 0.32 * k; } }
   }
 }

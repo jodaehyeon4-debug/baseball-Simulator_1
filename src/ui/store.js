@@ -2,7 +2,7 @@
 const KEY = 'my-baseball.1';
 const BASE = () => ({
   star: {}, n: {}, last: null,
-  opt: { level: 1, innings: 3, len: 9, arms: null, sfx: 0.8, tune: 0.4, voice: 0.9, look: 'auto', film: true, sky: 'auto', backs: { pitch: true, bat: true } },
+  opt: { level: 1, innings: 3, len: 9, arms: null, sfx: 0.8, tune: 0.4, voice: 0.9, crowd: 0.8, talk: 0.9, look: 'auto', film: true, sky: 'auto', backs: { pitch: true, bat: true } },
   me: { name: '', num: '', left: false, pos: 6 },
   rec: { g: 0, w: 0, l: 0, t: 0, pa: 0, ab: 0, h: 0, b2: 0, hr: 0, bb: 0, so: 0, rbi: 0, run: 0, sb: 0, outs: 0, k: 0, chance: 0, miss: 0 },
   ump: { g: 0, n: 0, ok: 0 },                                                      // 심판으로 뛴 경기 수, 판정 수, 맞은 수
