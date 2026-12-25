@@ -63,7 +63,7 @@ export class App {
     if (this.sound?.cheer?.on?.demo) this.sound.cheer.stop(0.2); this.game.talk?.clear();
     this.scr = s; this.league(); this.dress(); this.args = a; this.pins = null; const f = this['s_' + s]; this.root.innerHTML = ''; this.root.hidden = false; this.root.className = 'app at-' + s; f.call(this, a); this.trail[push ? 'add' : 'put']({ s, a }); this.sound?.scene?.('menu'); const b = this.root.querySelector('[data-first]') || this.root.querySelector('nav button, .sits button'); if (this.keyed) b?.focus({ preventScroll: true });
   }
-  html(h) { this.root.appendChild(el(h)); this.bandK = null; }
+  html(h) { this.root.appendChild(el(h)); this.fresh(); this.bandK = null; }
   bar(t, sub = '') { return `<header class="bar"><button class="back" data-back aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h2>${t}</h2>${sub}</header>`; }
 
   s_home() {
@@ -168,13 +168,17 @@ export class App {
 
   // ── 누르기 ──
   click(e) {
-    const b = e.target.closest('button'); if (!b) return; const d = b.dataset, st = this.store; this.sound?.ui?.(d.back !== undefined ? 'back' : 'ok'); this.keyed = e.detail === 0;
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset, st = this.store; if (this.early(e, b)) return; this.sound?.ui?.(d.back !== undefined ? 'back' : 'ok'); this.keyed = e.detail === 0;
     if (d.car) return this.careerDo(d.car, d.v, b); if (d.go) return this.go(d.go); if (d.arm) return this.armed(d.arm); if (d.solo) return this.solo(d.solo === 'keep' ? this.saved() : null); if (d.pen !== undefined) return this.penList(); if (d.relieve) { this.resume(); this.game.relieve(d.relieve === 'hand' ? 'hand' : +d.relieve); return; } if (d.back !== undefined) return this.home(); if (d.spot) { this.at = d.spot; this.args.at = d.spot; this.trail.put({ s: this.scr, a: this.args }); this.back.o.at = d.spot; if (this.mode && POS[d.spot]) { st.set('me', { pos: +d.spot }); this.dress(); } return this.drawSpot(); }
     if (d.tab) { this.grp = d.tab; this.at = SPOTS[d.tab].L[d.tab === 'field' ? 5 : 0]; this.args.at = this.at; this.back.o.at = this.at; this.root.querySelectorAll('.tabs button').forEach((x) => { const on = x.dataset.tab === d.tab; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); this.drawPins(); return this.drawSpot(); }
     if (d.inn !== undefined) { this.args.k = +d.inn; return this.show('course', this.args); } if (d.sit) { const L = this.scr === 'course' ? COURSE[this.k].ids : this.scr === 'cage' ? CAGE : this.sitsAt(this.at).map((s) => s.id); return this.sit(d.sit, L); } if (d.start !== undefined) return this.match();
     if (d.set) return this.setting(d.set, d.v, b); if (d.resume !== undefined) return this.resume(); if (d.again !== undefined) { this.resume(); return this.game.again(); } if (d.quit !== undefined) return this.leave();
     if (d.wipe !== undefined) { if (d.sure) { st.wipe(); return this.show('set'); } b.dataset.sure = 1; b.textContent = '한 번 더 누르면 모두 지워져요'; b.classList.add('sure'); }
   }
+  // 화면이 바뀌자마자 같은 자리에 온 누르기는 버림: 연달아 눌린 마우스, 화면이 멈칫한 사이에 여러 번 누른 것이 다음 카드의 단추까지 누르지 않게.
+  // 한 번 더 누르면 지워지는 단추도 두 번 연달아 눌린 것은 세지 않음. 훈련의 +1은 빠르게 눌러도 됨
+  early(e, b) { if (!e.isTrusted || b.dataset.car === 'up') return false; const t = e.timeStamp, wait = b.dataset.sure ? 500 : 320, from = b.dataset.sure ? Math.max(this.hit || 0, this.drawn || 0) : this.drawn || 0; if (t - from < wait) return true; this.hit = t; return false; }
+  fresh() { this.drawn = performance.now(); requestAnimationFrame(() => { this.drawn = Math.max(this.drawn, performance.now()); }); }
   home() { this.trail.back(); }
   setting(k, v, b) {
     const S = this.store, val = v === 'true' ? true : v === 'false' ? false : isNaN(v) ? v : +v; if (['pos', 'left'].includes(k)) { S.set('me', { [k]: val }); this.dress(); if (k === 'pos') return this.show('me'); } else { S.set('opt', { [k]: val }); this.apply(); if (k === 'sky') this.sky(this.run ? 'day' : 'dusk'); if (['sfx', 'voice', 'tune', 'crowd', 'talk'].includes(k)) this.sound?.sample?.(k); }
@@ -187,6 +191,7 @@ export class App {
   }
   redress() { const P = this.game.play, S = this.stage, s = this.game.sit; if (!P || this.back.kind !== 'me') return; S.cast.bind(P, { order: s.order, cast: s.cast }); }
   key(e) {
+    if (e.repeat && ['Enter', 'NumpadEnter', 'Space'].includes(e.code) && !e.target.closest?.('input')) e.preventDefault(); if (e.repeat && ['Enter', 'NumpadEnter'].includes(e.code)) return;      // 꾹 누르고 있어도 한 번만
     if (this.pz) { if (e.code === 'Escape' || e.code === 'Tab' && this.pz.classList.contains('stats')) { e.preventDefault(); e.stopImmediatePropagation(); this.resume(); } else if (e.code !== 'Enter' && e.code !== 'Tab' && e.code !== 'Space') { e.stopImmediatePropagation(); this.arrows(e, this.pz); } else e.stopImmediatePropagation(); return; } if (this.run) { if (e.code === 'Escape' && ['set', 'live', 'ticker', 'verdict'].includes(this.game.mode)) { e.preventDefault(); e.stopImmediatePropagation(); this.pause(); } else if (e.code === 'Tab' && this.run.career && this.careerStats()) { e.preventDefault(); e.stopImmediatePropagation(); } return; } if (this.root.hidden) return; if (e.code === 'Escape' && this.scr !== 'home') return this.home(); if (e.target.closest?.('input')) { if (e.code === 'Enter') e.target.blur(); return; }
     if (this.scr === 'home' && /^(Digit|Numpad)[1-7]$/.test(e.code)) return this.root.querySelectorAll('.lineup button')[+e.code.slice(-1) - 1].click(); const f = document.activeElement; if (e.code === 'Enter' && (f === document.body || !this.root.contains(f) || f.matches('.pin.on, .tabs .on'))) { const b = this.root.querySelector('[data-first]'); if (b) { e.preventDefault(); this.keyed = true; b.click(); } return; } this.arrows(e, this.root);
   }
