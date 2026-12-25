@@ -25,7 +25,7 @@ export class CareerMatch extends SoloMatch {
   }
   get name() { return POS[this.pos]; }
   bat(t, i) { return t === 'home' && i === this.idx && this.own ? this.own : t === 'away' && this.guest?.bat && i === this.guest.i ? this.guest.bat : super.bat(t, i); }
-  arm(t) { const A = super.arm(t); if (t === 'away' && !A.i && this.guest?.arm) Object.assign(A, this.guest.arm); if (t === 'away') return { ...A, kmh: A.kmh + (this.P.kmh && !this.role ? this.P.kmh : 0) }; if (A.i || !this.role) return A; const lim = this.role === 'start' ? 88 * this.P.sta : 34 * this.P.sta; return { ...A, form: 'Pitch_A', left: this.C.left || undefined, kmh: this.P.kmh, lim, tired: clamp((A.line.n - 0.7 * lim) / (0.5 * lim), 0, 1), fuel: clamp(1 - A.line.n / (1.2 * lim), 0, 1) }; }
+  arm(t) { const A = super.arm(t); if (t === 'away' && this.guest?.arm && A.i === this.guest.i) Object.assign(A, this.guest.arm); if (t === 'away') return { ...A, kmh: A.kmh + (this.P.kmh && !this.role ? this.P.kmh : 0) }; if (A.i || !this.role) return A; const lim = this.role === 'start' ? 88 * this.P.sta : 34 * this.P.sta; return { ...A, form: 'Pitch_A', left: this.C.left || undefined, kmh: this.P.kmh, lim, tired: clamp((A.line.n - 0.7 * lim) / (0.5 * lim), 0, 1), fuel: clamp(1 - A.line.n / (1.2 * lim), 0, 1) }; }
   thief() { return null; }                                                             // 다른 주자의 도루는 감독이 정함
   gear(o = {}) { const me = this.on.indexOf(this.idx), sp = {}; if (this.own && this.off === 'home') { if (me >= 0) sp['R' + (me + 1)] = this.P.run + 0.35; if (this.batter === this.idx) sp.B = this.P.run; } return super.gear({ ...(this.own && this.off === 'away' ? { gear: { [this.pos]: { v: this.P.v, arm: this.P.arm } } } : {}), ...o, speed: { ...sp, ...o.speed } }); }
 

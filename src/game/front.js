@@ -17,14 +17,14 @@ const trust = (C, n) => { C.trust = clamp(C.trust + n, 0, 100); }, next = (C, q)
 // ── 투타 겸업: 다른 한쪽의 능력과 기록을 C.two에 두고, 오늘 할 일에 따라 통째로 맞바꿈 ──
 const HALF = ['pos', 'A', 'S', 'T', 'X', 'role', 'rung', 'hot', 'perks', 'on', 'hist', 'race', 'rival', 'peak', 'streak', 'goals', 'goal', 'best_', 'fit', 'sw', 'Z'];
 export const dual = (C) => !!C.two && !C.two.off;
-export function flip(C) { const T = C.two; if (!T) return; for (const k of HALF) { const x = C[k]; C[k] = T[k] ?? null; T[k] = x ?? null; } }
+export function flip(C) { const T = C.two; if (!T) return; for (const k of HALF) { const x = C[k]; C[k] = T[k] ?? null; T[k] = x ?? null; } if (T.rival?.P) { const v = C.rival; C.rival = T.rival; T.rival = v; } }     // 먼저 키운 선수가 라이벌이면 투타 어느 쪽에서나 같은 라이벌
 // 다른 한쪽으로 잠깐 바꿔서 일을 시키고 되돌림
 export function other(C, f) { if (!C.two) return null; flip(C); const x = f(C); flip(C); return x; }
 export function today(C, arm) { if (dual(C) && isArm(C) !== arm) { flip(C); if (!C.goals) goalsFor(C, R(C)); } }
 function openTwo(C, pos) {
   const r = R(C), up = clamp((ovr(C) - 50) * 0.35, -3, 10), A = C.A, v = (x) => clamp(Math.round(x + up), 32, 68), arm = pos === 1; if (C.two) { C.two.off = false; if (!arm) C.two.pos = pos; return; }
   const T = { pos, A: arm ? { vel: v(34 + A.arm * 0.3), ctl: v(46), brk: v(45), sta: v(44), hrt: v(48) } : { con: v(47), pow: v(48), eye: v(46), spd: v(46), glv: v(45), arm: v(30 + A.vel * 0.35) }, S: [lineOf(arm), lineOf(arm)], T: [lineOf(arm), lineOf(arm)], X: { g: 0 }, role: arm ? 'mid' : null, rung: 0, hot: 0, perks: [], on: [], peak: [2, 1], streak: 0, goals: null, goal: 0, hist: C.hist.map((h) => ({ y: h.y, age: h.age, club: h.club, rank: h.rank, S: [lineOf(arm), lineOf(arm)], W: [], war: 0, job: null })) };
-  C.two = T; other(C, () => { C.rival = newRival(C, r); C.rival.lvl = +(C.year > 1); C.race = newRace(C, r); });
+  C.two = T; other(C, () => { if (!C.rival?.P) { C.rival = newRival(C, r); C.rival.lvl = +(C.year > 1); } C.race = newRace(C, r); });
 }
 
 // ── 할 수 있는 일. no: 지금 못 하는 까닭 ──
