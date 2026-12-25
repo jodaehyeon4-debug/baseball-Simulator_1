@@ -66,7 +66,7 @@ export class Game {
 
   // ── 매 프레임 ──
   frame(dt) {
-    dt = Math.min(dt, 0.05); this.clock += dt; const m = this.mode; if (m === 'idle' || this.paused) return; if (m === 'ticker') return this.tickerFrame(dt); if (m === 'replay' || m === 'result') return this.replayFrame(dt); this.in.free = false; this.S.pane?.(null);
+    dt = Math.min(dt, 0.05); this.clock += dt; const m = this.mode; this.snd?.rest(this.paused); if (m === 'idle' || this.paused) return; if (m === 'ticker') return this.tickerFrame(dt); if (m === 'replay' || m === 'result') return this.replayFrame(dt); this.in.free = false; this.S.pane?.(null);
     const P = this.play, cast = this.S.cast; if (m === 'verdict') { if (this.M && !this.next) this.prepare(); if (this.late !== null && this.react(this.late)) { this.late = null; this.vt = Math.max(this.vt, 1.5); } this.vt -= dt; if (this.vt <= 0) return this.endVerdict(); }
     if (m === 'set') { this.wait -= dt; if (this.wait <= 0 && !this.pitched && !(this.role?.manual ?? this.sit.user?.pitch)) { this.pitched = true; this.mode = 'live'; this.sit.start ? this.sit.start(P, this) : P.pitch({ ...this.sit.pitch, ...(this.sit.hit && !this.sit.user?.bat && !this.sit.pitch?.swing ? { swing: { clip: this.sit.swing || this.sit.clip, hit: this.sit.hit } } : {}) }); } }
     if (this.in.mode === 'aim' && this.aimN && !this.in.touch) { const c = this.onPlane(this.aimN, this.role.aimU ?? 0.3); if (c) this.role.pointer(this, 'hold', c); }

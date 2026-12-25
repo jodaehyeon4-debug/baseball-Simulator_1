@@ -78,6 +78,11 @@ export class Sound {
     g.gain.value = 1 / (1 + (d / 55) ** 1.2); f.frequency.value = clamp(15000 / (1 + d / 40), 2600, 15000); s.connect(f).connect(g); let z = g; if (c.createStereoPanner) { const pn = c.createStereoPanner(); pn.pan.value = side * 0.45; g.connect(pn); z = pn; } z.connect(this.mouth); const w = c.createGain(); w.gain.value = 0.55 + d / 80; z.connect(w).connect(this.vecho); s.start(c.currentTime + Math.min(0.3, d / 340), b.t0);
   }
 
+  // 플레이가 없는 화면(공수 교대): 관중석과 중계석만 움직임
+  idle(g, dt) { this.cam = g.S.cam; this.cheer?.frame(g, dt, 1); this.talk?.frame(g, dt, 1); }
+  // 잠깐 멈춤: 관중석을 멀리 들리게 함
+  rest(v) { if (!this.ctx || !!v === !!this.rs) return; this.rs = !!v; this.gc.gain.setTargetAtTime(this.crw * (v ? 0.15 : 0.8), this.ctx.currentTime, 0.12); }
+
   // ── 매 프레임: 지금 보이는 판(경기, 다시 보기, 중계)을 듣는다 ──
   // v: 시간의 빠르기(느린 순간이면 0에 가까움)
   listen(g, dt, v = g.ts) {

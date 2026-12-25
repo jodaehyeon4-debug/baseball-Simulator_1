@@ -36,6 +36,10 @@
 - Kenney, "RPG Audio", "Impact Sounds". https://kenney.nl
 - rubberduck, "100 CC0 SFX #2". https://opengameart.org
 
+관중의 웅성거림, 함성, 탄식, 박수는 `tools/sound/crowd.py`로, 응원가는 경기 중에 `src/game/song.js`와 `src/game/choir.js`로 합성합니다. 녹음을 쓰지 않았고, 실제 구단의 응원가도 쓰지 않았습니다.
+
+중계석의 캐스터와 해설위원은 지어낸 인물이고, 목소리는 컴퓨터가 만든 합성 음성입니다(`tools/sound/voice.py`). Supertone의 Supertonic 3(OpenRAIL-M)에 들어 있는 기본 목소리를 썼으며, 실제 인물의 목소리를 흉내 내지 않았습니다. https://huggingface.co/Supertone/supertonic-3
+
 심판의 목소리와 규칙 교실의 해설은 ElevenLabs로 만든 합성 음성입니다. 실제 인물의 목소리가 아닙니다.
 
 ## 4. 글꼴
