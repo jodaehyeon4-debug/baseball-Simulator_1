@@ -28,15 +28,16 @@ def score(x, sr, q, syl):
     if len(g) < 12: return -99
     m = np.median(g); z = 12 * np.log2(g / m); tail = np.median(z[-max(5, len(z) // 8):]); e = np.sqrt(np.convolve(x ** 2, np.ones(2205) / 2205, 'same'))[::441]; on = np.flatnonzero(e > e.max() * 0.08); dyn = np.std(20 * np.log10(e[on])); r = (on[-1] - on[0]) * 441 / sr / syl; lo, hi = (0.15, 0.27) if syl < 7 else (0.13, 0.21)
     v = -(max(0, lo - r) + max(0, r - hi)) * 60 - np.mean(np.abs(np.diff(z)) > 3) * 60 + dyn * 0.4; return v + (12 * np.log2(m / 130) + min(z.std(), 5) * 0.6 + min(0, tail + 4) * 0.8 if q['lv'] else 2.4 * np.log2(m / 130) + min(z.std(), 5) * 1.2)
+AGAIN = {int(x) for x in os.environ.get('AGAIN', '').split(',') if x}
 if len(sys.argv) > 4:
     import pyworld as pw
     from supertonic import TTS
     k, n = int(sys.argv[4]), int(sys.argv[5]); T = TTS(model_dir=model, auto_download=False, intra_op_num_threads=1); sr = T.sample_rate; S = {w: T.get_voice_style(voice_name=v) for w, v in VOICE.items()}
     for i, q in enumerate(L):
         if i % n != k or os.path.exists(path(i)): continue
-        syl = max(1, len(re.findall('[가-힣]', q['say']))); W = ways(q); best = None
-        for s in range(3 if syl < 6 else 8):
-            np.random.seed(900 + i * 50 + s); w, _ = T.synthesize(W[s % len(W)], voice_style=S[q['who']], lang='ko', total_steps=8, speed=[1.12, 1.05, 0.98][s % 3]); x = np.asarray(w).squeeze().astype(float); v = score(x, sr, q, syl)
+        syl = max(1, len(re.findall('[가-힣]', q['say']))); W = ways(q); best = None; slow = i in AGAIN
+        for s in range(3 if syl < 6 else 8) if not slow else range(20, 28):          # slow: 너무 빨리 읽힌 짧은 이름을 천천히 다시
+            np.random.seed(900 + i * 50 + s); w, _ = T.synthesize(W[s % len(W)], voice_style=S[q['who']], lang='ko', total_steps=8, speed=[1.12, 1.05, 0.98][s % 3] * (0.8 if slow else 1)); x = np.asarray(w).squeeze().astype(float); v = score(x, sr, q, syl)
             if best is None or v > best[0]: best = (v, x)
         wav = path(i) + '.wav'; wavfile.write(wav, int(sr * (1.07 if q['lv'] else 1)), (finish(best[1], sr, [0.18, 0.22, 0.26][q['lv']]) * 32000).astype(np.int16)); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-ac', '1', '-ar', '32000', '-c:a', 'libmp3lame', '-b:a', '48k', '-write_xing', '0', path(i)], check=True); os.remove(wav)
     sys.exit()
