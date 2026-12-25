@@ -63,10 +63,13 @@ function brass(out, at, len, midi, gain, sr, o = {}) {
   for (let i = 0; i < n; i++) { const t = i / sr, e = Math.min(1, t / 0.025) * (0.72 + 0.28 * Math.exp(-t / 0.12)) * clamp((len + 0.09 - t) / 0.09, 0, 1); let x = 0; for (let k = 0; k < 3; k++) { const f = f0 * d[k] * (1 - 0.03 * Math.exp(-t / 0.018)); let u = (p[k] += f); if (u >= 1) u = p[k] -= 1; let s = 2 * u - 1; if (u < f) { const w = 1 - u / f; s += w * w; } else if (u > 1 - f) { const w = 1 - (1 - u) / f; s -= w * w; } x += s; } const c = clamp(TAU * f0 * (o.dark ? 2.2 : 2.2 + 5 * e), 0, 0.8); l += (x / 3 - l) * c; l2 += (l - l2) * c; out[(i0 + i) % L] += l2 * e * gain; }
 }
 
+// 구장 오르간: 배음이 고른 소리가 살짝 떨림
+function organ(out, at, len, midi, gain, sr) { const n = Math.floor((len + 0.05) * sr), i0 = Math.floor(at * sr), f = hz(midi) / sr, H = [[1, 1], [2, 0.7], [3, 0.35], [4, 0.4], [6, 0.16], [8, 0.14]].filter(([k]) => f * k < 0.45); for (let i = 0; i < n; i++) { const t = i / sr, e = Math.min(1, t / 0.006) * clamp((len + 0.05 - t) / 0.05, 0, 1), w = f * i + 0.0009 * hz(midi) / 40 * Math.sin(TAU * 6.2 * t); let x = 0; for (const [k, a] of H) x += a * Math.sin(TAU * k * w); out[(i0 + i) % out.length] += x * e * gain; } }
+
 // 노래 한 바퀴(끝과 처음이 이어짐)를 만듦. 돌려줌: { data, sr, spb }
 export function* render(S, { sr = RATE, people = 9 } = {}) {
   const spb = 60 / S.bpm, len = Math.round(S.beats * spb * sr), dry = new Float32Array(len), band = new Float32Array(len), r = rng(S.key * 977 + S.bpm), T = track(S, len, spb, sr); yield;
-  yield* choir(dry, T, { up: 0, k: 1, n: people, gain: 0.95 }, r, sr); yield* choir(dry, T, { up: 12, k: 1.18, n: Math.max(4, people - 3), gain: 0.62, late: 0.012 }, r, sr); yield* choir(dry, T, { up: 0, k: 1.07, n: Math.max(3, people >> 1), gain: 0.5, late: 0.034 }, r, sr);
+  if (!S.tune) { yield* choir(dry, T, { up: 0, k: 1, n: people, gain: 0.95 }, r, sr); yield* choir(dry, T, { up: 12, k: 1.18, n: Math.max(4, people - 3), gain: 0.62, late: 0.012 }, r, sr); yield* choir(dry, T, { up: 0, k: 1.07, n: Math.max(3, people >> 1), gain: 0.5, late: 0.034 }, r, sr); } else for (const x of S.tune) { organ(band, x.at * spb, x.len * spb, x.midi, x.low ? 0.05 : 0.13, sr); yield; }
   const D = {}; for (const h of S.hits) { const x = (D[h.k] ||= drum(h.k, r, sr)), i0 = Math.round(h.at * spb * sr), g_ = h.g * { bass: 0.85, tom: 0.5, snare: 0.3, clap: 0.55, crash: 0.16 }[h.k]; for (let i = 0; i < x.length; i++) band[(i0 + i) % len] += x[i] * g_; } yield;
   for (const x of S.sing) brass(band, x.at * spb, x.len * spb * 0.92, x.midi + 12, 0.17, sr); yield; for (const c of S.chords) for (let q = 0; q < 4; q += S.mood === 'grand' ? 2 : 1) { brass(band, (c.at + q) * spb, spb * (S.mood === 'grand' ? 1.7 : 0.55), c.root - (q % 2 ? 5 : 12) - (c.root > 63 ? 12 : 0), 0.34, sr, { dark: true }); if (q % 2) for (const m of c.notes) brass(band, (c.at + q) * spb, spb * 0.4, m, 0.07, sr); } yield;
   // 넓은 관중석이라 소리가 조금씩 늦게 겹쳐 들림

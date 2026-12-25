@@ -8,8 +8,8 @@ export const LINES = {
   half: c(['@inn', '시작합니다.'], ['@inn', '공격으로 이어집니다.']),
   back: c('잠시 뒤에 다시 이어집니다.'),
   up: c(['@no', '@b.'], ['@no', '@b.', '타석에 들어섭니다.'], ['타석에는', '@b.']),
-  mine: c(['@no', '@b!', '관중석이 뜨거워집니다.'], ['@b!', '응원가가 울려 퍼집니다.'], ['자,', '@b', '선수가 나옵니다.']),
-  mound: c(['마운드에는', '@p.'], ['@p', '투수가 공을 던질 준비를 합니다.']),
+  mine: c(['@no', '@b!', '관중석이 뜨거워집니다.'], ['@b!', '응원가가 울려 퍼집니다.'], ['자,', '@b!', '타석으로 걸어 나옵니다.']),
+  mound: c(['마운드에는', '@p.'], ['@p.', '공을 던질 준비를 합니다.']),
   loaded: a('만루예요. 투수가 도망갈 데가 없습니다.', '만루에서는 볼넷만 줘도 한 점이에요. 투수가 정말 괴로운 상황입니다.'),
   score_: a('2루나 3루에 주자가 있으면 안타 하나로 점수가 납니다. 그래서 득점권이라고 해요.', '지금은 큰 거 필요 없어요. 가볍게 안타 하나면 됩니다.'),
   first_: a('1루에 주자가 있으니까 수비는 병살을 노릴 거예요.', '발 빠른 주자면 여기서 도루도 생각해 볼 만합니다.'),
@@ -38,7 +38,18 @@ export const LINES = {
   win: c(['경기 끝났습니다!', '@h', '승리로 마무리됩니다!']), lose: c(['경기 끝났습니다.', '@w', '승리로 마무리됩니다.']), draw: c('경기 끝났습니다. 무승부입니다.'), end_: a('오늘은 집중력에서 갈렸습니다. 이긴 팀은 이길 만했어요.', '진 팀도 배운 게 있을 거예요. 내일 또 해야 하니까요.', '좋은 경기 봤습니다. 이런 경기가 자주 나와야 합니다.'),
   me_: a('이 선수, 오늘 방망이가 살아 있네요.', '제가 칭찬을 잘 안 하는데요, 이건 잘했습니다.'),
 };
+// 바다 건너 리그에서만 나오는 말. 목소리는 따로 묶어 두고(talk2.bin) 해외에서 경기할 때만 받는다
+export const FAR_LINES = {
+  hello_mlb: c(['여기는 메이저리그입니다. 오늘의 경기,', '@w', '대', '@h', '시작합니다.']), hello_npb: c(['일본에서 인사드립니다. 오늘의 경기,', '@w', '대', '@h', '시작합니다.']),
+  hello_mlb_: a('여기는 공 빠르기부터 다릅니다. 눈으로 보고 치면 이미 늦어요.', '세계에서 야구를 제일 잘하는 사람들이 모인 곳이에요. 쉬운 타자가 한 명도 없습니다.'),
+  hello_npb_: a('일본 투수들은 제구가 무섭습니다. 치기 좋은 공은 한 타석에 하나 올까 말까예요.', '여기 투수들은 떨어지는 공이 좋아요. 무릎 아래 공은 참아야 합니다.'),
+  mine_far: c(['@b!', '한국에서 온 선수가 타석에 섭니다.'], ['@b!', '태극기를 든 팬들이 일어섭니다.'], ['바다를 건너온 도전!', '@b!']),
+  hr_far: c('넘어갔습니다! 한국에서 온 선수가 담장을 넘깁니다!', '홈런입니다! 이 큰 무대에서 해냅니다!'),
+  extra: c('연장전, 2루에 주자를 두고 시작합니다.'), extra_: a('메이저리그는 연장전을 빨리 끝내려고 2루에 주자를 먼저 놓습니다. 안타 하나면 바로 한 점이에요.'),
+  fast_: a('시속 백육십 킬로미터에 가까운 공이에요. 눈 깜빡하면 지나갑니다.', '여기 투수들은 실투가 거의 없어요. 하나 오면 그걸 쳐야 합니다.'),
+};
+export const lineOf = (k) => LINES[k] || FAR_LINES[k];
 // 목소리로 읽어 둘 토막 모두: [누가, 글]
-export function pieces({ names = [], clubs = [] } = {}) {
-  const S = new Set(), put = (w, t) => S.add(w + '|' + t); for (const x of Object.values(LINES)) for (const v of x.v) for (const t of v) if (t[0] !== '@') put(x.who, t); for (const n of names) put('c', n); for (const n of clubs) put('c', n); for (let i = 1; i < 10; i++) put('c', `${i}번 타자`); for (let i = 1; i < 13; i++) for (const h of ['초', '말']) put('c', `${i}회${h}`); return [...S].map((x) => [x[0], x.slice(2)]);
+export function pieces({ names = [], bats = [], clubs = [], far = false } = {}) {
+  const S = new Set(), put = (w, t) => S.add(w + '|' + t); for (const x of Object.values(far ? FAR_LINES : LINES)) for (const v of x.v) for (const t of v) if (t[0] !== '@') put(x.who, t); for (const n of names) put('c', n); for (const n of bats) put('c', n + '!'); for (const n of clubs) put('c', n); if (far) S.delete('c|대'), S.delete('c|시작합니다.'); else for (let i = 1; i < 10; i++) put('c', `${i}번 타자`); if (!far) for (let i = 1; i < 13; i++) for (const h of ['초', '말']) put('c', `${i}회${h}`); return [...S].map((x) => [x[0], x.slice(2)]);
 }

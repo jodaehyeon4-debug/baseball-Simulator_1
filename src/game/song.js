@@ -56,5 +56,11 @@ export function compose(who, seed = 0, mood = null) {
   hit('crash', 0, 0.8); hit('crash', 16, 0.6); hit('crash', T0, 0.8); const jjak = [2, 2.5, 3]; for (const b of [0, 4, 12]) { hit('bass', T0 + b); hit('bass', T0 + b + 1, 0.8); for (const j of jjak) { hit('clap', T0 + b + j, 1.2); hit('tom', T0 + b + j, 0.7); } } for (const b of [8, 10]) { hit('bass', T0 + b); hit('clap', T0 + b + 1, 1.1); hit('clap', T0 + b + 1.5, 1.1); hit('tom', T0 + b + 1, 0.8); }
   return { name, bpm, key, mood, beats: 48, sing, shout, words, hits, chords: C.map((c, i) => ({ at: i * 4, root: key + deg(c), notes: [0, 2, 4].map((x) => key + deg(c + x)) })), lyric: [...L.map((l) => l.map((x) => x[0]).join(' ')), `${nm[0]}! ${cry[0]}! ${cry[0]}! ${nm[0]}!`] };
 }
+// 메이저리그 구장의 오르간: 관중이 함께 노래하는 대신 짧은 오르간 가락과 박수가 나온다. 가락은 여기서 새로 지은 것
+export function riff(seed = 0) {
+  const r = rng(seedOf('organ') + seed * 7919); for (let i = 0; i < 4; i++) r(); const key = 60 + Math.floor(r() * 5), C = pick([[0, 3, 4, 0], [0, 5, 3, 4], [0, 4, 5, 3]], r), M = pick([[0, 2, 4, 7], [4, 2, 4, 7], [0, 4, 2, 7], [7, 4, 2, 4]], r), B = pick([[0, 0.5, 1, 1.5], [0, 0.75, 1, 1.5], [0, 0.5, 1.5, 2]], r), tune = [], hits = [];
+  C.forEach((c, i) => { const t = i * 8; for (const q of [0, 4]) { M.forEach((m, j) => tune.push({ at: t + q + B[j], len: j === 3 ? 0.9 : 0.4, midi: key + deg(c + m + (q ? 1 : 0)) })); for (const m of [0, 2, 4]) tune.push({ at: t + q, len: 1.8, midi: key - 12 + deg(c + m), low: true }); } for (const b of [2.5, 3, 3.5, 6.5, 7, 7.5]) hits.push({ k: 'clap', at: t + b, g: 1 }); hits.push({ k: 'bass', at: t, g: 0.5 }, { k: 'bass', at: t + 4, g: 0.5 }); });
+  return { name: '', bpm: 112 + Math.floor(r() * 16), key, mood: 'organ', beats: 32, sing: [], shout: [], words: [], hits, chords: [], tune, lyric: [] };
+}
 // 지금 부르는 토막(박 → 화면 글)
 export const wordAt = (S, beat) => { const b = ((beat % S.beats) + S.beats) % S.beats; let w = S.words[0]; for (const x of S.words) if (x.at <= b + 0.05) w = x; return w; };

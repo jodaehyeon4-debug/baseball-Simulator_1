@@ -14,6 +14,7 @@ import { jo } from '../game/why.js';
 import { cleanName, cleanNum } from './store.js';
 import { STAR } from './hud.js';
 import { CareerPages } from './career.js';
+import { landOf } from '../game/world.js';
 
 // 경기마다 다른 상대: 아홉 구단 가운데 하나와 그 팀의 선발 다섯 명 가운데 하나
 const anyFoe = () => ({ id: IDS[1 + Math.floor(Math.random() * (IDS.length - 1))], turn: Math.floor(Math.random() * 5) });
@@ -39,7 +40,7 @@ class Trail {
 export class App {
   constructor({ root, game, hud, store, sound, stage }) {
     Object.assign(this, { root, game, hud, store, sound, stage, back: new Backdrop(game), scr: null, args: {}, run: null, held: false });
-    game.onAct = (a, v) => this.act(a, v); game.onResult = (r, s) => this.result(r, s); game.onMatch = (r, M) => { if (r.career) this.careerDone(r, M); store.match(r); }; game.onHalf = (M, X) => { const f = (X.state.inning - 1) / Math.max(1, M.N - 1); this.sky(f < 0.4 ? 'day' : f < 0.7 ? 'dusk' : 'night'); };   // 하늘이 '자동'이면 낮에 시작해 밤에 끝남
+    game.onAct = (a, v) => this.act(a, v); game.onResult = (r, s) => this.result(r, s); game.onMatch = (r, M) => { if (r.career) this.careerDone(r, M); store.match(r); }; game.onHalf = (M, X) => { const f = (X.state.inning - 1) / Math.max(1, M.N - 1); this.sky((M.career && landOf(M.C).sky) || (f < 0.4 ? 'day' : f < 0.7 ? 'dusk' : 'night')); };   // 하늘이 '자동'이면 낮에 시작해 밤에 끝남
     game.onView = (b) => { store.opt.backs = b; store.save(); }; hud.nextName = () => this.nextName();
     root.addEventListener('click', (e) => this.click(e)); for (const k of ['input', 'compositionend', 'change']) root.addEventListener(k, (e) => this.typed(e)); root.addEventListener('submit', (e) => { e.preventDefault(); this.go('home'); });
     addEventListener('keydown', (e) => this.key(e), true); this.trail = new Trail((s) => { if (this.run) this.leave(false); s = this.to || s; this.to = null; this.show(s.s, s.a || {}, false); });

@@ -26,9 +26,9 @@ export function warOf(s, { pos = 6, glv = 60, lvl = 1, start = false } = {}) {
 }
 export const one = (x) => (Math.abs(x) < 0.05 ? 0 : x).toFixed(1);
 
-// 능력대로 n경기를 치름. X: { A 능력, pos, lvl, form, tired, trust, role, no 타순 }. each(한 경기의 기록): 경기마다 불림
+// 능력대로 n경기를 치름. X: { lv 리그의 수준, A 능력, pos, lvl, form, tired, trust, role, no 타순 }. each(한 경기의 기록): 경기마다 불림
 export function sample(X, n, r, each) {
-  const A = X.A, arm = X.pos === 1, S = lineOf(arm), lv = X.lvl ? 62 : 47, f = (X.form || 0) * 1.6 - Math.max(0, (X.tired || 0) - 55) * 0.08, d = (k) => (A[k] + f - lv) / 100;
+  const A = X.A, arm = X.pos === 1, S = lineOf(arm), lv = X.lv ?? (X.lvl ? 62 : 47), f = (X.form || 0) * 1.6 - Math.max(0, (X.tired || 0) - 55) * 0.08, d = (k) => (A[k] + f - lv) / 100;
   if (arm) {
     const role = X.role || 'mid', ip = role === 'start' ? 15 + d('sta') * 8 : 3.4, G = Math.floor((role === 'start' ? n / 5 : n * 0.42) + r()), kp = clamp(0.19 + d('brk') * 0.17 + d('vel') * 0.13, 0.08, 0.32), bb = clamp(0.088 - d('ctl') * 0.12, 0.04, 0.16), hp = clamp(0.262 - (d('brk') + d('vel') + d('ctl')) * 0.045, 0.2, 0.34), hrp = clamp(0.023 - (d('vel') + d('ctl')) * 0.012, 0.01, 0.05);
     for (let g = 0; g < G; g++) {

@@ -94,7 +94,8 @@ const canvas = (w, h) => { const c = document.createElement('canvas'); c.width =
 const canTex = (c, o = {}) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = o.aniso || 4; if (o.repeatX) t.wrapS = THREE.RepeatWrapping; if (o.nomip) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } return t; };
 
 // 담장 광고(가상 상표)와 거리 숫자
-function adsTexture(k = 1) {
+// far: 바다 건너 리그이면 'mlb'나 'npb'. 영어 간판으로 바꾸고, 메이저리그는 거리를 피트로 적음
+function adsTexture(k = 1, far = null) {
   const W = 4096 * k, H = 512 * k, [c, g] = canvas(W, H), pw = W / 6, ph = H / 2; g.textAlign = 'center'; g.textBaseline = 'middle';
   const sq = pw / (7.3 * ph); // 실제 판은 7.3:1
   const F = (s, w = '') => `${w} ${s * k}px "Black Han Sans", SUIT, sans-serif`;
@@ -106,18 +107,20 @@ function adsTexture(k = 1) {
     ['#0f5132', () => { g.fillStyle = '#f7f3e3'; g.font = '140px "Black Han Sans"'; g.fillText('푸른숲 서점', 90, 8); g.beginPath(); g.moveTo(-600, -66); g.quadraticCurveTo(-540, -88, -480, -62); g.quadraticCurveTo(-420, -88, -360, -66); g.lineTo(-360, 66); g.quadraticCurveTo(-420, 46, -480, 74); g.quadraticCurveTo(-540, 46, -600, 66); g.closePath(); g.fill(); g.strokeStyle = '#0f5132'; g.lineWidth = 7; g.beginPath(); g.moveTo(-480, -62); g.lineTo(-480, 74); g.stroke(); }],
     ['#c8202f', () => { g.fillStyle = '#fff'; g.font = '146px "Black Han Sans"'; g.fillText('꿈나무 문구', 60, 8); g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 34 : 78, a = (i * Math.PI) / 5 - Math.PI / 2; g.lineTo(-540 + r * Math.cos(a), 4 + r * Math.sin(a)); } g.fill(); }],
   ];
+  const logo = (t, bg, ink, dot, sub) => [bg, () => { g.fillStyle = dot; g.beginPath(); g.arc(-640, 0, 62, 0, 7); g.fill(); g.fillStyle = bg; g.beginPath(); g.arc(-640, 0, 30, 0, 7); g.fill(); g.fillStyle = ink; g.font = 'italic 900 148px "Barlow Condensed", SUIT, sans-serif'; g.fillText(t, 20, 8); g.font = '700 46px "Barlow Condensed", SUIT, sans-serif'; g.fillStyle = dot; g.fillText(sub, 610, 40); }];
+  if (far) pan.splice(0, 6, logo('HARBOR AIR', '#0b2c5f', '#ffffff', '#7cc4ff', 'FLY HOME'), logo('BIG OAK COLA', '#b3141f', '#ffffff', '#ffd45e', 'ICE COLD'), logo('NORTHWIND', '#101418', '#ffffff', '#35c2a0', 'MOBILE'), logo('SUNNY FARMS', '#f6c22b', '#16331f', '#1f7a3a', 'FRESH'), logo('PIER 9 TOOLS', '#e8e4d8', '#22262b', '#d9541e', 'SINCE 1952'), logo('BLUE HERON', '#12506b', '#ffffff', '#f4a63a', 'BANK'));
   pan.forEach(([bg, f], i) => { g.save(); g.beginPath(); g.rect(i * pw, 0, pw, ph); g.clip(); g.fillStyle = bg; g.fillRect(i * pw, 0, pw, ph); g.translate((i + 0.5) * pw, ph / 2); g.scale(sq * k, k); g.strokeStyle = 'rgba(255,255,255,.16)'; f(); g.restore(); });
-  ['98', '120', '122', '120', '98'].forEach((s, i) => { g.save(); g.translate((i + 0.5) * pw, ph * 1.5); g.scale((pw / ph) / 2.15, 1); g.scale(k, k); g.font = '176px Graduate, serif'; g.lineJoin = 'round'; g.strokeStyle = '#0c2a20'; g.lineWidth = 22; g.strokeText(s, 0, 10); g.fillStyle = '#fff'; g.fillText(s, 0, 10); g.restore(); });
+  (far === 'mlb' ? ['322', '394', '400', '394', '322'] : ['98', '120', '122', '120', '98']).forEach((s, i) => { g.save(); g.translate((i + 0.5) * pw, ph * 1.5); g.scale((pw / ph) / 2.15, 1); g.scale(k, k); g.font = '176px Graduate, serif'; g.lineJoin = 'round'; g.strokeStyle = '#0c2a20'; g.lineWidth = 22; g.strokeText(s, 0, 10); g.fillStyle = '#fff'; g.fillText(s, 0, 10); g.restore(); });
   return canTex(c, { aniso: 8 });
 }
 
 // 관중석 앞 띠 전광판. 맞붙는 두 팀이 바뀌면 다시 그림
 class Ribbon {
   constructor() { [this.c, this.g] = canvas(2048, 88); this.tex = canTex(this.c, { repeatX: true, aniso: 8 }); this.draw('KIA 타이거즈', '삼성 라이온즈'); }
-  draw(home, away) {
-    const key = home + away; if (this.key === key) return; this.key = key; const g = this.g, gr = g.createLinearGradient(0, 0, 0, 88); gr.addColorStop(0, '#0a1f4f'); gr.addColorStop(1, '#123a86'); g.fillStyle = gr; g.fillRect(0, 0, 2048, 88);
+  draw(home, away, far = null) {
+    const key = home + away + far; if (this.key === key) return; this.key = key; const g = this.g, gr = g.createLinearGradient(0, 0, 0, 88); gr.addColorStop(0, '#0a1f4f'); gr.addColorStop(1, '#123a86'); g.fillStyle = gr; g.fillRect(0, 0, 2048, 88);
     g.textBaseline = 'middle'; g.font = '56px "Black Han Sans", sans-serif'; g.fillStyle = '#ffffff'; const a = g.measureText(home).width, v = g.measureText('VS').width; g.fillText(home, 60, 47); g.fillStyle = '#ff8a4c'; g.fillText('VS', 88 + a, 47); g.fillStyle = '#ffffff'; g.fillText(away, 116 + a + v, 47);
-    g.fillStyle = '#ffd84d'; g.fillText('안전하고 즐거운 야구장', 1130, 47); g.fillStyle = '#e4572e'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(1750 + i * 30, 70); g.lineTo(1770 + i * 30, 18); g.lineTo(1784 + i * 30, 18); g.lineTo(1764 + i * 30, 70); g.fill(); }
+    g.fillStyle = '#ffd84d'; g.fillText({ mlb: 'LET’S PLAY BALL', npb: 'PLAY BALL, NIPPON' }[far] || '안전하고 즐거운 야구장', 1130, 47); g.fillStyle = '#e4572e'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(1750 + i * 30, 70); g.lineTo(1770 + i * 30, 18); g.lineTo(1784 + i * 30, 18); g.lineTo(1764 + i * 30, 70); g.fill(); }
     this.tex.needsUpdate = true;
   }
 }
@@ -209,6 +212,9 @@ export class Park {
     for (const t of [...this.turf.sharp, this.seat.material.uniforms.tMap.value]) { t.anisotropy = n; const w = r.properties.get(t).__webglTexture; if (w) { r.state.bindTexture(gl.TEXTURE_2D, w); gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, n); } }
   }
   // 맞붙는 두 구단의 색과 이름을 관중과 띠 전광판에 옮김
-  clubs(home, away) { this.ribbon_?.draw(home.name, away.name); this.fans?.colors(home.c, away.c); }
+  clubs(home, away) {
+    const far = home.land || null; this.ribbon_?.draw(home.name, away.name, far); if (this.ads && (this.far_ || null) !== far) { this.far_ = far; const u = this.ads.material.uniforms.tMap, k = this.quality > 0 ? 1 : 0.5; u.value.dispose(); u.value = adsTexture(k, far); }
+    this.fans?.colors(home.c, away.c);
+  }
   update(dt) { this.u.uT.value += dt; this.fans?.update(dt); }
 }

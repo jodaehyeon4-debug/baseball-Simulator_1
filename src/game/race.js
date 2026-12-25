@@ -1,6 +1,7 @@
 // 커리어 모드의 경쟁자들: 시즌마다 개인 타이틀을 다투는 다른 구단의 선수들과, 데뷔 때부터 함께 가는 라이벌 한 명.
-import { CLUBS, IDS } from './league.js';
+import { CLUBS, IDS, clubsOf } from './league.js';
 import { everyone, squadOf } from './players.js';
+import { landOf } from './world.js';
 import { rng, stir } from '../sim/base.js';
 import { add, avgOf, dot3, eraOf, innOf, lineOf, sample, warOf } from './stats.js';
 
@@ -14,9 +15,9 @@ function likely(club, A, role) {
 }
 function star(clubs, A, role, used, r) { for (let i = 0; i < 200; i++) { const club = pick(clubs, r), L = likely(club, A, role).filter((n) => !used.has(n)); if (L.length) { const name = pick(L, r); used.add(name); return { name, club }; } } const club = clubs[0], name = everyone(club).find((p) => !used.has(p.name)).name; used.add(name); return { name, club }; }
 // 명단이 바뀌기 전에 저장한 경쟁자의 이름을 지금 명단의 선수로 바꿈
-export function renameRace(C) { const bad = C.race.filter((x) => !everyone(x.club).some((p) => p.name === x.name)); if (!bad.length) return; const r = rng(stir(C.seed + C.year)), used = new Set(C.race.map((x) => x.name)); for (const x of bad) Object.assign(x, star([x.club, ...IDS.filter((k) => k !== C.club)], x.A, x.role, used, r)); }
+export function renameRace(C) { const bad = C.race.filter((x) => !everyone(x.club).some((p) => p.name === x.name)); if (!bad.length) return; const r = rng(stir(C.seed + C.year)), used = new Set(C.race.map((x) => x.name)); for (const x of bad) Object.assign(x, star([x.club, ...clubsOf(C.land).filter((k) => k !== C.club)], x.A, x.role, used, r)); }
 export function newRace(C, r) {
-  const arm = C.pos === 1, used = new Set([C.rival?.name]), clubs = IDS.filter((x) => x !== C.club); return (arm ? ARM : BAT).map((T) => { const { role, ...K } = T, A = { con: 60, pow: 60, eye: 60, spd: 55, glv: 60, arm: 60, vel: 65, ctl: 65, brk: 65, sta: 78, hrt: 65 }; for (const k in K) A[k] = Math.round(K[k] + (r() - 0.5) * 12); return { ...star(clubs, A, role || null, used, r), A, role: role || null, S: lineOf(arm) }; });
+  const arm = C.pos === 1, used = new Set([C.rival?.name]), clubs = clubsOf(C.land).filter((x) => x !== C.club); return (arm ? ARM : BAT).map((T) => { const { role, ...K } = T, A = { con: 60, pow: 60, eye: 60, spd: 55, glv: 60, arm: 60, vel: 65, ctl: 65, brk: 65, sta: 78, hrt: 65 }; for (const k in K) A[k] = Math.round(K[k] + (r() - 0.5) * 12); return { ...star(clubs, A, role || null, used, r), A, role: role || null, S: lineOf(arm) }; });
 }
 export function newRival(C, r) {
   const arm = C.pos === 1, A = { ...C.A }; for (const k in A) A[k] = clamp(A[k] + Math.round((r() - 0.5) * 10) + 3, 35, 66); const club = pick(IDS.filter((x) => x !== C.club), r), name = pick(['백도현', '윤서준', '한지후', '류강현', '서은호', '차민재', '남궁혁', '고은찬'].filter((x) => x !== C.name), r);
@@ -33,15 +34,15 @@ export function nextRace(C, r) {
 export const rivalWar = (C) => warOf(C.rival.S, { pos: C.pos, glv: C.rival.A.glv, start: C.rival.role === 'start' });
 
 // 다투는 부문: [상의 이름, 적는 이름, 값, 적는 법, 낮을수록 좋음, 자격]
-const need = (t) => t * 3.1 * 12;                                                      // 규정타석: 팀이 치른 경기의 3.1배
+const need = (t, g) => t * 3.1 * g;                                                      // 규정타석: 팀이 치른 경기의 3.1배
 export const FIGHT = {
-  bat: [['타격왕', '타율', avgOf, dot3, false, (s, n) => s.pa >= need(n)], ['홈런왕', '홈런', (s) => s.hr, (v) => v + '개'], ['타점왕', '타점', (s) => s.rbi, (v) => v + '개'], ['도루왕', '도루', (s) => s.sb, (v) => v + '개']],
-  arm: [['다승왕', '승리', (s) => s.w, (v) => v + '승'], ['평균자책점왕', '평균자책점', eraOf, (v) => v.toFixed(2), true, (s, n) => s.o >= n * 12 * 2.2], ['탈삼진왕', '삼진', (s) => s.k, (v) => v + '개'], ['세이브왕', '세이브', (s) => s.sv, (v) => v + '개']],
+  bat: [['타격왕', '타율', avgOf, dot3, false, (s, n, g) => s.pa >= need(n, g)], ['홈런왕', '홈런', (s) => s.hr, (v) => v + '개'], ['타점왕', '타점', (s) => s.rbi, (v) => v + '개'], ['도루왕', '도루', (s) => s.sb, (v) => v + '개']],
+  arm: [['다승왕', '승리', (s) => s.w, (v) => v + '승'], ['평균자책점왕', '평균자책점', eraOf, (v) => v.toFixed(2), true, (s, n, g) => s.o >= n * g * 2.2], ['탈삼진왕', '삼진', (s) => s.k, (v) => v + '개'], ['세이브왕', '세이브', (s) => s.sv, (v) => v + '개']],
 };
 // 부문 하나의 순위표. me: 내 줄, need: 규정을 아직 못 채웠는지
 export function board(C, i, n = C.stop) {
-  const [award, t, f, say, low, ok] = FIGHT[C.pos === 1 ? 'arm' : 'bat'][i], L = [...C.race.map((x) => ({ name: x.name, club: x.club, S: x.S })), ...(C.rival.lvl ? [{ name: C.rival.name, club: C.rival.club, S: C.rival.S, rival: true }] : []), { name: C.name, club: C.club, S: C.S[1], me: true }].filter((x) => (ok ? ok(x.S, n) : f(x.S) > 0)).map((x) => ({ ...x, v: f(x.S) })).sort((a, b) => (low ? a.v - b.v : b.v - a.v)); return { award, t, L: L.map((x) => ({ ...x, say: say(x.v) })), rank: L.findIndex((x) => x.me) + 1 };
+  const [award, t, f, say, low, ok] = FIGHT[C.pos === 1 ? 'arm' : 'bat'][i], L = [...C.race.map((x) => ({ name: x.name, club: x.club, S: x.S })), ...(C.rival.lvl && !C.land ? [{ name: C.rival.name, club: C.rival.club, S: C.rival.S, rival: true }] : []), { name: C.name, club: C.club, S: C.S[1], me: true }].filter((x) => (ok ? ok(x.S, n, landOf(C).avg) : f(x.S) > 0)).map((x) => ({ ...x, v: f(x.S) })).sort((a, b) => (low ? a.v - b.v : b.v - a.v)); return { award, t, L: L.map((x) => ({ ...x, say: say(x.v) })), rank: L.findIndex((x) => x.me) + 1 };
 }
 export const boards = (C) => [0, 1, 2, 3].map((i) => board(C, i));
-export const sayLine = (s, arm) => (arm ? (s.o ? `${innOf(s.o)}이닝, 평균자책점 ${eraOf(s).toFixed(2)}, 삼진 ${s.k}개` : '아직 퓨처스리그에 있어요') : s.pa ? `타율 ${dot3(avgOf(s))}, 홈런 ${s.hr}개, 타점 ${s.rbi}개` : '아직 퓨처스리그에 있어요');
+export const sayLine = (s, arm) => (arm ? (s.o ? `${innOf(s.o)}이닝, 평균자책점 ${eraOf(s).toFixed(2)}, 삼진 ${s.k}개` : '아직 아래 리그에 있어요') : s.pa ? `타율 ${dot3(avgOf(s))}, 홈런 ${s.hr}개, 타점 ${s.rbi}개` : '아직 아래 리그에 있어요');
 export const clubOf = (id) => CLUBS[id];

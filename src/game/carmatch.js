@@ -6,6 +6,7 @@ import { faceOff, has, jobKo, orderOf, powers } from './career.js';
 import { gradeOf, headline, honors, mark, titleOf } from './honor.js';
 import { CLUBS } from './league.js';
 import { avgOf, eraOf, fipOf, lineOf as blank, obpOf, opsOf, plus, slgOf, warOf, whipOf, wrcOf } from './stats.js';
+import { landOf } from './world.js';
 import { Match, POS } from './match.js';
 import { nameOf } from './roster.js';
 import { PEN, PLAN } from './squad.js';
@@ -17,7 +18,7 @@ const line = (i) => ({ i, n: 0, o: 0, k: 0, bb: 0, h: 0, hr: 0, r: 0 });
 
 export class CareerMatch extends SoloMatch {
   constructor(C, o = {}) {
-    super({ innings: 9, me: C.pos, left: C.left, level: 1, seed: stir(C.seed + C.year * 1009 + C.stop * 97 + (C.post ? 7 + C.post.r : 0)), club: C.club, foe: C.foe || undefined, turn: faceOff(C).turn, homeTurn: C.pos === 1 ? 0 : faceOff(C).turn, ...o }); this.guest = faceOff(C).guest; this.career = true; this.C = C; this.pos = C.pos; this.idx = C.pos - 1; this.P = powers(C); this.max = C.post ? 30 : 11; this.log = []; this.from = null; this.late = 0; this.feat = {}; this.told_ = [];
+    super({ innings: 9, me: C.pos, left: C.left, level: 1, seed: stir(C.seed + C.year * 1009 + C.stop * 97 + (C.post ? 7 + C.post.r : 0)), club: C.club, foe: C.foe || undefined, turn: faceOff(C).turn, homeTurn: C.pos === 1 ? 0 : faceOff(C).turn, ...o }); this.guest = faceOff(C).guest; this.career = true; this.C = C; this.pos = C.pos; this.idx = C.pos - 1; this.P = powers(C); this.max = C.post ? 30 : C.land ? landOf(C).max : 11; this.hard = landOf(C).hard[C.lvl]; if (this.hard) this.smart = this.hard > 0.5 ? 2 : Math.max(1, this.level); this.log = []; this.from = null; this.late = 0; this.feat = {}; this.told_ = [];
     const A = C.A, u = (k) => clamp(((A[k] ?? 50) - 60) / 32, -1.2, 1.2); this.own = C.pos === 1 ? null : { pow: u('pow'), eye: u('con'), spd: u('spd'), weak: 'drop', left: C.left }; this.role = C.pos === 1 ? C.role || 'mid' : null;
     const L = this.squad('home').order.filter((i) => i !== this.idx); if (C.pos > 1) L.splice(orderOf(C) - 1, 0, this.idx); this.ord.home = L; this.box.home = L.map((i) => ({ i, pa: 0, ab: 0, h: 0, b2: 0, b3: 0, hr: 0, bb: 0, so: 0, rbi: 0, r: 0, sb: 0, log: [] }));
     if (this.role && this.role !== 'start') { this.staff.home = [line(11)]; this.lead_in(); }
@@ -38,12 +39,14 @@ export class CareerMatch extends SoloMatch {
   }
   // 새 공격이 시작됨: 투수를 바꿀 때인지 봄
   begin() {
-    const st = this.st, t = st.half === 'top' ? 'home' : 'away'; this.turn = null; this.hand = false; this.heat = 0; this.wary = 0; this.log = []; this.hot_ = false;
+    const st = this.st, t = st.half === 'top' ? 'home' : 'away'; this.turn = null; this.hand = false; this.heat = 0; this.wary = 0; this.log = []; this.hot_ = false; this.ghost();
     if (t === 'away') { const w = PLAN[9][Math.min(st.inning, 9) - 1]; if (w) this.swap('away', w); return; }
     const S = this.staff.home, me = S.find((p) => p.i === 0), on = S.at(-1); if (!this.role) { if (st.inning > 6 && this.spare('home').length) this.swap('home', this.spare('home')[0]); return; }
     if (this.role === 'start') { if (on === me && (st.inning > 7 || this.arm('home').tired > 0.55 || me.r > 5)) this.swap('home', PEN[2]); else if (on !== me && st.inning > 8 && this.spare('home').length) this.swap('home', this.spare('home')[0]); }
     else if (!me && st.inning >= this.enter) { S.push(line(0)); const s = st.score; this.from = s.home - s.away; } else if (me && on === me) this.swap('home', this.spare('home').at(-1));
   }
+  // 메이저리그 정규시즌의 연장전: 앞 이닝의 마지막 타자가 2루 주자로 나가서 시작함
+  ghost() { const st = this.st; if (this.C.land !== 'mlb' || this.C.post || st.inning < 10 || st.outs || this.on.some((x) => x !== null)) return; const t = this.off, i = this.box[t][(this.at[t] + 8) % 9].i; this.on = [null, i, null]; this.st = { ...st, bases: [false, true, false] }; this.log.push({ name: nameOf(t, i), t: '2루에서 시작', runs: 0, by: t, me: t === 'home' && i === this.idx, k: 'on' }); }
   // 중간 투수와 마무리는 나갈 만한 경기가 될 때까지 앞 이닝을 다시 셈함(마무리는 한 점에서 세 점 앞선 9회)
   lead_in() {
     const close = this.role === 'close', keep = JSON.stringify([this.st, this.at, this.on, this.runs, this.hits, this.box, this.staff, this.turn]); this.enter = close ? 9 : 7 + Math.floor(this.r() * 2);
@@ -66,11 +69,11 @@ export class CareerMatch extends SoloMatch {
   get clutch() { const st = this.st, d = st.score.home - st.score.away; return this.mine && st.inning > 6 && d > -4 && d < 2 && (this.on[1] !== null || this.on[2] !== null); }
   // 스위치히터는 투수가 던지는 손의 반대쪽 타석에 섬
   side() { if (!this.C.sw || !this.own) return; this.left = !this.arm('away').left; this.own.left = this.left; }
-  batting() { this.side(); const s = super.batting(), hot = (this.hot_ab = this.clutch); return Object.assign(s, this.hit_(s.state, true), { luck: this.level < 2 ? 1.6 : 1, tag: hot ? '승부처' : '내 타석', intro: { no: this.no, name: nameOf('home', this.idx), title: titleOf(this.C), clutch: hot, say: this.intro_(hot) } }); }
+  batting() { this.side(); const s = super.batting(), hot = (this.hot_ab = this.clutch); return Object.assign(s, this.hit_(s.state, true), { luck: this.level < 2 && !this.hard ? 1.6 : 1, tag: hot ? '승부처' : '내 타석', intro: { no: this.no, name: nameOf('home', this.idx), title: titleOf(this.C), clutch: hot, say: this.intro_(hot) } }); }
   intro_(hot) { const b = this.box.home.find((q) => q.i === this.idx), S = this.live().S, st = this.st, d = st.score.away - st.score.home, on = this.on.filter((x) => x !== null).length; if (hot) return d === 0 ? '안타 하나면 앞서 나가요' : d > 0 ? (on >= d ? '안타 하나로 따라잡을 수 있어요' : `${d}점 뒤져 있어요. 불씨를 살려요`) : '한 점 더 달아날 기회예요'; if (this.on.every((x) => x !== null)) return '만루예요'; if (this.C.streak >= 5 && !b.h && this.C.lvl) return `${this.C.streak}경기 연속 안타 중이에요`; if (b.h === 3) return '오늘 벌써 3안타예요'; if (b.hr) return '오늘 홈런을 친 타자예요'; return S.ab ? `시즌 타율 ${avgOf(S).toFixed(3).replace(/^0/, '')}, 홈런 ${S.hr}개` : '시즌 첫 타석이에요'; }
   batFlow(P, g) { const n = super.batFlow(P, g); return n && { ...n, ...this.hit_(n.state, false), tag: this.hot_ab ? '승부처' : '내 타석' }; }
   duel() {
-    const D = super.duel(), P = this.P, C = this.C, rs = this.on[1] !== null || this.on[2] !== null, A = this.arm('home'); return { ...D, arm: { form: A.form, kmh: P.kmh - 7 * A.tired, loose: (P.loose + 0.8 * A.tired) * (rs ? 1 - P.hrt * 0.5 : 1) * (rs && has(C, 'calm') ? 0.82 : 1) }, skill: clamp(D.skill + P.skill + P.foe - (has(C, 'out') && this.st.strikes === 2 ? 0.14 : 0), 0, 1) };
+    const D = super.duel(), P = this.P, C = this.C, rs = this.on[1] !== null || this.on[2] !== null, A = this.arm('home'); return { ...D, might: D.might + (P.might || 0), arm: { form: A.form, kmh: P.kmh - 7 * A.tired, loose: (P.loose + 0.8 * A.tired) * (rs ? 1 - P.hrt * 0.5 : 1) * (rs && has(C, 'calm') ? 0.82 : 1) }, skill: clamp(D.skill + P.skill + P.foe - (has(C, 'out') && this.st.strikes === 2 ? 0.14 : 0), 0, 1) };
   }
 
   // ── 남의 타석: 확률로 끝내고 기록만 남김 ──
@@ -95,8 +98,9 @@ export class CareerMatch extends SoloMatch {
     if (me) { const k = this.staff.home.at(-1).k - k0; if (k && rs) F.fire = (F.fire || 0) + 1; F.ks = (F.ks || 0) + k; if (x.flip) { if (F.ks >= 3) F.kkk = (F.kkk || 0) + 1; F.ks = 0; } } return x; }
   // ── 오늘까지 더한 내 기록 ──
   live() {
-    const C = this.C, m = this.mine_(), arm = !!this.role, day = { ...blank(arm), ...Object.fromEntries(Object.keys(blank(arm)).map((k) => [k, m[k] || 0])), g: 1 }, base = C.post ? blank(arm) : C.S[C.lvl], S = plus(base, day), lvl = C.lvl; return { arm, day, S, base, T: C.lvl && !C.post ? plus(plus(C.T[1], C.S[1]), day) : plus(C.T[1], C.S[1]), lvl, war: this.war_(S) };
+    const C = this.C, m = this.mine_(), arm = !!this.role, day = { ...blank(arm), ...Object.fromEntries(Object.keys(blank(arm)).map((k) => [k, m[k] || 0])), g: 1 }, base = C.post ? blank(arm) : C.S[C.lvl], S = plus(base, day), lvl = C.lvl; return { arm, day, S, base, T: C.lvl && !C.post ? plus(plus(this.past(arm), C.S[1]), day) : plus(this.past(arm), C.S[1]), lvl, war: this.war_(S) };
   }
+  past(arm) { const C = this.C; return C.land ? C.Z?.[C.land] || blank(arm) : C.T[1]; }                    // 지금 리그에서 쌓아 온 기록
   war_(S) { const C = this.C; return warOf(S, { pos: C.pos, glv: C.A.glv, lvl: C.lvl, start: C.role === 'start' }); }
   // 화면에 적을 네 숫자. 지금 플레이로 바뀐 것은 앞 숫자도 함께
   nums(L = this.live()) { const f = (S, war) => (L.arm ? [['평균자책점', eraOf(S).toFixed(2)], ['WHIP', whipOf(S).toFixed(2)], ['FIP', fipOf(S).toFixed(2)], ['WAR', war.toFixed(1)]] : [['타율', S.ab ? avgOf(S).toFixed(3).replace(/^0/, '') : '-'], ['OPS', S.pa ? opsOf(S).toFixed(3).replace(/^0/, '') : '-'], ['wRC+', S.pa ? wrcOf(S, L.lvl) : '-'], ['WAR', war.toFixed(1)]]); return f(L.S, L.war).map(([t, v]) => [t, String(v).replace(/^-0\.0$/, '0.0')]); }
@@ -112,7 +116,7 @@ export class CareerMatch extends SoloMatch {
     if (this.role) { const p = this.staff.home.find((q) => q.i === 0) || line(0), win = this.res === 'win' || this.res === 'walkoff', lose = this.res === 'lose', d = this.from; return { o: p.o, h: p.h, hr: p.hr, bb: p.bb, k: p.k, r: p.r, w: +(win && (this.role === 'start' ? p.o >= 15 && p.r <= 4 : d <= 0)), l: +(lose && (this.role === 'start' ? p.r >= 3 : d >= 0 && p.r > 0)), sv: +(win && this.role === 'close' && d > 0 && d < 4) }; }
     const b = this.box.home.find((q) => q.i === this.idx); return { pa: b.pa, ab: b.ab, h: b.h, b2: b.b2, b3: b.b3, hr: b.hr, rbi: b.rbi, r: b.r, bb: b.bb, so: b.so, sb: b.sb, outs: this.my.outs, late: this.late };
   }
-  result() { const me = this.mine_(), r = super.result(); r.career = true; r.me = me; r.nums = this.nums(this.live()); r.was = this.nums({ ...this.live(), S: this.live().base, war: this.war_(this.live().base) }); r.grade = gradeOf(me, !!this.role, this.res === 'win' || this.res === 'walkoff'); r.head = headline(this.C, me, this.feat, this.res === 'win' || this.res === 'walkoff', CLUBS[this.C.foe].short); r.x = { ...this.feat, start: this.role === 'start' }; r.win = this.res === 'tie' ? null : this.res === 'win' || this.res === 'walkoff'; r.arm = !!this.role; r.stars = r.win ? 3 : r.win === null ? 2 : 1; if (this.res === 'tie') r.why = '11회까지 승부가 나지 않아서 <b>비긴 것으로</b> 마쳤어요. KBO 정규시즌은 연장전을 11회까지만 해요.'; return r; }
+  result() { const me = this.mine_(), r = super.result(); r.career = true; r.me = me; r.nums = this.nums(this.live()); r.was = this.nums({ ...this.live(), S: this.live().base, war: this.war_(this.live().base) }); r.grade = gradeOf(me, !!this.role, this.res === 'win' || this.res === 'walkoff'); r.head = headline(this.C, me, this.feat, this.res === 'win' || this.res === 'walkoff', CLUBS[this.C.foe].short); r.x = { ...this.feat, start: this.role === 'start' }; r.win = this.res === 'tie' ? null : this.res === 'win' || this.res === 'walkoff'; r.arm = !!this.role; r.stars = r.win ? 3 : r.win === null ? 2 : 1; if (this.res === 'tie') r.why = this.C.land ? '12회까지 승부가 나지 않아서 <b>비긴 것으로</b> 마쳤어요. 일본 프로야구 정규시즌은 연장전을 12회까지만 해요.' : '11회까지 승부가 나지 않아서 <b>비긴 것으로</b> 마쳤어요. KBO 정규시즌은 연장전을 11회까지만 해요.'; return r; }
 
   save() { const o = { v: 1 }; for (const k of [...KEEP, ...MORE]) o[k] = this[k]; return JSON.parse(JSON.stringify(o)); }
   static load(d, C) { try { if (d?.v !== 1 || !d.ord || d.idx !== C.pos - 1) return null; const M = new CareerMatch(C, { seed: d.seed, level: d.level }); for (const k of [...KEEP, ...MORE]) if (d[k] !== undefined) M[k] = JSON.parse(JSON.stringify(d[k])); M.r = rng(d.seed + d.n * 7919 + d.at.home * 131 + d.at.away * 17 + 13); M.r(); M.hold = null; return M.done ? null : M; } catch { return null; } }

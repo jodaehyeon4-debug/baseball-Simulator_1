@@ -1,6 +1,7 @@
 // 열 구단의 선수들. 이름, 등번호, 기록은 2026시즌 KBO 리그의 실제 것이다(학습용. 상업 배포 안 함). 구단의 로고와 마크, 실제 구장은 쓰지 않는다.
 // 한 구단은 야수 아홉(포수부터 지명타자까지), 구원 투수 셋, 선발 투수 다섯. 선발은 만날 때마다 차례로 바뀐다.
 import { stir } from '../sim/base.js';
+import { FAR, SQUADS } from './world.js';
 
 // 야수: '등번호 이름 타율 홈런 도루 타석 삼진 [L]'(포수, 1루수, 2루수, 3루수, 유격수, 좌익수, 중견수, 우익수, 지명타자 차례. 도루가 다섯 개보다 적거나 모르는 값은 0),
 // 투수: '등번호 이름 평균자책점 이닝 폼 빠르기 구종,구종,구종,구종 [L]'. L은 왼손(양손 타자도 L로 적음)
@@ -60,9 +61,11 @@ const SQUAD = {
 const code = (s) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e9, 7), part = (s, k) => (stir(code(s) + k * 977) >>> 0) % 1000 / 1000;      // 이름에서 늘 같은 0~1을 뽑음
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), WEAK = ['fast', 'slow', 'drop', 'side'], number = (s) => (s === '00' ? s : +s);
 // 기록을 게임의 솜씨로: 힘은 홈런이 나온 비율, 맞히는 솜씨는 타율과 삼진이 적은 정도, 발은 도루의 비율에서. 타석이 적으면 보통 선수 쪽으로 당김
-function hitter(s, i) {
-  const [num, name, avg, hr, sb, pa, so, l] = s.split(' '), n = +pa || 400, a = (+avg * n + 0.268 * 100) / (n + 100), h = (+hr + 2.2) / (n + 100), k = +so ? (+so + 18) / (n + 100) : 0.18, v = (+sb / n) * 600, slow = i === 0 || i === 1 || i === 8;
-  const pow = clamp((h - 0.021) / 0.026, -0.9, 1.2), eye = clamp(((a - 0.268) / 0.045) * 0.6 + ((0.18 - k) / 0.07) * 0.35, -1, 1), spd = clamp(v ? (v - 7) / 24 : slow ? -0.7 : -0.3, -1, 1);
+// 리그마다 평균이 달라서 그 리그의 평균과 견준 다음, 리그의 수준만큼 더함. [타율, 홈런 비율, 삼진 비율, 힘, 맞히기, 발]
+const BASE = { kbo: [0.268, 0.021, 0.18, 0, 0, 0], npb: [0.25, 0.018, 0.185, 0.2, 0.35, 0.15], mlb: [0.247, 0.029, 0.215, 0.6, 0.45, 0.3] };
+function hitter(s, i, land = 'kbo') {
+  const [num, name, avg, hr, sb, pa, so, l] = s.split(' '), n = +pa || 400, [A0, H0, K0, up, see, run] = BASE[land], a = (+avg * n + A0 * 100) / (n + 100), h = (+hr + 2.2) / (n + 100), k = +so ? (+so + K0 * 100) / (n + 100) : K0, v = (+sb / n) * 600, slow = i === 0 || i === 1 || i === 8;
+  const pow = clamp((h - H0) / 0.026, -0.9, 1.2) + up, eye = clamp(((a - A0) / 0.045) * 0.6 + ((K0 - k) / 0.07) * 0.35, -1, 1) + see, spd = clamp(v ? (v - 7) / 24 : slow ? -0.7 : -0.3, -1, 1) + run;
   return { name, num: number(num), size: clamp(pow * 0.7 - spd * 0.3 + part(name, 4) * 0.5 - 0.1, -1, 1), bat: { pow, eye, spd, weak: WEAK[Math.floor(part(name, 1) * 4)], left: l === 'L', say: `2026년 타율 ${avg}, ${+sb > 15 && +hr < 20 ? `도루 ${sb}개` : `홈런 ${hr}개`}` } };
 }
 function hurler(s, start) {
@@ -75,12 +78,12 @@ function orderOf(bats) {
 const memo = {};
 // 한 구단의 선수단. turn: 몇 번째로 만나나(선발 투수가 다섯 명 가운데 바뀜). 번호 i는 roster.js와 같음
 export function squadOf(id, turn = 0) {
-  const n = ((turn % 5) + 5) % 5; if (memo[id + n]) return memo[id + n];
-  const S = SQUAD[id], B = S.bat.map(hitter), P = [hurler(S.start[n], true), ...S.pen.map((s) => hurler(s))], bats = {}; B.forEach((b, i) => { bats[i + 1] = b.bat; }); bats[0] = { pow: -0.8, eye: -0.8, spd: 0, weak: 'slow', left: false };
+  const S = SQUAD[id] || SQUADS[id], n = ((turn % S.start.length) + S.start.length) % S.start.length; if (memo[id + n]) return memo[id + n];
+  const B = S.bat.map((s, i) => hitter(s, i, FAR[id]?.land)), P = [hurler(S.start[n], true), ...S.pen.map((s) => hurler(s))], bats = {}; B.forEach((b, i) => { bats[i + 1] = b.bat; }); bats[0] = { pow: -0.8, eye: -0.8, spd: 0, weak: 'slow', left: false };
   const { 0: _, ...nine } = bats, all = [P[0], ...B, ...P.slice(1)]; return (memo[id + n] = { list: all.map(({ name, num }) => ({ name, num })), bats, order: orderOf(nine), staff: { 0: P[0].arm, 10: P[1].arm, 11: P[2].arm, 12: P[3].arm }, size: all.map((x) => x.size) });
 }
 // 그 구단의 모든 선수: { name, i(명단의 번호), turn(선발이면 몇째) }
-export const everyone = (id) => { const L = squadOf(id).list.map((x, i) => ({ ...x, i, turn: 0 })); for (let t = 1; t < 5; t++) L.push({ ...squadOf(id, t).list[0], i: 0, turn: t }); return L; };
+export const everyone = (id) => { const L = squadOf(id).list.map((x, i) => ({ ...x, i, turn: 0 })); for (let t = 1; t < (SQUAD[id] || SQUADS[id]).start.length; t++) L.push({ ...squadOf(id, t).list[0], i: 0, turn: t }); return L; };
 // 타석에 서는 모습은 선수마다 정해져 있음
 export const swingOf = (name) => { const u = part(name, 9); return u < 0.3 ? 'Swing_A' : u < 0.58 ? 'Swing_B' : u < 0.86 ? 'Swing_C' : 'Swing_Low'; };
 export const toneOf = (name) => Math.floor(part(name, 6) * 5);

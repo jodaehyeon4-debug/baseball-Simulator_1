@@ -77,7 +77,7 @@ export class SoloMatch extends Match {
   get no() { return this.at[this.off] % 9 + 1; }
   // 상대 투수가 던질 공: 볼카운트와 앞서 던진 공, 타자가 약한 갈래를 보고 구종을 고르고, 존 안이나 유인하는 자리로 던짐
   ball(st) {
-    const r = this.r, lv = this.level, A = this.arm('away'), T = this.bat('home', this.batter), left = this.batter === this.idx ? this.left : T.left, arms = A.arms.slice(0, lv ? 4 : 3), type = catcherSign(st, { arms, seen: this.seen, left, weak: T.weak, r }).type, kmh = Math.round(PITCHES[type].kmh + (FORM[A.form]?.kmh || 0) + A.kmh + (r() - 0.5) * 4 - 6 * A.tired);
+    const r = this.r, lv = this.smart ?? this.level, A = this.arm('away'), T = this.bat('home', this.batter), left = this.batter === this.idx ? this.left : T.left, arms = A.arms.slice(0, lv ? 4 : 3), type = catcherSign(st, { arms, seen: this.seen, left, weak: T.weak, r }).type, kmh = Math.round(PITCHES[type].kmh + (FORM[A.form]?.kmh || 0) + A.kmh + (r() - 0.5) * 4 - 6 * A.tired);
     if (this.seen.length && r() < 0.01) return { type: 'four', to: [0.4, 0.9], hbp: true }; const zone = r() < [0.68, 0.58, 0.52][lv] + st.balls * 0.08 - st.strikes * 0.12, to = zone ? [(r() - 0.5) * 2 * (HW - 0.04), 0.54 + r() * 0.47] : this.lure(type, A.left); this.seen.push({ type, kmh, to }); return { type, to, kmh, jump: 0.04 + r() * 0.52 };        // jump: 도루 사인을 냈을 때 투수가 움직인 뒤 주자가 뛰기 시작할 때까지(초). 늘 같지 않으므로 발이 빨라도 잡힐 수 있고 느려도 살 수 있음
   }
   // 존 밖으로 빼는 공: 떨어지는 공은 아래로, 옆으로 휘는 공은 휘는 쪽으로, 빠른 공은 높게
@@ -100,7 +100,7 @@ export class SoloMatch extends Match {
   pitching() { return this.sit({ user: { F: 1, pitch: true }, tag: '투수', goal: this.now(), pitch: { type: 'four', to: [0.02, 0.7] }, wait: 0.25, ...this.duel(), ...this.runner1(), flow: (P, g) => this.armFlow(P, g) }); }
   // 지금 투수와 타자의 힘겨루기: 지치면 느려지고 빗나가며, 점수를 많이 준 회에는 타자가 조금 순해짐
   duel() {
-    const A = this.arm('home'), T = this.bat('away', this.batter); return { arm: { form: A.form, kmh: A.kmh - 7 * A.tired, loose: 1 + 0.9 * A.tired }, weak: T.weak, might: T.pow * 2.2 + [3.5, 2.6, 1.5][this.level], keen: [0.1, 0.22, 0.22][this.level], skill: clamp([0.2, 0.5, 0.8][this.level] + 0.1 * T.eye + 0.2 * A.tired - 0.07 * this.heat, 0, 1), read: (t) => this.read(t), threw: (t) => { this.mix.push(t); if (this.mix.length > 20) this.mix.shift(); } };
+    const A = this.arm('home'), T = this.bat('away', this.batter); return { arm: { form: A.form, kmh: A.kmh - 7 * A.tired, loose: 1 + 0.9 * A.tired }, weak: T.weak, might: T.pow * 2.2 + [3.5, 2.6, 1.5][this.level], keen: [0.1, 0.22, 0.22][this.smart ?? this.level], skill: clamp([0.2, 0.5, 0.8][this.level] + 0.1 * T.eye + 0.2 * A.tired - 0.07 * this.heat, 0, 1), read: (t) => this.read(t), threw: (t) => { this.mix.push(t); if (this.mix.length > 20) this.mix.shift(); } };
   }
   // 한 구종만 자꾸 던지면 타자들이 그 공을 기다림(0~1)
   read(t) { const L = this.mix; return L.length < 8 ? 0 : clamp((L.filter((x) => x === t).length / L.length - 0.35) / 0.4, 0, 1); }

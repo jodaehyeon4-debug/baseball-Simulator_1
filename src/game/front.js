@@ -1,6 +1,8 @@
 // 커리어 모드의 진로: 연봉과 계약금 협상, 트레이드 요청, FA 선언, 포지션 변경, 스위치히터, 투타 겸업.
 // 규정은 KBO를 따른다: 트레이드는 7월 31일까지, FA는 1군 여덟 시즌을 채우면 얻고 다시 얻으려면 네 시즌이 걸린다.
-import { CLUBS, IDS, newTable, rankOf } from './league.js';
+import { CLUBS, groupOf, newTable, rankOf } from './league.js';
+import { ask, both, comeHome, depart, ripe, seaCard, seaWays, seaWinter } from './abroad.js';
+import { cash } from './world.js';
 import { R, goalsFor, isArm, ovr, plan, quality, won, laurels } from './career.js';
 import { newRace, newRival } from './race.js';
 import { cheer } from './honor.js';
@@ -13,7 +15,7 @@ export const STOPS = 12, FA = 8 * STOPS, AGAIN = 4 * STOPS, LIMIT = 8, LEARN = 1
 const trust = (C, n) => { C.trust = clamp(C.trust + n, 0, 100); }, next = (C, q) => C.Q.splice(1, 0, q);      // 지금 카드 바로 뒤에 이어질 카드
 
 // ── 투타 겸업: 다른 한쪽의 능력과 기록을 C.two에 두고, 오늘 할 일에 따라 통째로 맞바꿈 ──
-const HALF = ['pos', 'A', 'S', 'T', 'X', 'role', 'rung', 'hot', 'perks', 'on', 'hist', 'race', 'rival', 'peak', 'streak', 'goals', 'goal', 'best_', 'fit', 'sw'];
+const HALF = ['pos', 'A', 'S', 'T', 'X', 'role', 'rung', 'hot', 'perks', 'on', 'hist', 'race', 'rival', 'peak', 'streak', 'goals', 'goal', 'best_', 'fit', 'sw', 'Z'];
 export const dual = (C) => !!C.two && !C.two.off;
 export function flip(C) { const T = C.two; if (!T) return; for (const k of HALF) { const x = C[k]; C[k] = T[k] ?? null; T[k] = x ?? null; } }
 // 다른 한쪽으로 잠깐 바꿔서 일을 시키고 되돌림
@@ -28,8 +30,9 @@ function openTwo(C, pos) {
 // ── 할 수 있는 일. no: 지금 못 하는 까닭 ──
 export function ways(C) {
   const arm = isArm(C), L = [], two = dual(C), pts = (n) => (C.pts < n ? `훈련 점수가 ${n}점 있어야 해요` : null), post = C.post ? '가을야구가 끝나고 할 수 있어요' : C.game ? '하던 경기를 먼저 끝내야 해요' : null;
-  L.push({ id: 'trade', t: '트레이드 요청', s: '다른 구단으로 보내 달라고 말해요. 받아 줄 구단이 없으면 감독의 믿음과 팬이 줄어요.', go: '요청하기', sure: '정말 요청하기', no: post || (C.stop >= LIMIT ? 'KBO 트레이드는 7월 31일까지예요. 겨울에 다시 할 수 있어요' : C.tradeY === C.year ? '한 해에 한 번만 요청할 수 있어요' : null) });
-  const need = (C.faAt ?? FA) - C.serv; L.push({ id: 'fa', t: 'FA 선언', s: C.fa ? 'FA 계약을 맺고 1군에서 네 시즌을 더 채우면 다시 선언할 수 있어요.' : '1군에서 여덟 시즌을 채우면 자유계약선수가 되어 구단을 고를 수 있어요.', go: '선언하기', sure: '정말 선언하기', no: post || (need > 0 ? `1군 ${Math.floor(need / STOPS) ? `${Math.floor(need / STOPS)}시즌` : ''}${Math.floor(need / STOPS) && need % STOPS ? '과 ' : ''}${need % STOPS ? `보름 ${need % STOPS}번` : ''}이 남았어요` : C.stop ? '시즌이 끝난 겨울에 할 수 있어요' : bound(C) ? `${C.deal.end - C.year}년 더 뛰기로 계약했어요` : C.faNo === C.year ? '올해는 구단과 계약했어요. 내년 겨울에 다시 할 수 있어요' : null) });
+  L.push({ id: 'trade', t: '트레이드 요청', s: '다른 구단으로 보내 달라고 말해요. 받아 줄 구단이 없으면 감독의 믿음과 팬이 줄어요.', go: '요청하기', sure: '정말 요청하기', no: post || (C.stop >= LIMIT ? `${C.land ? '' : 'KBO '}트레이드는 7월 31일까지예요. 겨울에 다시 할 수 있어요` : C.tradeY === C.year ? '한 해에 한 번만 요청할 수 있어요' : null) });
+  const need = (C.faAt ?? FA) - C.serv; if (!C.land) L.push({ id: 'fa', t: 'FA 선언', s: C.fa ? 'FA 계약을 맺고 1군에서 네 시즌을 더 채우면 다시 선언할 수 있어요.' : '1군에서 여덟 시즌을 채우면 자유계약선수가 되어 구단을 고를 수 있어요.', go: '선언하기', sure: '정말 선언하기', no: post || (need > 0 ? `1군 ${Math.floor(need / STOPS) ? `${Math.floor(need / STOPS)}시즌` : ''}${Math.floor(need / STOPS) && need % STOPS ? '과 ' : ''}${need % STOPS ? `보름 ${need % STOPS}번` : ''}이 남았어요` : C.stop ? '시즌이 끝난 겨울에 할 수 있어요' : bound(C) ? `${C.deal.end - C.year}년 더 뛰기로 계약했어요` : C.faNo === C.year ? '올해는 구단과 계약했어요. 내년 겨울에 다시 할 수 있어요' : null) });
+  L.push(...seaWays(C, post));
   if (!arm) {
     L.push({ id: 'pos', t: '포지션 변경', s: `지금은 ${POS_KO[C.pos]}예요. 훈련 점수 8점이 들고, 새 자리가 익을 때까지 석 달쯤 수비가 느려져요.${C.fit ? ` 지금은 적응하는 중이에요(${FIT - C.fit} / ${FIT}).` : ''}`, opts: [2, 3, 4, 5, 6, 7, 8, 9].filter((p) => p !== C.pos).map((p) => [p, POS_KO[p]]), no: post || (C.posY === C.year ? '한 해에 한 번만 바꿀 수 있어요' : pts(8)) });
     L.push(C.sw ? { id: 'unsw', t: '스위치히터', s: C.sw.n >= LEARN ? '왼손 투수가 나오면 오른쪽에, 오른손 투수가 나오면 왼쪽에 서요. 공이 몸 쪽으로 휘어 들어와서 더 잘 보여요.' : `반대쪽 타석을 연습하고 있어요(${C.sw.n} / ${LEARN}). 다 익힐 때까지는 방망이가 조금 덜 맞아요.`, go: '그만두기', sure: '정말 그만두기', no: post } : { id: 'sw', t: '스위치히터 선언', s: '양쪽 타석에서 모두 쳐요. 훈련 점수 10점이 들고 한 시즌 동안 익혀야 해요. 그동안은 정확이 조금 떨어지지만, 다 익히면 어떤 투수의 공도 잘 보여요.', go: '선언하기', sure: '정말 선언하기', no: post || pts(10) });
@@ -42,9 +45,9 @@ const campCost = (C) => tidy(Math.max(1500, C.pay * 0.2));
 export const bound = (C) => !!C.deal && C.year < C.deal.end;
 // 골라서 함. 못 하는 일이면 false
 export function go(C, id, v) {
-  const w = ways(C).find((x) => x.id === id); if (!w || w.no || w.opts && !w.opts.some(([p]) => p === +v)) return false; const r = R(C);
+  const w = ways(C).find((x) => x.id === id); if (!w || w.no || w.opts && !w.opts.some(([p]) => String(p) === String(v))) return false; const r = R(C);
   if (id === 'trade') { C.tradeY = C.year; C.fans = Math.round(C.fans * 0.94); if (r() < clamp(0.5 + (ovr(C) - 55) * 0.012 + (C.lvl ? 0.05 : -0.05), 0.25, 0.88)) C.Q.push({ k: 'trade', o: suitors(C, r, 3) }); else { trust(C, -9); C.Q.push({ k: 'notrade' }); } }
-  else if (id === 'fa') declare(C);
+  else if (id === 'fa') declare(C); else if (id === 'sea') ask(C, v); else if (id === 'home') comeHome(C);
   else if (id === 'pos') { const was = C.pos; C.pts -= 8; C.pos = +v; C.posY = C.year; C.fit = FIT; C.F.pos = 1 + (C.wore ||= [was]).filter((p) => p !== C.pos).length; if (!C.wore.includes(C.pos)) C.wore.push(C.pos); C.F.pos = C.wore.length; C.Q.push({ k: 'pos', was, now: C.pos }); }
   else if (id === 'sw') { C.pts -= 10; C.sw = { n: 0 }; C.Q.push({ k: 'sw' }); } else if (id === 'unsw') C.sw = null;
   else if (id === 'two') { C.pts -= 15; openTwo(C, isArm(C) ? +v : 1); C.F.two = 1; cheer(C, 2500 + Math.min(C.fans * 0.05, 15000)); C.Q.push({ k: 'two', arm: isArm(C) }); } else if (id === 'untwo') C.two.off = true;
@@ -52,7 +55,7 @@ export function go(C, id, v) {
   laurels(C); return true;
 }
 // 나를 데려가려는 구단들
-function suitors(C, r, n) { const L = IDS.filter((x) => x !== C.club && x !== C.rival?.club && x !== C.two?.rival?.club), o = []; while (o.length < n && L.length) o.push(L.splice(Math.floor(r() * L.length), 1)[0]); return o; }
+function suitors(C, r, n) { const L = groupOf(C.club).filter((x) => x !== C.club && x !== C.rival?.club && x !== C.two?.rival?.club), o = []; while (o.length < n && L.length) o.push(L.splice(Math.floor(r() * L.length), 1)[0]); return o; }
 const rankSay = (C, id) => { const T = C.stop ? C.table : null, k = T ? rankOf(T, id) : (C.last || []).indexOf(id) + 1; return k ? `${T ? '지금' : '지난 시즌'} ${k}위` : ''; };
 export function moveTo(C, id) { if (id === C.club) return; C.moved = true; C.club = id; C.trust = 50; C.rung = Math.max(0, C.rung - 1); C.Q = C.Q.filter((q) => q.k !== 'chase'); plan(C); }
 
@@ -60,13 +63,13 @@ export function moveTo(C, id) { if (id === C.club) return; C.moved = true; C.clu
 export function offer(C, d) { const r = R(C), q = quality(C.S[1].g ? C.S[1] : C.hist.at(-1)?.S[1] || C.S[1], isArm(C), 1); return { k: 'deal', d: { left: 3, n: 0, say: '', top: 1.02 + r() * 0.3 + Math.max(0, q) * 0.14 + Math.min(0.1, C.fans / 4e6), at: 1, ...d } }; }
 const now = (d) => ({ pay: d.kind === 'join' ? d.pay : tidy(d.pay * d.at), bonus: d.bonus ? tidy(d.bonus * d.at) : 0 });
 export function sealed(C, d) {
-  const x = now(d); C.money = (C.money || 0) + x.bonus; if (d.at > 1.001) C.F.deal = (C.F.deal || 0) + 1; C.pay = Math.max(3300, x.pay);
+  const x = now(d); if (d.kind === 'sea') { C.money = (C.money || 0) + x.bonus; if (d.at > 1.001) C.F.deal = (C.F.deal || 0) + 1; return depart(C, d, x); } C.money = (C.money || 0) + x.bonus; if (d.at > 1.001) C.F.deal = (C.F.deal || 0) + 1; C.pay = Math.max(3300, x.pay);
   if (d.kind === 'fa') { C.fa = true; C.faAt = C.serv + AGAIN; C.deal = { end: C.year + d.years, years: d.years, bonus: x.bonus }; C.F.big = Math.max(C.F.big || 0, x.bonus + x.pay * d.years); if (d.club !== C.club) { moveTo(C, d.club); C.table = newTable(R(C), C.club); } else trust(C, 5); } next(C, { k: 'signed', d: { ...x, kind: d.kind, years: d.years || 1, club: d.club } }); laurels(C);
 }
 function press(C, d, m) {
   const D = { ...d, n: d.n + 1 }, big = m > 1.15; if (d.at * m <= d.top) { D.at = d.at * m; D.left -= 1; D.say = big ? '구단 사람들이 서로 얼굴을 보더니 고개를 끄덕였어요. “그만한 선수지요.”' : '“좋습니다. 그 정도는 맞춰 드리지요.”'; }
   else { D.left -= big ? 2 : 1; D.say = big ? '“그 돈은 저희가 드릴 수 없습니다.” 방 안이 조용해졌어요.' : '“지금 낸 돈이 거의 마지막입니다.” 구단 사람이 서류를 덮으려고 해요.'; }
-  if (D.left < 0) { if (d.kind === 'fa' && d.club !== C.club) return next(C, { k: 'bids', o: (d.o || []).filter((x) => x.id !== d.club), gone: d.club }); D.at *= 0.93; D.left = 0; trust(C, -4); D.say = '협상이 길어지자 구단이 돈을 조금 깎았어요. “이제 정말 마지막입니다.”'; } next(C, { k: 'deal', d: D });
+  if (D.left < 0) { if (d.kind === 'fa' && d.club !== C.club) return next(C, { k: 'bids', o: (d.o || []).filter((x) => x.id !== d.club), gone: d.club }); if (d.kind === 'sea') { const o = d.o.filter((x) => x.id !== d.club); return next(C, o.length ? { k: 'seabids', land: d.land, o, q: d.q, gone: d.club } : { k: 'nobids', land: d.land, q: d.q }); } D.at *= 0.93; D.left = 0; trust(C, -4); D.say = '협상이 길어지자 구단이 돈을 조금 깎았어요. “이제 정말 마지막입니다.”'; } next(C, { k: 'deal', d: D });
 }
 // 연봉조정: 선수가 부른 돈과 구단이 낸 돈 가운데 하나로만 정해짐
 function judge(C, d) { const r = R(C), q = quality(C.hist.at(-1).S[1], isArm(C), 1), ask = tidy(d.pay * d.at * 1.3), win = r() < clamp(0.3 + q * 0.3 + (d.top > 1.3 ? 0.12 : 0), 0.12, 0.7); trust(C, -5); C.pay = win ? ask : tidy(d.pay * d.at); if (win) C.F.deal = (C.F.deal || 0) + 1; next(C, { k: 'judged', win, pay: C.pay, ask, was: tidy(d.pay * d.at) }); laurels(C); }
@@ -77,18 +80,18 @@ export function declare(C) {
   C.fa = true; const o = L.map((id, i) => { const y = clamp(year * (i ? 0.92 + r() * 0.36 : 0.98), 5000, 380000), b = i === 2 ? 0.62 : i === 3 ? 0.3 : 0.45; return { id, years, pay: tidy(y * (1 - b)), bonus: tidy(y * years * b) }; }); C.Q.push({ k: 'bids', o });
 }
 // 겨울마다: FA가 될 수 있으면 물어보고, 아니면 연봉을 두고 이야기함
-export function winterTalk(C, was, base) {
-  if (bound(C)) return false; if (C.serv >= (C.faAt ?? FA)) { C.Q.push({ k: 'fa', base, was }); return true; } if (base <= 3300 && was <= 3300) return false; C.Q.push(offer(C, { kind: 'pay', club: C.club, pay: base, was })); return true;
+export function winterTalk(C, was, base, asked = false) {
+  if (seaWinter(C)) return true; if (bound(C)) return false; if (!asked && ripe(C)) { C.Q.push({ k: 'scout', q: { base, was } }); return true; } if (C.serv >= (C.faAt ?? FA)) { C.Q.push({ k: 'fa', base, was }); return true; } if (base <= 3300 && was <= 3300) return false; C.Q.push(offer(C, { kind: 'pay', club: C.club, pay: base, was })); return true;
 }
 
 // ── 카드 ──
 const mood = (n) => ['●', '●', '●'].map((x, i) => (i < n ? x : '○')).join('');
 export function frontCard(C, q) {
-  const N = C.name, ok = (t = '확인') => [[t, () => {}]], K = (id) => CLUBS[id];
+  const N = C.name, ok = (t = '확인') => [[t, () => {}]], K = (id) => CLUBS[id], sea = seaCard(C, q); if (sea) return sea;
   if (q.k === 'deal') {
-    const d = q.d, x = now(d), T = { join: '입단 계약금', pay: '연봉 협상', fa: 'FA 협상' }[d.kind], all = x.bonus + x.pay * (d.years || 1), L = [['도장 찍기', () => sealed(C, d), d.kind === 'join' ? `계약금 ${won(x.bonus)}` : d.kind === 'pay' ? `연봉 ${won(x.pay)}` : `모두 ${won(all)}`]];
-    if (d.left > 0) { L.push(['조금 더 부르기', () => press(C, d, 1.08), '8% 더 달라고 해요'], ['크게 부르기', () => press(C, d, 1.22), '22% 더 달라고 해요. 거절당하면 구단이 많이 지쳐요']); if (d.kind === 'pay' && C.serv >= 3 * STOPS && d.n) L.push(['연봉조정 신청하기', () => judge(C, d), `제삼자가 내 요구(${won(tidy(x.pay * 1.3))})와 구단의 제시액 가운데 하나를 골라요`]); if (d.kind === 'fa') L.push(['다른 구단 만나기', () => next(C, { k: 'bids', o: d.o.map((y) => (y.id === d.club ? { ...y, pay: x.pay, bonus: x.bonus, left: d.left, top: d.top / d.at } : y)) }), '지금까지 받아 낸 조건은 그대로 남아요']); }
-    return { tag: `${T} · ${K(d.club).name}`, h: d.kind === 'join' ? `계약금 ${won(x.bonus)}` : d.kind === 'pay' ? `연봉 ${won(x.pay)}` : `${d.years}년에 ${won(all)}`, p: d.say || (d.kind === 'join' ? '신인은 처음 구단에 들어올 때 한 번 <b>계약금</b>을 받아요. 해마다 받는 연봉과는 다른 돈이에요. 구단이 먼저 이만큼 주겠다고 했어요.' : d.kind === 'pay' ? `지난해 연봉은 ${won(d.was)}이었어요. 구단이 내년 연봉을 내놓았어요. 잘한 해라면 더 불러 봐도 좋아요.` : `계약금 ${won(x.bonus)}에 해마다 연봉 ${jo(won(x.pay), '을/를')} 받는 조건이에요.`), chips: [['구단의 참을성', mood(d.left)], ...(d.kind === 'fa' ? [['계약금', won(x.bonus)], ['연봉', won(x.pay)]] : [])], good: d.at > 1, L };
+    const d = q.d, x = now(d), T = { join: '입단 계약금', pay: '연봉 협상', fa: 'FA 협상', sea: '계약 협상' }[d.kind], say = d.kind === 'sea' ? (v) => cash(v, d.land) : won, all = x.bonus + x.pay * (d.years || 1), L = [['도장 찍기', () => sealed(C, d), d.kind === 'join' ? `계약금 ${won(x.bonus)}` : d.kind === 'pay' ? `연봉 ${won(x.pay)}` : `모두 ${say(all)}`]];
+    if (d.left > 0) { L.push(['조금 더 부르기', () => press(C, d, 1.08), '8% 더 달라고 해요'], ['크게 부르기', () => press(C, d, 1.22), '22% 더 달라고 해요. 거절당하면 구단이 많이 지쳐요']); if (d.kind === 'pay' && C.serv >= 3 * STOPS && d.n) L.push(['연봉조정 신청하기', () => judge(C, d), `제삼자가 내 요구(${won(tidy(x.pay * 1.3))})와 구단의 제시액 가운데 하나를 골라요`]); if (d.kind === 'fa' || d.kind === 'sea') L.push(['다른 구단 만나기', () => next(C, { ...(d.kind === 'sea' ? { k: 'seabids', land: d.land, q: d.q } : { k: 'bids' }), o: d.o.map((y) => (y.id === d.club ? { ...y, pay: x.pay, bonus: x.bonus, left: d.left, top: d.top / d.at } : y)) }), '지금까지 받아 낸 조건은 그대로 남아요']); }
+    return { tag: `${T} · ${K(d.club).name}`, h: d.kind === 'join' ? `계약금 ${won(x.bonus)}` : d.kind === 'pay' ? `연봉 ${won(x.pay)}` : `${d.years}년에 ${say(all)}`, p: d.say || (d.kind === 'join' ? '신인은 처음 구단에 들어올 때 한 번 <b>계약금</b>을 받아요. 해마다 받는 연봉과는 다른 돈이에요. 구단이 먼저 이만큼 주겠다고 했어요.' : d.kind === 'pay' ? `지난해 연봉은 ${won(d.was)}이었어요. 구단이 내년 연봉을 내놓았어요. 잘한 해라면 더 불러 봐도 좋아요.` : d.kind === 'sea' ? `해마다 연봉 <b>${cash(x.pay, d.land)}</b>, 약 ${jo(won(tidy(x.pay)), '을/를')} 받아요. 계약금은 따로 ${say(x.bonus)}예요.` : `계약금 ${won(x.bonus)}에 해마다 연봉 ${jo(won(x.pay), '을/를')} 받는 조건이에요.`), chips: [['구단의 참을성', mood(d.left)], ...(d.kind === 'sea' ? [['우리 돈으로', `약 ${won(tidy(all))}`]] : d.kind === 'fa' ? [['계약금', won(x.bonus)], ['연봉', won(x.pay)]] : [])], good: d.at > 1, L };
   }
   if (q.k === 'signed') { const d = q.d; return { tag: K(d.club).name, h: '도장을 찍었어요', p: d.kind === 'join' ? `계약금 <b>${jo(won(d.bonus), '을/를')}</b> 받았어요. 부모님께 가장 먼저 전화했어요.` : d.kind === 'pay' ? `내년 연봉은 <b>${won(d.pay)}</b>이에요. 이제 ${C.age}살, ${C.year}년차예요.` : `<b>${d.years}년 동안 ${jo(won(d.bonus + d.pay * d.years), '을/를')}</b> 받아요. 계약금은 한꺼번에, 연봉은 해마다 들어와요. 기자들이 사진을 찍고 새 모자를 씌워 줬어요.`, good: true, L: ok() }; }
   if (q.k === 'judged') return { tag: '연봉조정위원회', h: q.win ? '내 요구가 받아들여졌어요!' : '구단의 제시액으로 정해졌어요', p: `위원들은 가운데 금액을 고를 수 없어요. 내가 낸 <b>${won(q.ask)}</b>과 구단이 낸 <b>${won(q.was)}</b> 가운데 하나만 골라요. ${q.win ? '지난 시즌의 기록이 가장 좋은 말이 되어 주었어요.' : '기록을 더 쌓아서 내년에 다시 이야기해요.'}`, chips: [['내년 연봉', won(q.pay)]], good: q.win, L: ok() };

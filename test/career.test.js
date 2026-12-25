@@ -2,18 +2,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as K from '../src/game/career.js';
+import { farSum } from '../src/game/abroad.js';
 import { CareerMatch } from '../src/game/carmatch.js';
 import { IDS, rosterOf } from '../src/game/league.js';
 import { playMatch } from './headless.js';
 
 const WHO = [[6, 'con'], [3, 'pow'], [8, 'spd'], [2, 'glv'], [1, 'vel'], [1, 'ctl'], [1, 'brk']], BAD = /undefined|NaN|\[object/;
 // 알림을 읽고, 점수를 쓰고, 모든 경기를 맡기며 은퇴할 때까지
-function live(pos, type, seed, each) { const C = K.newCareer({ pos, type, seed }); for (let n = 0; n < 600 && !C.done; n++) { while (C.Q.length) { const c = K.card(C); assert.ok(c.h && c.L.length); assert.doesNotMatch(JSON.stringify([c.tag, c.h, c.p, c.chips, c.L]), BAD); K.answer(C, n % c.L.length); } if (C.done) break; K.spend(C); C.prep = C.tired > 60 ? 'rest' : 'train'; if (C.post) K.postSim(C); else K.advance(C); each?.(C); } return C; }
+function live(pos, type, seed, each) { const C = K.newCareer({ pos, type, seed }); let turn = 0; for (let n = 0; n < 600 && !C.done; n++) { while (C.Q.length) { const c = K.card(C); assert.ok(c.h && c.L.length); assert.doesNotMatch(JSON.stringify([c.tag, c.h, c.p, c.chips, c.L]), BAD); K.answer(C, (n + turn++) % c.L.length); } if (C.done) break; K.spend(C); C.prep = C.tired > 60 ? 'rest' : 'train'; if (C.post) K.postSim(C); else K.advance(C); each?.(C); } return C; }
 
 test('어떤 선수로 시작해도 은퇴까지 간다', () => {
   for (const [pos, type] of WHO) for (const seed of [1, 2, 3]) {
-    const C = live(pos, type, seed, (C) => { for (const k in C.A) assert.ok(C.A[k] >= 30 && C.A[k] <= 99); for (const x of C.table) assert.equal(x.w + x.l + x.t, C.stop * 12 || 0, '순위표의 경기 수'); assert.ok(C.trust >= 0 && C.trust <= 100); });
-    assert.ok(C.done, '은퇴하지 못함'); assert.ok(C.age >= 40); assert.ok(C.T[1].g > 300, `1군 ${C.T[1].g}경기`); assert.ok(C.hist.length >= 15); if (pos > 1) { const a = K.avgOf(C.T[1]); assert.ok(a > 0.24 && a < 0.36, `통산 타율 ${a}`); } else assert.ok(K.eraOf(C.T[1]) > 1.2 && K.eraOf(C.T[1]) < 5, `통산 평균자책점 ${K.eraOf(C.T[1])}`);
+    const C = live(pos, type, seed, (C) => { for (const k in C.A) assert.ok(C.A[k] >= 30 && C.A[k] <= 99); for (const x of C.table) assert.equal(x.w + x.l + x.t, Array.from({ length: C.stop }, (_, i) => K.landOf(C).games(i)).reduce((p, q) => p + q, 0), '순위표의 경기 수'); assert.ok(C.trust >= 0 && C.trust <= 100); });
+    assert.ok(C.done, '은퇴하지 못함'); assert.ok(C.age >= 40); assert.ok(C.T[1].g + farSum(C, 'g') > 300, `1군 ${C.T[1].g}경기`); assert.ok(C.hist.length >= 15); if (pos > 1) { const a = K.avgOf(C.T[1]); assert.ok(a > 0.24 && a < 0.36, `통산 타율 ${a}`); } else assert.ok(K.eraOf(C.T[1]) > 1.2 && K.eraOf(C.T[1]) < 5, `통산 평균자책점 ${K.eraOf(C.T[1])}`);
   }
 });
 test('저장한 자료를 다시 읽어도 앞날이 똑같다', () => { const a = K.newCareer({ pos: 4, seed: 9 }); for (let i = 0; i < 5; i++) K.advance(a); const b = JSON.parse(JSON.stringify(a)); for (let i = 0; i < 9; i++) { a.post ? K.postSim(a) : K.advance(a); b.post ? K.postSim(b) : K.advance(b); } assert.deepEqual(a, b); });

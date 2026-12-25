@@ -1,7 +1,7 @@
 // 관중석: 플레이를 지켜보다가 환호하고 탄식하고, 타자가 나오면 응원가를 부른다. 소리(sound.js)와 관중의 몸짓(gfx/fans.js)을 함께 움직인다.
 // 0은 우리 팀(1루 쪽) 관중, 1은 상대 팀(3루 쪽) 관중. 소리를 꺼도 몸짓은 그대로 나온다.
 import { CLUB, nameOf, numOf } from './roster.js';
-import { compose, seedOf, wordAt } from './song.js';
+import { compose, riff, seedOf, wordAt } from './song.js';
 import { render } from './choir.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), SIDE = { home: 0, away: 1 }, R = Math.random, KEEP = 5, KIND = ['power', 'speed', 'hit'];
@@ -11,20 +11,20 @@ export function singer(M, team, i, arm = false) {
   const b = !arm && M?.bat?.(team, i); return { ...who, kind: arm ? 'arm' : b ? (b.pow >= b.spd && b.pow > b.eye - 0.1 ? 'power' : b.spd > b.eye ? 'speed' : 'hit') : KIND[seedOf(who.name) % 3], seed: 0, mood: null };
 }
 export const ofCareer = (C, club) => ({ name: C.name, num: C.num, club, kind: C.pos === 1 ? 'arm' : { pow: 'power', spd: 'speed' }[C.type] || 'hit', seed: C.tune?.n || 0, mood: C.tune?.mood || null });
-const keyOf = (w) => [w.name, w.num, w.club, w.kind, w.seed, w.mood].join('/');
+const keyOf = (w) => (w.organ === undefined ? [w.name, w.num, w.club, w.kind, w.seed, w.mood].join('/') : `organ${w.organ}`);
 
 export class Cheer {
   constructor({ sound, fans, hud } = {}) { Object.assign(this, { snd: sound, fans, hud, P: null, i: 0, songs: new Map(), hush: [0, 0], heat: 0, last: [-9, -9], clock: 0, on: null, work: null }); }
 
   // ── 응원가 ──
   // 미리 만들어 둠: 한 번에 조금씩만 셈해서 화면이 멈칫하지 않게
-  want(w) { const k = keyOf(w); let s = this.songs.get(k); if (!s) { const S = compose(w, w.seed, w.mood); s = { k, S, buf: null, G: null }; this.songs.set(k, s); if (this.songs.size > KEEP) for (const [q, x] of this.songs) if (x !== this.on?.s && q !== k) { this.songs.delete(q); if (this.songs.size <= KEEP) break; } } else { this.songs.delete(k); this.songs.set(k, s); } return s; }
+  want(w) { const k = keyOf(w); let s = this.songs.get(k); if (!s) { const S = w.organ === undefined ? compose(w, w.seed, w.mood) : riff(w.organ); s = { k, S, buf: null, G: null }; this.songs.set(k, s); if (this.songs.size > KEEP) for (const [q, x] of this.songs) if (x !== this.on?.s && q !== k) { this.songs.delete(q); if (this.songs.size <= KEEP) break; } } else { this.songs.delete(k); this.songs.set(k, s); } return s; }
   bake(s, ms = 3) { if (!s || s.buf || !this.snd?.ctx || !(this.snd.crw > 0)) return; s.G ||= render(s.S, { people: this.fans?.share < 1 ? 7 : 9 }); const t = performance.now(); let x; do x = s.G.next(); while (!x.done && performance.now() - t < ms); if (x.done) { s.buf = this.snd.buffer(x.value.data, x.value.sr); s.G = null; } }
   // who의 노래를 side 관중이 부르기 시작함. 이미 부르고 있으면 그대로
   sing(who, side, g = 1) { const s = this.want(who); if (this.on?.s === s) { this.on.low = false; return; } this.stop(); this.on = { s, side, g, t: 0, low: false, src: null }; }
   stop(fade = 0.5) { if (!this.on) return; this.on.src?.stop(fade); this.on = null; }
   get beat() { const o = this.on; return o ? (o.src ? o.src.time() / (60 / o.s.S.bpm) : o.t * (o.s.S.bpm / 60)) : null; }
-  get word() { const o = this.on; return o && !o.low ? { ...wordAt(o.s.S, this.beat), beat: this.beat } : null; }
+  get word() { const o = this.on; return o && !o.low && !o.s.S.tune ? { ...wordAt(o.s.S, this.beat), beat: this.beat } : null; }
   // 커리어 화면의 '들어 보기'
   try_(who) { const s = this.want(who); this.stop(0.1); this.on = { s, side: 0, g: 1, t: 0, low: false, src: null, demo: true }; this.bake(s, 1e9); if (s.buf) { this.on.src = this.snd.song(s.buf, 0, 1); this.on.src.set = true; this.on.lv = 1; } return s; }
 
@@ -42,8 +42,10 @@ export class Cheer {
   at(side) { const C = this.snd?.cam; if (!C) return side ? -0.3 : 0.3; const e = C.matrixWorld.elements, p = side ? [-30, -35] : [35, 30], dx = p[0] - C.position.x, dz = p[1] - C.position.z; return clamp(((dx * e[0] + dz * e[2]) / (Math.hypot(dx, dz) || 1)) * 0.6, -0.6, 0.6); }
   // 지금 누구의 노래를 부를까: 내가 던질 때는 우리 투수(나), 그 밖에는 타자
   turn(g, M) {
+    // 메이저리그에서는 선수마다 응원가를 부르지 않음: 우리 공격에는 오르간과 박수, 내 차례에는 한국에서 온 팬들의 노래
+    const far = M.career && M.C.land === 'mlb', org = () => (g.sit.state.half === 'top' ? null : { who: { organ: M.st.inning % 3 }, side: 0, g: 0.6 });
     const t = g.sit.state.half === 'top' ? 'away' : 'home', u = g.sit.user || {}, i = g.sit.order; if (i === undefined || g.sit.wait === 9) return null; if (u.pitch && !M.solo && M.pos === 1 || u.pitch && M.career) return { who: singer(M, 'home', M.idx, true), side: 0, g: 0.8 };
-    const n = M.ord?.[t]; if (n) { const j = n[(M.at[t] + 1) % 9]; this.next = this.want(singer(M, t, j)); } return { who: singer(M, t, i), side: SIDE[t], g: t === 'home' ? 1 : 0.55 };
+    if (far && !(t === 'home' && i === M.idx)) return org(); const n = !far && M.ord?.[t]; if (n) { const j = n[(M.at[t] + 1) % 9]; this.next = this.want(singer(M, t, j)); } return { who: singer(M, t, i), side: SIDE[t], g: far ? 0.75 : t === 'home' ? 1 : 0.55 };
   }
   // 경기가 얼마나 뜨거운가(0~1): 주자, 볼카운트, 막판의 작은 점수 차
   tense(g) { const s = g.sit?.state || g.X?.state; if (!g.M || !s) return 0.15; const on = s.bases?.filter(Boolean).length || 0, d = Math.abs((s.score?.home || 0) - (s.score?.away || 0)); return clamp(0.12 + on * 0.17 + (s.strikes === 2 ? 0.1 : 0) + (s.balls === 3 ? 0.08 : 0) + (s.inning >= (g.M.N || 9) - 2 && d < 3 ? 0.25 : 0), 0, 1); }
