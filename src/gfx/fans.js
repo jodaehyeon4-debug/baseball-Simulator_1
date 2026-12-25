@@ -57,10 +57,11 @@ ${LIGHT}
 void main(){
   vec4 M = aWho.x < .5 ? uFan[0] : uFan[1]; float beat = M.y + aRnd.y * .16, on = step(fract(beat), .5), up = step(aRnd.x, M.x), sad = step(aRnd.w, M.w), clap = step(aRnd.z, M.z);
   float f = sad > .5 ? 5. : up > .5 ? (on > .5 ? (aRnd.z < .55 ? 2. : 3.) : 4.) : clap * on;
-  vec3 c = (inverse(modelViewMatrix) * vec4(0., 0., 0., 1.)).xyz, d = c - aAt; vec2 r = normalize(vec2(d.z, -d.x) + 1e-5); float flip = aWho.z;
+  vec3 d = cameraPosition - aAt; vec2 q = f < 1.5 || f > 4.5 ? vec2(.76, .61) : f > 3.5 ? vec2(.76, .83) : vec2(1.), P = position.xy * q; float ux = .5 + P.x, uy = P.y;  // 앉은 사람은 그림의 빈 데를 빼고 작게 그림
+  vec2 r = normalize(vec2(d.z, -d.x) + 1e-5); float flip = aWho.z;
   float sway = sin(uT * (.5 + aRnd.y) + aRnd.x * 40.) * .02 + up * sin(beat * 3.1416) * .05, hop = up * abs(sin(beat * 3.1416)) * .10;
-  vec3 p = aAt; p.xz += r * (position.x * ${W_M.toFixed(2)} + sway * position.y); p.y += position.y * ${H_M.toFixed(2)} + hop - .02;
-  p.xz += normalize(d.xz) * .12; vUv = vec2(((flip > 0. ? uv.x : 1. - uv.x) * .96 + .02 + aWho.y) / ${LOOKS}. * .5, 1. - (f + 1. - uv.y * .985 - .005) / ${POSES}.);
+  vec3 p = aAt; p.xz += r * (P.x * ${W_M.toFixed(2)} + sway * P.y); p.y += P.y * ${H_M.toFixed(2)} + hop - .02;
+  p.xz += normalize(d.xz) * .12; vUv = vec2(((flip > 0. ? ux : 1. - ux) * .96 + .02 + aWho.y) / ${LOOKS}. * .5, 1. - (f + 1. - uy * .985 - .005) / ${POSES}.);
   float t = aRnd.w * 7. + aRnd.y; t = fract(t); vTint = t < .62 ? uTeam[int(aWho.x) * 2] : t < .78 ? uTeam[int(aWho.x) * 2 + 1] : t < .86 ? vec3(.86, .87, .88) : t < .92 ? vec3(.05, .06, .09) : t < .96 ? vec3(.42, .52, .62) : vec3(.72, .52, .16);
   vTint = mix(vTint, vec3(dot(vTint, vec3(.3, .6, .1))), .10 + aRnd.x * .16) * (.72 + aRnd.y * .30); vL = baked(normalize(vec3(d.x, length(d.xz) * .9, d.z)), aLit) * 1.08; vec4 mv = modelViewMatrix * vec4(p, 1.); vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
 const FRAG = (LIGHT) => `
