@@ -9,7 +9,8 @@ import { SoloMatch } from '../src/game/solo.js';
 import { newCareer } from '../src/game/career.js';
 
 test('응원가: 같은 선수는 같은 노래, 다시 만들면 다른 노래', () => {
-  const w = { name: '조대현', num: 7, club: 'KIA', kind: 'power' }, a = compose(w), b = compose(w), c = compose(w, 1); assert.deepEqual(a, b); assert.notDeepEqual(a.sing, c.sing); assert.ok(a.lyric.join(' ').includes('조대현') && a.lyric[0].includes('KIA'));
+  const w = { name: '조대현', num: 7, club: 'KIA', kind: 'power' }, a = compose(w), b = compose(w), c = compose(w, 1); assert.deepEqual(a, b); assert.notDeepEqual(a.sing, c.sing); assert.ok(a.lyric.join(' ').includes('조대현'));
+  const first = new Set(), all = Array.from({ length: 200 }, (_, i) => compose(w, i).lyric); for (const L of all) { first.add(L[0]); assert.ok(!L[0].includes('자랑') && L[0].includes('조대현')); assert.notEqual(L[0], L[2]); } assert.ok(first.size >= 15, String(first.size));
   assert.notDeepEqual(compose({ ...w, name: '김도영' }).sing.map((x) => x.midi), a.sing.map((x) => x.midi));
 });
 test('응원가: 어떤 이름과 유형이라도 박자 안에 들어가고 부를 수 있는 높이', () => {

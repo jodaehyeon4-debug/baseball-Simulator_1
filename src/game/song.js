@@ -23,6 +23,13 @@ const SAY = {
   arm: { a: [[W('미트 한가운데'), W('꽂아 넣어라', '꼬자너어라')], [W('아무도 못 쳐', '아무도못쳐'), W('힘차게 던져')], [W('방망이를 다', '방망이를다'), W('돌려세워라')], [W('마운드 위의', '마운드위에'), W('주인공이다')]], b: [[W('삼진 하나 더', '삼진하나더'), W('잡아라', '자바라')], [W('승리를 향해'), W('던져라')], [W('끝까지 우리', '끄까지우리'), W('함께해')]], cry: W('삼진') },
 };
 export const KINDS = Object.keys(SAY);
+// 첫 소절: 노래마다 다르게 엶. n 이름, c 구단(없을 수도 있음), num 등번호. 셋째 칸(o 함성, n 등번호)은 셋째 소절에서 되풀이하지 않을 것
+const OPEN = [
+  (n) => [n, n], (n) => [n, W('힘을 내라', '히믈내라')], (n) => [n, W('가자 가자')], (n) => [n, W('등장이다')], (n, c, num) => [num, n, 'n'], (n, c, num, oh) => [oh, n, 'o'],
+  (n) => [W('모두 일어나라', '모두이러나라'), n], (n) => [W('다 같이 외쳐라', '다가치외쳐라'), n], (n) => [W('이름을 불러라', '이르믈불러라'), n], (n) => [W('들리는가 이 함성'), n], (n) => [W('심장이 뛴다'), n], (n) => [W('이 순간을 위해', '이순가늘위해'), n], (n) => [W('기다려 온 순간'), n],
+  (n, c) => c && [W(`최강 ${c[0]}`, `최강${c[1]}`), n], (n, c) => c && [W(`승리의 ${c[0]}`, `승리에${c[1]}`), n],
+], OPEN_BY = { power: [W('담장이 떨린다'), W('큰 거 한 방'), W('하늘을 봐라')], speed: [W('바람이 분다', '바라미분다'), W('흙먼지 날린다', '흥먼지날린다'), W('눈 깜짝할 사이', '눈깜짜칼싸이')], hit: [W('방망이가 운다'), W('치면 안타다'), W('찬스가 왔다', '찬스가왇따')], arm: [W('마운드에 섰다', '마운드에섣따'), W('불꽃을 던진다', '불꼬츨던진다'), W('숨죽여 봐라', '숨주겨봐라')] };
+function opening(who, nm, club, num, oh, r) { const c = club && club.length < 5 ? [who.club, club] : null, L = [...OPEN.map((f) => f(nm, c, num, oh)).filter(Boolean), ...(OPEN_BY[who.kind] || OPEN_BY.hit).flatMap((w) => [[w, nm], [w, nm]])]; return pick(L, r); }
 // 박자 나누기: 음절 수마다 네 박을 나누는 여러 가지 방법 [시작, 길이]
 const BEAT = {
   1: [[[0, 2.6]]], 2: [[[0, 1], [1, 2]], [[0, 1.5], [1.5, 1.5]]], 3: [[[0, 1], [1, 1], [2, 1.5]], [[0, 0.5], [0.5, 1], [1.5, 2]], [[0, 1.5], [1.5, 0.5], [2, 1.5]]], 4: [[[0, 1], [1, 0.5], [1.5, 0.5], [2, 1.5]], [[0, 0.5], [0.5, 0.5], [1, 1], [2, 1.5]], [[0, 0.75], [0.75, 0.75], [1.5, 0.5], [2, 1.5]]],
@@ -41,7 +48,7 @@ export const MOODS = [['fun', '신나게'], ['bold', '힘차게'], ['grand', '�
 export function compose(who, seed = 0, mood = null) {
   const name = callOf(who.name, who.num), club = readKo(who.club || ''), r = rng(seedOf(`${name}/${who.num}/${club}/${who.kind}`) + seed * 7919), S = SAY[who.kind] || SAY.hit; for (let i = 0; i < 4; i++) r(); mood ||= pick(MOODS, r)[0];
   const [a1, a2] = pick(S.a, r), [b1, b2] = pick(S.b, r), nm = [who.name && /[가-힣A-Za-z]/.test(who.name) ? who.name : name, name], num = W(`${+who.num || 0}번 타자`, `${numKo(who.num)}번타자`), no = who.kind === 'arm' ? W(`${+who.num || 0}번 투수`, `${numKo(who.num)}번투수`) : num, oh = pick([W('오오오오오'), W('워어어어어'), W('랄라 랄랄라', '랄라랄랄라')], r);
-  const home = club ? W(`${who.club} 타이밍`.replace(/ .*/, '') + (club.length < 5 ? '의 자랑' : ''), club + (club.length < 5 ? '에자랑' : '')) : W('우리의 자랑', '우리에자랑'), L = [[home, nm], [a1, a2], r() < 0.55 ? [no, nm] : [oh, nm], [b1, b2]];
+  const r0 = rng(seedOf(`open/${name}/${who.num}/${who.kind}`) + seed * 7919); for (let i = 0; i < 4; i++) r0(); const [o1, o2, dup] = opening(who, nm, club, no, oh, r0), third = r() < 0.55, L = [[o1, o2], [a1, a2], dup === 'o' || dup !== 'n' && third ? [no, nm] : [oh, nm], [b1, b2]];
   const bpm = { fun: 144, bold: 134, grand: 118 }[mood] + Math.floor(r() * 7) - 3, key = 57 + Math.floor(r() * 5), C = pick(CHORDS, r), M1 = pick(RISE, r), M2 = pick(RISE.filter((x) => x !== M1), r), sing = [], words = [], rhythm = {}; let d = 0;
   L.forEach((line, i) => line.forEach(([t, s], h) => {
     const bar = i * 2 + h, at = bar * 4, root = C[bar], syl = [...s], n = syl.length, B = (rhythm[`${n}/${i % 2 ? h : 0}`] ||= beatOf(n, r)), M = i % 2 ? M2 : M1, base = near((i === 2 ? 4 : i === 3 ? 2 : 1) + (h ? 1 : 0), root); words.push({ at, t, n });
