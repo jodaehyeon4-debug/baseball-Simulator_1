@@ -51,7 +51,7 @@ export function fanSheet(k = 1) {
 }
 
 const VERT = (LIGHT) => `
-attribute vec3 aAt; attribute vec4 aRnd, aLit; attribute vec3 aWho; varying vec2 vUv; varying vec3 vL, vTint; varying float vD; uniform vec4 uFan[2]; uniform vec3 uTeam[4]; uniform float uT;
+attribute vec3 aAt; attribute vec4 aRnd, aLit; attribute vec3 aWho; varying vec2 vUv; varying vec3 vL, vTint; varying float vD, vB; uniform float uSoft; uniform vec4 uFan[2]; uniform vec3 uTeam[4]; uniform float uT;
 #include <common>
 ${LIGHT}
 void main(){
@@ -63,13 +63,13 @@ void main(){
   vec3 p = aAt; p.xz += r * (P.x * ${W_M.toFixed(2)} + sway * P.y); p.y += P.y * ${H_M.toFixed(2)} + hop - .02;
   p.xz += normalize(d.xz) * .12; vUv = vec2(((flip > 0. ? ux : 1. - ux) * .96 + .02 + aWho.y) / ${LOOKS}. * .5, 1. - (f + 1. - uy * .985 - .005) / ${POSES}.);
   float t = aRnd.w * 7. + aRnd.y; t = fract(t); vTint = t < .62 ? uTeam[int(aWho.x) * 2] : t < .78 ? uTeam[int(aWho.x) * 2 + 1] : t < .86 ? vec3(.86, .87, .88) : t < .92 ? vec3(.05, .06, .09) : t < .96 ? vec3(.42, .52, .62) : vec3(.72, .52, .16);
-  vTint = mix(vTint, vec3(dot(vTint, vec3(.3, .6, .1))), .10 + aRnd.x * .16) * (.72 + aRnd.y * .30); vL = baked(normalize(vec3(d.x, length(d.xz) * .9, d.z)), aLit) * 1.08; vec4 mv = modelViewMatrix * vec4(p, 1.); vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
+  vTint = mix(vTint, vec3(dot(vTint, vec3(.3, .6, .1))), .10 + aRnd.x * .16) * (.72 + aRnd.y * .30); vL = baked(normalize(vec3(d.x, length(d.xz) * .9, d.z)), aLit) * 1.08; vec4 mv = modelViewMatrix * vec4(p, 1.); vD = -mv.z; vB = uSoft * smoothstep(12., 24., vD); gl_Position = projectionMatrix * mv; }`;
 const FRAG = (LIGHT) => `
-varying vec2 vUv; varying vec3 vL, vTint; varying float vD; uniform sampler2D tMap;
+varying vec2 vUv; varying vec3 vL, vTint; varying float vD, vB; uniform sampler2D tMap;
 #include <common>
 ${LIGHT}
-void main(){ vec4 t = texture2D(tMap, vUv); float a = clamp((t.a - .5) / max(fwidth(t.a), .0001) + .5, 0., 1.); if (a < .08) discard; float m = smoothstep(.05, .45, texture2D(tMap, vUv + vec2(.5, 0.)).r);
-  gl_FragColor = vec4(haze(mix(t.rgb, t.rgb * vTint, m) * vL, vD), a);
+void main(){ vec4 t = texture2D(tMap, vUv, vB); t.rgb /= max(t.a, .2) * step(.001, vB) + step(vB, .001); float a = clamp((t.a - .5) / max(fwidth(t.a), .0001) + .5, 0., 1.); if (a < .08) discard; float m = smoothstep(.05, .45, texture2D(tMap, vUv + vec2(.5, 0.)).r);
+  gl_FragColor = vec4(haze(mix(t.rgb, t.rgb * vTint, m) * vL * (1. - .34 * vB), vD), a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;

@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { makeTurf } from './turf.js';
 import { picture } from './pic.js';
 import { Fans } from './fans.js';
+import { TONE } from './grade.js';
+import { backstop } from './backstop.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rad = Math.PI / 180;
 // 경기장 방위(1루 쪽 0°, 3루 쪽 90°)와 높이각 → three 방향
@@ -28,7 +30,7 @@ ${LIGHT}
 void main(){ vUv=uv; vP=position; vC=color; vL=baked(normalize(normal),aLit); vec4 mv=modelViewMatrix*vec4(position,1.); vD=-mv.z; gl_Position=projectionMatrix*mv; }`;
 
 const FRAG = (body, head = '') => `
-varying vec2 vUv; varying vec3 vC,vL,vP; varying float vD; uniform sampler2D tMap,tNoise; uniform float uLamp,uLed,uT;
+varying vec2 vUv; varying vec3 vC,vL,vP; varying float vD; uniform sampler2D tMap,tNoise; uniform float uLamp,uLed,uT,uSoft;
 #include <common>
 ${LIGHT}
 ${head}
@@ -49,10 +51,13 @@ const BODY = {
   else c*=mix(1.,.86+.28*nz,.75);
   col=c*vL;`,
   seat: `
-  vec4 t=texture2D(tMap,vUv); float a=(t.a-.5)/max(fwidth(t.a),.0001)+.5; if(a<.02) discard; al=clamp(a,0.,1.);
+  vec4 t=texture2D(tMap,vUv,uSoft*smoothstep(12.,24.,vD)); float a=(t.a-.5)/max(fwidth(t.a),.0001)+.5; if(a<.02) discard; al=clamp(a,0.,1.);
   float id=floor(vUv.x*32.); col=mix(vC*t.rgb*1.25,t.rgb,step(.94,min(t.r,min(t.g,t.b)))*0.)*vL*(.92+.16*fract(sin(id*12.99+floor(vUv.x)*7.1)*437.5));`,
   ads: `
   vec4 t=texture2D(tMap,vUv); if(t.a<.5) discard; col=t.rgb*vL;`,
+  // 홈 뒤 담장의 전광 광고판: 스스로 빛나고, 테두리는 어두움
+  board: `
+  vec2 e=min(fract(vUv*vec2(6.,2.)),1.-fract(vUv*vec2(6.,2.)))*vec2(7.3,1.); float rim=smoothstep(.03,.05,min(e.x,e.y)); vec3 t=texture2D(tMap,vUv).rgb; col=mix(vec3(.012,.016,.024),t*(vL*.30+uLed*.24),rim);`,
   net: `
   vec2 g=vUv/.045, w=fwidth(g)*.5+.0001; vec2 l=abs(fract(g)-.5); float th=.045; vec2 cv=clamp((l-(.5-th)+w)/(2.*w),0.,1.)*min(vec2(1.),th*2./(2.*w)+step(w,vec2(th)));
   al=min(.9,cv.x+cv.y-cv.x*cv.y); al=max(al,.0); al*=.85; col=vC*(vL*1.1+.02);`,
@@ -148,7 +153,7 @@ export class Board {
 }
 
 export class Park {
-  constructor() { this.group = new THREE.Group(); this.group.name = 'park'; this.time = null; this.env = {}; this.u = { uSun: { value: V(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uGnd: { value: new THREE.Color() }, uFog: { value: new THREE.Color() }, uSel: { value: V(1, 0, 0) }, uKeyC: { value: new THREE.Color() }, uFogD: { value: 1200 }, uLamp: { value: 0 }, uLed: { value: 1 }, uT: { value: 0 } }; }
+  constructor() { this.group = new THREE.Group(); this.group.name = 'park'; this.time = null; this.env = {}; this.u = { uSun: { value: V(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uGnd: { value: new THREE.Color() }, uFog: { value: new THREE.Color() }, uSel: { value: V(1, 0, 0) }, uKeyC: { value: new THREE.Color() }, uFogD: { value: 1200 }, uLamp: { value: 0 }, uLed: { value: 1 }, uT: { value: 0 }, uSoft: { value: 0 } }; }
 
   static async load({ base = 'assets/pro/', quality = 2, times = ['day'] } = {}) {
     const P = new Park(), A = quality > 1 ? 8 : 4; P.base = base; P.quality = quality;
@@ -168,7 +173,7 @@ export class Park {
     }
     // 뒷그물의 기둥과 줄은 그물에 딸려 함께 숨겨지게 떼어 냄(중계 카메라 앞을 가리지 않게)
     { const g = P.solid.geometry, ix = g.index.array, c = new Uint8Array(buf, off + H.mats.solid.col, H.mats.solid.nv * 3), A1 = [], B1 = []; for (let i = 0; i < ix.length; i += 3) { const v = ix[i] * 3; (c[v] === 0x3a && c[v + 1] === 0x40 && c[v + 2] === 0x48 ? B1 : A1).push(ix[i], ix[i + 1], ix[i + 2]); } g.setIndex(new THREE.BufferAttribute(new Uint32Array(A1), 1)); const h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); h.setIndex(B1); const o = new THREE.Mesh(h, P.solid.material); o.name = 'park-post'; o.matrixAutoUpdate = false; P.net.add(o); }
-    P.fans = new Fans(P.seat, P.u, LIGHT, { quality }); P.group.add(P.fans.mesh); P.turf = turf; P.group.add(turf.group);
+    P.group.add((P.boards = backstop(P.ads.material.uniforms.tMap, P.u, VERT, FRAG(BODY.board)))); P.fans = new Fans(P.seat, P.u, LIGHT, { quality }); P.group.add(P.fans.mesh); P.turf = turf; P.group.add(turf.group);
     // 하늘
     P.sky = new THREE.Mesh(dome(), new THREE.ShaderMaterial({ vertexShader: SKYV, fragmentShader: SKYF, side: THREE.DoubleSide, depthWrite: false, depthFunc: THREE.LessEqualDepth, uniforms: { tMap: { value: sky0 }, uGain: { value: 1 } } })); P.sky.frustumCulled = false; P.sky.renderOrder = 2; P.group.add(P.sky);
     // 불빛 번짐
@@ -185,7 +190,7 @@ export class Park {
     this.next = name; const T = TIMES[name], u = this.u, d = dirOf(...this.head.suns[name]), kd = T.key ? dirOf(...this.head.suns.night) : d, tex = await this.skyTex(name); if (this.next !== name) return this; this.time = name; this.T = T;
     u.uSun.value.copy(d); u.uSunC.value.set(T.sun).multiplyScalar(T.sunI); u.uKeyC.value.set(T.key || '#000').multiplyScalar(T.keyI || 0); u.uSky.value.setRGB(...T.sky).multiplyScalar(Math.PI * 0.72); u.uGnd.value.setRGB(...T.gnd).multiplyScalar(Math.PI * 0.72); u.uFog.value.set(T.fog); u.uSel.value.set(...T.sel); u.uFogD.value = T.fogD; u.uLamp.value = T.lamp; u.uLed.value = T.led;
     this.sky.material.uniforms.tMap.value = tex; this.sky.material.uniforms.uGain.value = T.skyGain; this.glow.visible = T.lamp > 0.5; this.sun.color.set(T.key || T.sun); this.sun.intensity = T.key ? T.keyI : T.sunI; this.sunDir = kd; this.follow(this.focus || V(0, 0, 0), this.span || 12);
-    if (renderer) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = T.exp; if (scene) { scene.environment = this.env[name] ||= this.makeEnv(renderer, tex, T, d); scene.environmentIntensity = T.env; } }
+    if (renderer) { renderer.toneMapping = TONE; renderer.toneMappingExposure = T.exp; if (scene) { scene.environment = this.env[name] ||= this.makeEnv(renderer, tex, T, d); scene.environmentIntensity = T.env; } }
     return this;
   }
   makeEnv(renderer, tex, T, d) {
@@ -216,5 +221,7 @@ export class Park {
     const far = home.land || null; this.ribbon_?.draw(home.name, away.name, far); if (this.ads && (this.far_ || null) !== far) { this.far_ = far; const u = this.ads.material.uniforms.tMap, k = this.quality > 0 ? 1 : 0.5; u.value.dispose(); u.value = adsTexture(k, far); }
     this.fans?.colors(home.c, away.c);
   }
+  // 멀리서 당겨 찍을수록 뒤쪽 관중석의 초점이 흐려짐(중계 카메라처럼). 화각이 넓으면 또렷함
+  lens(cam) { this.u.uSoft.value = Math.max(0, Math.min(1.6, (cam.projectionMatrix.elements[5] - 2.1) * 0.72)); }
   update(dt) { this.u.uT.value += dt; this.fans?.update(dt); }
 }

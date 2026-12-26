@@ -41,7 +41,7 @@ export const CareerPages = {
   gift() { const H = this.store.d.fame; return Math.min(24, Math.floor(Object.keys(H.ach).length / 5) + H.hall.length * 2); },
 
   s_career(a) {
-    const C = this.store.d.car; this.sky((C && K.landOf(C).sky) || 'day'); this.back.side(0.19); if (a.tab === 'slots' || !C && !this.new_ && this.store.d.cars.some(Boolean)) return this.careerSlots(a); if (!C) return this.careerNew(); K.fill(C); if (syncMates(C, this.store.d.cars)) this.store.save(); if (!C.Q.length) K.laurels(C); this.back.show('me', { at: String(C.pos) }); this.redress(); const q = K.card(C); if (q) return this.careerCardPage(C, q); if (C.done) return this.careerHall(C); this.careerHub(C, a.tab || 'next');
+    const C = this.store.d.car; this.sky((C && K.landOf(C).sky) || 'dusk'); this.back.side(0.19); if (a.tab === 'slots' || !C && !this.new_ && this.store.d.cars.some(Boolean)) return this.careerSlots(a); if (!C) return this.careerNew(); K.fill(C); if (syncMates(C, this.store.d.cars)) this.store.save(); if (!C.Q.length) K.laurels(C); this.back.show('me', { at: String(C.pos), front: true }); this.redress(); const q = K.card(C); if (q) return this.careerCardPage(C, q); if (C.done) return this.careerHall(C); this.careerHub(C, a.tab || 'next');
   },
   page(cls, title, h, foot = '', sub = '') { const y = this.keepY ? this.root.querySelector('.rows')?.scrollTop : 0; this.html(`<section class="setting career ${cls}">${this.bar(title, sub)}<div class="rows">${h}${foot ? `<div class="end">${foot}</div>` : ''}</div></section>`); if (y) this.root.querySelector('.rows').scrollTop = y; },
 
@@ -61,7 +61,7 @@ export const CareerPages = {
       const now = i === D.slot, open = a.open === i; if (!C) return `<li class="empty"><em>${i + 1}</em><button data-car="slot" data-v="${i}"><b>새 선수 만들기</b><small>비어 있는 칸</small></button></li>`;
       return `<li class="${now ? 'now' : ''}" style="--c:${CLUBS[C.club].main}"><em>${i + 1}</em><button data-car="slot" data-v="${i}" ${now ? 'data-first' : ''}><b>${C.name}</b><small>${CLUBS[C.club].short} ${POS[C.pos]}, ${C.done ? `${C.hist.length}시즌 뛰고 은퇴` : `${C.year}년차 ${K.leagueKo(C)}`}</small></button><u><small>종합 ${K.ovr(C)}</small>WAR ${one(careerWar(C))}</u><button class="more" data-car="slotmore" data-v="${i}" aria-expanded="${open}" aria-label="${i + 1}번 칸 관리">관리</button>${open ? `<div class="tools"><button data-car="redo" data-v="${i}">처음부터 다시</button><button data-car="clear" data-v="${i}">선수 지우기</button><p>처음부터 다시를 누르면 이름과 자리는 그대로 두고 신인으로 돌아가요. 둘 다 되돌릴 수 없어요.</p></div>` : ''}</li>`;
     };
-    this.back.show('me', { at: String(D.car?.pos || this.store.me.pos) }); this.redress(); this.page('hub', '선수 목록', `<p class="tip">선수를 아홉 명까지 키울 수 있어요. 먼저 키운 선수는 새 선수의 라이벌이 돼요.</p><ol class="slots">${D.cars.map(row).join('')}</ol>`);
+    this.back.show('me', { at: String(D.car?.pos || this.store.me.pos), front: !!D.car }); this.redress(); this.page('hub', '선수 목록', `<p class="tip">선수를 아홉 명까지 키울 수 있어요. 먼저 키운 선수는 새 선수의 라이벌이 돼요.</p><ol class="slots">${D.cars.map(row).join('')}</ol>`);
   },
   careerTyped(t) { const N = this.new_; if (!N) return; if (t.name === 'cname') N.name = cleanName(t.value); else N.num = t.value = cleanNum(t.value); },
 

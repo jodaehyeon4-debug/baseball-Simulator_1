@@ -22,9 +22,9 @@ kbd { font: 700 12px var(--num); border: 1px solid var(--line); padding: 0 5px; 
 
 /* 차림표 */
 #menu { position: fixed; inset: 0; z-index: 10; overflow: auto; padding: 20px; background: linear-gradient(90deg, rgba(10,20,36,.94), rgba(10,20,36,.72)); }
-#menu h1 { margin: 0; font: 400 clamp(2rem, 3.2vw, 2.9rem)/1.1 var(--head); } #menu h1::after { content: ''; display: block; width: 56px; height: 5px; margin-top: 12px; background: var(--team); }
+#menu h1 { margin: 0; font: 400 clamp(2rem, 3.2vw, 2.9rem)/1.1 var(--head); }
 #menu .sub { margin: 14px 0; color: var(--dim); }
-.entry { display: block; width: 100%; padding: 13px 15px; margin-bottom: 10px; text-align: left; text-decoration: none; color: var(--chalk); background: var(--ink2); border: 1px solid var(--line); border-left: 5px solid var(--team); }
+.entry { display: block; width: 100%; padding: 13px 0 14px; text-align: left; text-decoration: none; color: var(--chalk); background: none; border: 0; border-radius: 0; border-top: 1px solid var(--line); transition: transform .14s; } .entry + .entry { border-bottom: 1px solid var(--line); margin-bottom: 22px; } .entry:hover, .entry:focus-visible { transform: translateX(6px); background: none; } .entry:hover b { color: var(--team); }
 .entry:hover { border-color: var(--team); } .entry b { display: block; font: 400 1.25rem/1.3 var(--head); } .entry span { font-size: .88rem; font-weight: 500; color: var(--dim); }
 #menu .opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: .88rem; color: var(--dim); }
 #menu footer { font-size: .82rem; color: var(--dim); padding-top: 14px; }
@@ -42,7 +42,7 @@ kbd { font: 700 12px var(--num); border: 1px solid var(--line); padding: 0 5px; 
 /* 화면 위쪽 줄 */
 #quiz, #lesson, #lab { position: fixed; inset: 0; pointer-events: none; z-index: 5; } #quiz > *, #lesson > *, #lab > * { pointer-events: auto; }
 .top { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; gap: 8px; align-items: center; pointer-events: none; } .top > * { pointer-events: auto; } .top button { background: var(--plate); } .top .sp { flex: 1; }
-.top .ttl { padding: 7px 14px; min-height: 40px; background: var(--plate); border-left: 5px solid var(--team); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top .ttl { padding: 7px 14px; min-height: 40px; background: var(--plate); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #progress { display: flex; gap: 4px; background: var(--plate); padding: 16px 12px; } #progress i { width: 16px; height: 8px; background: rgba(244,241,232,.22); } #progress i.done { background: var(--chalk); } #progress i.now { background: var(--team); }
 
 /* 문제 */
@@ -51,7 +51,7 @@ kbd { font: 700 12px var(--num); border: 1px solid var(--line); padding: 0 5px; 
 #wait { height: 4px; background: rgba(244,241,232,.16); margin: 0 0 10px; } #wait i { display: block; height: 100%; width: 0; background: var(--team); }
 #intro { margin: 0 0 6px; padding-right: 60px; font-size: .86rem; color: var(--dim); } #ask { margin: 0 0 4px; padding-right: 40px; font-size: 1.14rem; font-weight: 800; line-height: 1.45; } #hint { margin: 0 0 10px; font-size: .88rem; color: var(--dim); min-height: 1em; }
 #answers { display: flex; flex-wrap: wrap; gap: 8px; } .ans { flex: 1 1 140px; min-height: 50px; font-size: 1.05rem; } .ans:disabled { cursor: default; opacity: .4; } .ans.right:disabled { opacity: 1; background: var(--good); border-color: var(--good); color: #04130b; } .ans.wrong:disabled { opacity: 1; background: none; border-color: var(--bad); color: #ff9a92; }
-#feedback { margin-top: 10px; padding: 10px 13px; background: var(--ink2); border-left: 5px solid var(--good); } #feedback.no { border-color: var(--bad); } #feedback strong { font: 400 1.25rem/1.35 var(--head); } #feedback p { margin: 5px 0; } #feedback small, #feedback .recap { color: var(--dim); }
+#feedback { margin-top: 10px; padding: 10px 13px; background: var(--ink2); } #feedback strong { font: 400 1.25rem/1.35 var(--head); color: #56dc97; } #feedback.no strong { color: #ff8a80; } #feedback p { margin: 5px 0; } #feedback small, #feedback .recap { color: var(--dim); }
 #next { position: sticky; bottom: 0; margin-top: 10px; width: 100%; min-height: 48px; } #endBtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #endBtns button { flex: 1 1 140px; min-height: 48px; }
 #ctrl { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; } #ctrl.pickmode { display: none; } #ctrl .row { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: calc(100vw - 490px); } #ctrl button { background: var(--plate); font-size: .88rem; padding: 6px 11px; }
 #count { position: absolute; right: 12px; top: 60px; padding: 9px 13px; background: var(--plate); font: 700 1.05rem/1 var(--num); } #count div { display: flex; align-items: center; gap: 6px; margin: 4px 0; } #count b { width: 13px; } #count i { width: 13px; height: 13px; border-radius: 50%; background: rgba(244,241,232,.18); }

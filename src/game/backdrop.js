@@ -57,9 +57,10 @@ export class Backdrop {
   frame(dt) {
     if (!this.kind) return; dt = Math.min(dt, 0.05); this.t += dt; this.k = Math.min(1, this.k + dt / 1.05); for (const i of [0, 1]) this.shift[i] = mix(this.shift[i], this.want[i], 1 - Math.exp(-dt * 6)); const S = this.S, g = this.g;
     if (this.kind === 'play') this.playFrame(dt); else {
-      g.play.step(dt); S.cast.sync(dt, S.cam); let c; if (this.kind === 'map') { const b = this.o.at && this.body(this.o.at), w = Math.sin(this.t * 0.16) * 1.4; c = { p: [...uv(MAP.u, w), MAP.h], l: [...uv(MAP.l, w * 0.35), 0], f: MAP.f }; if (S.w < S.h) c = tallMap(w, S.w, S.h, this.o.box || [S.h * 0.15, S.h * 0.5]); else if (b) { const far = Math.hypot(b.x, b.y); c.l = mixV(c.l, [b.x, b.y, 0.5], 0.22); c.p = mixV(c.p, [b.x, b.y, 6], far > 60 ? 0.16 : 0.10); } }
+      g.play.step(dt); const I = this.kind === 'me' && this.body(this.o.at); if (I) I.base = 'HandsHips'; S.cast.sync(dt, S.cam); let c; if (this.kind === 'map') { const b = this.o.at && this.body(this.o.at), w = Math.sin(this.t * 0.16) * 1.4; c = { p: [...uv(MAP.u, w), MAP.h], l: [...uv(MAP.l, w * 0.35), 0], f: MAP.f }; if (S.w < S.h) c = tallMap(w, S.w, S.h, this.o.box || [S.h * 0.15, S.h * 0.5]); else if (b) { const far = Math.hypot(b.x, b.y); c.l = mixV(c.l, [b.x, b.y, 0.5], 0.22); c.p = mixV(c.p, [b.x, b.y, 6], far > 60 ? 0.16 : 0.10); } }
       else if (this.kind === 'plate') { const w = Math.sin(this.t * 0.2) * 0.8; c = { p: [...uv(-8.2, -4.2 + w), 1.7], l: [...uv(16, 3), 1.9], f: 42 }; }
-      else { const b = this.body(this.o.at), a = b.yaw + Math.PI - 0.45 + this.drag + Math.sin(this.t * 0.35) * 0.12; const d = this.box ? 4.5 : 4.0; c = { p: [b.x + Math.sin(a) * d, b.y - Math.cos(a) * d, 1.62], l: [b.x, b.y, this.box ? 1.16 : 1.02], f: 34 }; }
+      else { // 이름과 번호를 고칠 때는 등 쪽에서, 커리어에서는 앞쪽 낮은 곳에서 올려다봄
+        const b = this.body(this.o.at), hero = this.o.front, a = b.yaw + (hero ? -0.62 : Math.PI - 0.45) + this.drag + Math.sin(this.t * 0.35) * 0.12, d = this.box ? 4.7 : hero ? 3.7 : 4.0; c = { p: [b.x + Math.sin(a) * d, b.y - Math.cos(a) * d, hero ? 0.78 : 1.62], l: [b.x, b.y, hero ? 1.12 : this.box ? 1.12 : 1.0], f: 34 }; }
       c.k = 5; this.go(c, dt); const b = this.kind === 'map' && this.o.at && this.body(this.o.at); g.marks.goal(b ? [b.x, b.y] : null, 1.7, '#ff8b2c'); g.marks.beam(0, b ? [b.x, b.y] : null, '#ff8b2c', 1); g.marks.update(dt);
     }
     S.park.update?.(dt); this.focus(); S.render();

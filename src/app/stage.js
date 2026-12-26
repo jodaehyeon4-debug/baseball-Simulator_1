@@ -241,7 +241,7 @@ export class Stage {
     for (const fn of this.updaters) fn(dt);
     this.light(dt);
     this.onDraw?.(this.camera, h_(this));
-    this.renderer.render(this.scene, this.camera);
+    this.park?.lens(this.camera); this.renderer.render(this.scene, this.camera);
   }
 
   // 그림자를 볼 곳과, 카메라에서 가장 가까운 면까지의 거리를 맞춤
