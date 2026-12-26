@@ -1,0 +1,86 @@
+/* 규칙 교실: 본 게임과 같은 중계 화면 차림(짙은 남색 판, 분필색 글씨, 주황 강조 하나) */
+@font-face { font-family: 'SUIT'; font-weight: 100 900; font-display: swap; src: url(../../assets/pro/font/SUIT-Variable.woff2) format('woff2'); }
+@font-face { font-family: 'Black Han Sans'; font-display: swap; src: url(../../assets/pro/font/blackhansans.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url(../../assets/pro/font/barlow-condensed-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Yellowtail'; font-display: swap; src: url(../../assets/pro/font/yellowtail-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Graduate'; font-display: swap; src: url(../../assets/pro/font/graduate-latin-400-normal.woff2) format('woff2'); }
+:root { --ink: #0a1424; --ink2: #14223c; --plate: rgba(10, 20, 36, .9); --line: rgba(244, 241, 232, .18); --chalk: #f6f3ea; --dim: #a9b5c9; --team: #ff8b2c; --team-ink: #1a0d00; --b: #3ecf8e; --s: #ffd23f; --o: #ff4d3d; --good: #2fb573; --bad: #e0453c;
+  --head: 'Black Han Sans', SUIT, sans-serif; --num: 'Barlow Condensed', SUIT, sans-serif; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--chalk); font: 500 16px/1.5 SUIT, 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+#view { position: fixed; inset: 0; } #view canvas { display: block; touch-action: none; }
+button { font: inherit; font-weight: 700; color: var(--chalk); background: var(--ink2); border: 1px solid var(--line); border-radius: 2px; min-height: 40px; padding: 7px 12px; cursor: pointer; touch-action: manipulation; }
+button:hover:not(:disabled) { border-color: var(--team); } button:focus-visible, a:focus-visible { outline: 3px solid var(--s); outline-offset: 2px; }
+button.big, .go { background: var(--team); border-color: var(--team); color: var(--team-ink); font-weight: 800; }
+kbd { font: 700 12px var(--num); border: 1px solid var(--line); padding: 0 5px; color: var(--dim); }
+.keys { font-size: .78rem; color: var(--dim); margin: 10px 0 0; } a { color: var(--team); }
+#loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--ink); z-index: 30; text-align: center; font-size: 1.05rem; }
+#loadBar { width: min(320px, 70vw); height: 6px; background: var(--ink2); margin: 12px auto 0; } #loadBar i { display: block; height: 100%; width: 0; background: var(--team); transition: width .2s; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; } .chips button { min-height: 36px; padding: 4px 11px; font-size: .88rem; }
+.chips button.on, #ctrl button.on { background: var(--chalk); border-color: var(--chalk); color: var(--ink); }
+
+/* 차림표 */
+#menu { position: fixed; inset: 0; z-index: 10; overflow: auto; padding: 20px; background: linear-gradient(90deg, rgba(10,20,36,.94), rgba(10,20,36,.72)); }
+#menu h1 { margin: 0; font: 400 clamp(2rem, 3.2vw, 2.9rem)/1.1 var(--head); } #menu h1::after { content: ''; display: block; width: 56px; height: 5px; margin-top: 12px; background: var(--team); }
+#menu .sub { margin: 14px 0; color: var(--dim); }
+.entry { display: block; width: 100%; padding: 13px 15px; margin-bottom: 10px; text-align: left; text-decoration: none; color: var(--chalk); background: var(--ink2); border: 1px solid var(--line); border-left: 5px solid var(--team); }
+.entry:hover { border-color: var(--team); } .entry b { display: block; font: 400 1.25rem/1.3 var(--head); } .entry span { font-size: .88rem; font-weight: 500; color: var(--dim); }
+#menu .opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: .88rem; color: var(--dim); }
+#menu footer { font-size: .82rem; color: var(--dim); padding-top: 14px; }
+.go-on { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 16px; margin-bottom: 6px; text-align: left; }
+#chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+#chapters h3 { grid-column: 1 / -1; margin: 12px 0 0; font: 400 1.2rem/1.2 var(--head); } #chapters h3 small { margin-left: 8px; font: 500 .84rem SUIT, sans-serif; color: var(--dim); }
+.ch { position: relative; display: flex; flex-direction: column; background: var(--ink2); border: 1px solid var(--line); } .ch:hover, .ch.nextup { border-color: var(--team); }
+.ch > .open { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; padding: 0; border: 0; background: none; text-align: left; }
+.ch img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; } .ch .num { padding: 8px 11px 0; font-size: .8rem; font-weight: 800; color: var(--team); } .ch .t { padding: 0 11px 6px; font-size: .95rem; line-height: 1.35; }
+.ch .badge { position: absolute; right: 0; top: 0; padding: 2px 9px; background: var(--ink); font: 700 1.05rem var(--num); color: var(--s); }
+.ch .watch { min-height: 36px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--dim); font-size: .84rem; } .ch .watch:hover { color: var(--chalk); }
+@media (min-width: 1000px) { #menu:not([hidden]) { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 30px; padding: 30px 34px; overflow: hidden; } .m-side, .m-main { min-height: 0; overflow: auto; } .m-side { display: flex; flex-direction: column; } .m-side > * { flex: none; } .m-side footer { margin-top: auto; } .m-main { padding-right: 8px; } #chapters { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); } }
+@media (max-width: 999px) { #menu:not([hidden]) { display: flex; flex-direction: column; } #menu > div { display: contents; } #menu > div > * { flex: none; } .m-main > * { order: 1; } .m-side .entry { order: 2; margin: 14px 0 0; } .m-side .entry + .entry { margin-top: 10px; } .m-side .opts { order: 3; } .m-side footer { order: 4; } }
+
+/* 화면 위쪽 줄 */
+#quiz, #lesson, #lab { position: fixed; inset: 0; pointer-events: none; z-index: 5; } #quiz > *, #lesson > *, #lab > * { pointer-events: auto; }
+.top { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; gap: 8px; align-items: center; pointer-events: none; } .top > * { pointer-events: auto; } .top button { background: var(--plate); } .top .sp { flex: 1; }
+.top .ttl { padding: 7px 14px; min-height: 40px; background: var(--plate); border-left: 5px solid var(--team); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#progress { display: flex; gap: 4px; background: var(--plate); padding: 16px 12px; } #progress i { width: 16px; height: 8px; background: rgba(244,241,232,.22); } #progress i.done { background: var(--chalk); } #progress i.now { background: var(--team); }
+
+/* 문제 */
+#card { position: absolute; left: 12px; bottom: 12px; width: min(450px, calc(100vw - 24px)); max-height: calc(100vh - 80px); overflow: auto; padding: 14px 16px; background: var(--plate); border-top: 4px solid var(--team); }
+#card .min { position: absolute; right: 6px; top: 4px; min-height: 32px; padding: 2px 8px; border: 0; background: none; color: var(--dim); font-size: .82rem; } #card.folded > :not(.min):not(#ask):not(#answers) { display: none; }
+#wait { height: 4px; background: rgba(244,241,232,.16); margin: 0 0 10px; } #wait i { display: block; height: 100%; width: 0; background: var(--team); }
+#intro { margin: 0 0 6px; padding-right: 60px; font-size: .86rem; color: var(--dim); } #ask { margin: 0 0 4px; padding-right: 40px; font-size: 1.14rem; font-weight: 800; line-height: 1.45; } #hint { margin: 0 0 10px; font-size: .88rem; color: var(--dim); min-height: 1em; }
+#answers { display: flex; flex-wrap: wrap; gap: 8px; } .ans { flex: 1 1 140px; min-height: 50px; font-size: 1.05rem; } .ans:disabled { cursor: default; opacity: .4; } .ans.right:disabled { opacity: 1; background: var(--good); border-color: var(--good); color: #04130b; } .ans.wrong:disabled { opacity: 1; background: none; border-color: var(--bad); color: #ff9a92; }
+#feedback { margin-top: 10px; padding: 10px 13px; background: var(--ink2); border-left: 5px solid var(--good); } #feedback.no { border-color: var(--bad); } #feedback strong { font: 400 1.25rem/1.35 var(--head); } #feedback p { margin: 5px 0; } #feedback small, #feedback .recap { color: var(--dim); }
+#next { position: sticky; bottom: 0; margin-top: 10px; width: 100%; min-height: 48px; } #endBtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #endBtns button { flex: 1 1 140px; min-height: 48px; }
+#ctrl { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; } #ctrl.pickmode { display: none; } #ctrl .row { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: calc(100vw - 490px); } #ctrl button { background: var(--plate); font-size: .88rem; padding: 6px 11px; }
+#count { position: absolute; right: 12px; top: 60px; padding: 9px 13px; background: var(--plate); font: 700 1.05rem/1 var(--num); } #count div { display: flex; align-items: center; gap: 6px; margin: 4px 0; } #count b { width: 13px; } #count i { width: 13px; height: 13px; border-radius: 50%; background: rgba(244,241,232,.18); }
+#count i.g { background: var(--b); } #count i.y { background: var(--s); } #count i.r { background: var(--o); } #count .dia { position: relative; width: 54px; height: 40px; margin: 0 auto 6px; } #count .dia span { position: absolute; width: 14px; height: 14px; transform: rotate(45deg); border: 2px solid var(--dim); } #count .dia span.on { background: var(--team); border-color: var(--team); } #count .b2 { left: 20px; top: 2px; } #count .b3 { left: 3px; top: 19px; } #count .b1 { left: 37px; top: 19px; }
+
+/* 규칙 영상 */
+#lsCap { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(900px, calc(100vw - 24px)); background: var(--plate); padding: 0 18px 14px; } #lsBar { height: 5px; margin: 0 -18px; background: rgba(244,241,232,.16); } #lsBar i { display: block; height: 100%; width: 0; background: var(--team); transition: width .3s; }
+#lsText { margin: 12px 0; font-size: clamp(1.08rem, 2.1vw, 1.45rem); line-height: 1.5; font-weight: 700; } #lsCtrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } #lsCtrl .sp { flex: 1; } #lsCtrl button[disabled] { opacity: .4; } #lsQuiz.end { background: var(--team); border-color: var(--team); color: var(--team-ink); font-size: 1.08rem; padding: 10px 18px; }
+#lsQuiz.go { background: var(--ink2); border-color: var(--team); color: var(--chalk); }
+
+/* 구종 연구실 */
+#lab.folded #labPanel, #lab.folded #labInfo { display: none; }
+#labPanel { position: absolute; left: 12px; top: 60px; width: 312px; max-height: calc(100vh - 72px); overflow: auto; padding: 4px 14px 14px; background: var(--plate); } #labPanel h3 { margin: 12px 0 6px; font-size: .86rem; color: var(--dim); } #labTypes .pgroup { margin-bottom: 7px; } #labTypes small { display: block; font-size: .76rem; color: var(--dim); margin-bottom: 3px; }
+.row2 { display: flex; gap: 6px; margin-top: 12px; } .row2 button { flex: 1; min-height: 46px; } .chk { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: .92rem; } .chk input { width: 18px; height: 18px; accent-color: var(--team); }
+#labInfo { position: absolute; right: 12px; bottom: 12px; width: min(410px, calc(100vw - 24px)); padding: 12px 16px; background: var(--plate); border-top: 4px solid var(--team); } #labInfo h2 { margin: 0 0 8px; font: 400 1.4rem/1.2 var(--head); } #labInfo h2 small { font: 500 .9rem SUIT, sans-serif; color: var(--dim); }
+#labInfo .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); margin: 0 0 8px; } #labInfo .stats div { background: var(--ink2); padding: 7px 9px; font-size: .76rem; color: var(--dim); } #labInfo .stats b { display: block; font: 700 1.15rem/1.25 var(--num); color: var(--chalk); } #labInfo p { margin: 6px 0; font-size: .9rem; } #labInfo .legend { font-size: .78rem; color: var(--dim); }
+
+@media (max-width: 760px) {
+  #menu { padding: 16px; } .top { left: 8px; right: 8px; top: 8px; gap: 6px; } .top button { padding: 6px 9px; font-size: .84rem; white-space: nowrap; flex: none; } .top .fs, .top .sp, .keys { display: none; } .top .ttl { flex: 1 1 0; min-width: 0; font-size: .86rem; padding: 9px 10px; }
+  #progress { position: absolute; top: 46px; left: 0; padding: 10px; } #progress i { width: 12px; height: 6px; } #count { right: 8px; top: 54px; }
+  #card { left: 0; right: 0; bottom: 0; width: auto; max-height: 52vh; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  #ctrl { right: 8px; left: 8px; top: 92px; bottom: auto; align-items: flex-start; pointer-events: none; } #ctrl .row { max-width: calc(100vw - 110px); justify-content: flex-start; pointer-events: auto; } #ctrl button { min-height: 36px; padding: 4px 9px; font-size: .8rem; } #ctrl #cams { display: none; }
+  #lsCap { bottom: 0; width: 100%; padding-bottom: calc(14px + env(safe-area-inset-bottom)); } #lsCtrl .sp { display: none; } #lsCtrl button { flex: 1 1 auto; padding: 7px 8px; }
+  #labPanel { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 40vh; } #labInfo { right: 8px; left: 8px; width: auto; top: 54px; bottom: auto; padding: 9px 12px; } #lab.grip #labInfo, #labInfo p { display: none; } #labInfo h2 { font-size: 1.15rem; margin-bottom: 6px; } #labInfo .stats b { font-size: 1rem; }
+}
+/* 눕힌 휴대폰 */
+@media (min-width: 761px) and (max-height: 480px) {
+  .top { top: 8px; gap: 6px; } .top button, .top .ttl { min-height: 36px; padding: 5px 10px; font-size: .84rem; } #progress { padding: 14px 10px; } #progress i { width: 10px; } .keys, #intro, #hint, #ctrl #cams, .top .fs { display: none; }
+  #card { left: 8px; bottom: 8px; width: 320px; max-height: calc(100vh - 60px); padding: 10px 12px; font-size: .9rem; } #ask { font-size: 1rem; } .ans { min-height: 44px; font-size: .92rem; } #count { top: 52px; }
+  #labPanel { left: 8px; top: 52px; width: 262px; max-height: calc(100vh - 60px); } #labInfo { right: 8px; bottom: 8px; width: 270px; padding: 8px 12px; } #lab.grip #labInfo, #labInfo p { display: none; } #labInfo h2 { font-size: 1.1rem; margin-bottom: 5px; } #labInfo .stats { margin: 0; } #labInfo .stats div { padding: 4px 6px; font-size: .7rem; } #labInfo .stats b { font-size: .95rem; }
+  #lsText { margin: 8px 0; font-size: 1.02rem; } #lsCap { bottom: 0; }
+}

@@ -86,7 +86,7 @@ export function defensePlay(cast, tr, tHit, opt = {}) {
       throwTo = BASE['1B'];
       flight = Math.max(0.35, Math.hypot(meet.x - throwTo[0], meet.y - throwTo[1]) / 31);
       events.push({ t: throwT, fn: () => { const p = cast.f[chaser]; p.face(...throwTo); p.play('Throw', { fade: 0.08 }); } });
-      events.push({ t: throwT + THROW_REL + flight - 0.3, fn: () => { cast.f[coverer].face(meet.x, meet.y); cast.f[coverer].play('CatchHigh', { fade: 0.1 }); } });
+      events.push({ t: throwT + THROW_REL + flight - 0.3, fn: () => { cast.f[coverer].face(meet.x, meet.y); cast.f[coverer].play('Receive', { fade: 0.1 }); } });
     }
   }
   const end = tHit + (meet ? meet.t : 0) + (throwT ? 0.45 + THROW_REL + flight + 0.6 : 0.8);

@@ -1,389 +1,136 @@
-// 선수(살 붙인 사람 몸 또는 마네킹)·공(실밥)
+// 규칙 교실의 선수: 게임과 같은 선수 모델과 동작(gfx/actor.js)을, 장면 코드가 쓰는 예전 이름(place·face·play·worldOf)으로 다룸
+// obj는 "이 사람이 있어야 할 자리와 방향"만 적는 빈 마디이고, 화면의 몸은 매 화면 그 자리를 사람답게 따라간다.
 import * as THREE from 'three';
-import { clone as skeletonClone } from '../../vendor/three/SkeletonUtils.js';
 import { v3 } from './stage.js';
-import { GRIPS } from './grips.js';
+import { MOVE, anchor, wrap, yawOf } from '../sim/body.js';
+import { nameOf } from '../game/roster.js';
+import { uv } from '../play/plan.js';
+import { mirrorRoot, Ball } from './oldhand.js';
+import { labelSprite } from './tags.js';
 import { sfx } from './sfx.js';
 
+export { mirrorRoot, Ball };
+export const RELEASE = MOVE.Pitch_A.release;       // 투구 동작에서 공을 놓는 순간(초)
+export const CONTACT_T = 1.0;                      // 스윙을 시작해서 맞기까지(다리를 들어 내딛는 것부터)
+const LATE = 14 / 30;                              // 단추를 누른 뒤 맞기까지(타자가 되어 보기, 연출 대본)
 const UMP_CALL = { UmpStrike: 'strike', UmpOut: 'out', UmpSafe: 'safe', UmpFoul: 'foul' };
-
-const TEAMS = {
-  home: { Jersey: 0xf1f1ec, Pants: 0xf1f1ec, TeamColor: 0x1d2d5a, Helmet: 0x1d2d5a },
-  away: { Jersey: 0xb7bbc3, Pants: 0xb7bbc3, TeamColor: 0xb3202a, Helmet: 0xb3202a },
-  ump: { Jersey: 0x1f2a44, Pants: 0x5f636c, TeamColor: 0x111214, Helmet: 0x111214 },
+const OUTFIT = { fielder: 'fielder', pitcher: 'pitcher', catcher: 'catcher', batter: 'batter', runner: 'runner', umpire: 'plateump' };
+// 서 있는 자세
+const STAND = { Idle: 'Idle', Ready: 'Ready', Lead: 'Lead', CatcherSquat: 'CatchSet', UmpReady: 'UmpSet', BatStance: 'Stance_A', Run: null };
+// 한 번 하는 동작: 새 동작 이름, 시작하는 초, 끝난 뒤 서 있는 자세(없으면 마지막 모습으로 멈춤)
+const ACT = {
+  Pitch: ['Pitch_A', 0, 'Ready'], PitchOver: ['Pitch_Over', 0, 'Ready'], PitchSide: ['Pitch_Side', 0, 'Ready'], PitchSub: ['Pitch_Sub', 0, 'Ready'], PitchWindup: ['Pitch_B', 0, 'Ready'],
+  Throw: ['Throw', 0, 'Idle'], Field: ['Field', 0.02, 'Ready'], CatchHigh: ['CatchHigh', 0.06, 'Idle'], Receive: ['Receive', 0, 'Idle'], TagLow: ['TagLow', 0.2, 'Idle'],
+  Slide: ['Slide', 0, null], Bunt: ['Bunt', 0.1, null], UmpStrike: ['UmpStrike', 0.2, 'UmpSet'], UmpOut: ['UmpOut', 0.1, 'Idle'], UmpSafe: ['UmpSafe', 0.05, 'Idle'], UmpFoul: ['UmpFoul', 0, 'Idle'], UmpFair: ['UmpFair', 0, 'Idle'], UmpInfieldFly: ['UmpInfieldFly', 0, 'Idle'],
 };
-const GEAR = {
-  fielder: ['Cap', 'CapBrim', 'Glove', 'GloveThumb', 'GloveWeb'],
-  pitcher: ['Cap', 'CapBrim', 'Glove', 'GloveThumb', 'GloveWeb'],
-  batter: ['Helmet', 'HelmetFlap', 'HelmetBrim', 'Bat'],
-  runner: ['Helmet', 'HelmetFlap', 'HelmetBrim'],
-  catcher: ['CatcherHelmet', 'CatcherMask', 'ChestProtector', 'ShinGuard.L', 'ShinGuard.R', 'Glove', 'GloveThumb', 'GloveWeb'],
-  umpire: ['Cap', 'CapBrim'],
-};
-export const clean = (n) => n.replace(/[\[\]\.:\/\s]/g, '');   // GLTFLoader는 이름의 점(.)을 지움
-const ALL_GEAR = new Set(Object.values(GEAR).flat().map(clean));
-const matCache = new Map();
-const DEG = Math.PI / 180;
-const SWING_CONTACT = 14 / 30;   // Swing 동작에서 맞는 순간(초)
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
-const _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion(), _q5 = new THREE.Quaternion();
-const smooth = (x, a, b) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
-// 역할별 기본 손 모양(따로 그립을 정하지 않았을 때)
-const HANDS = {
-  batter: { R: 'bat', L: 'bat' }, runner: { R: 'relaxed', L: 'relaxed' }, umpire: { R: 'relaxed', L: 'relaxed' },
-  fielder: { R: 'relaxed', L: 'glove' }, pitcher: { R: 'relaxed', L: 'glove' }, catcher: { R: 'relaxed', L: 'glove' },
-};
-const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler();
-let playerCount = 0;
-
-function teamMaterial(team, base) {
-  const key = team + ':' + base.name;
-  if (!matCache.has(key)) {
-    const m = base.clone();
-    m.color = new THREE.Color(TEAMS[team][base.name]);
-    matCache.set(key, m);
-  }
-  return matCache.get(key);
-}
-
-function labelSprite(text, color = '#ffffff') {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 96;
-  const g = c.getContext('2d');
-  g.fillStyle = 'rgba(15,25,20,0.78)';
-  g.beginPath(); g.roundRect(4, 8, 248, 80, 26); g.fill();
-  g.fillStyle = color;
-  g.font = 'bold 44px "Pretendard","Noto Sans KR","Malgun Gothic",sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, 128, 50);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  // 화면에서 늘 같은 크기(멀리 있는 외야수 이름표도 읽히게)
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
-  s.scale.set(0.1, 0.0375, 1);
-  s.renderOrder = 10;
-  return s;
-}
-
-// 거울 면: 엔진 x=y 선(홈–2루)을 품은 세로 면 → three 좌표에서 (x, y, z) → (−z, y, −x)
-export function mirrorRoot(stage) {
-  if (!stage.mirror) {
-    const g = new THREE.Group();
-    g.name = 'LeftyMirror';
-    g.matrixAutoUpdate = false;
-    g.matrix.set(0, 0, -1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1);
-    stage.scene.add(g);
-    stage.mirror = g;
-  }
-  return stage.mirror;
-}
+const PROXY = new THREE.CylinderGeometry(0.45, 0.45, 1.9, 8).translate(0, 0.95, 0), HIDDEN = new THREE.MeshBasicMaterial({ visible: false });
+const V = new THREE.Vector3(), W = new THREE.Vector3(), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const PLATE = uv(0.3, 0);                          // 방망이와 공이 만나는 곳
+let made = 0;
 
 export class Player {
-  constructor(stage, { team = 'home', role = 'fielder', id = '', model } = {}) {
-    this.stage = stage;
-    this.id = id;
-    const tpl = stage.models[model || stage.modelKind];
-    this.obj = skeletonClone(tpl.scene);
-    this.parts = {};
-    this.bones = {};
-    this.morphMeshes = [];
-    this.obj.traverse((o) => {
-      if (o.name?.startsWith('P_')) this.parts[o.name.slice(2)] = o;
-      if (o.isMesh) {
-        o.castShadow = true;
-        o.frustumCulled = false;
-        if (TEAMS[team][o.material.name] !== undefined) o.material = teamMaterial(team, o.material);
-        o.userData.player = this;
-        if (o.morphTargetDictionary) this.morphMeshes.push(o);
-      }
-    });
-    this.obj.traverse((o) => { if (!this.bones[o.name] && /^(f_|hand|forearm|upperarm|armtw|clavicle|thigh|shin|foot|hips|spine|chest|neck|head|root)/.test(o.name)) this.bones[o.name] = o; });
-    // 쉬는 자세의 뼈 회전(손가락 그립·근육 각도 계산의 기준)
-    this.rest = {};
-    for (const [k, b] of Object.entries(this.bones)) this.rest[k] = b.quaternion.clone();
-    this.fingers = { R: [], L: [] };                // [뼈, 쉬는 회전, 그립 표의 이름, 지금 손 모양]
-    for (const side of ['R', 'L']) {
-      for (const key of Object.keys(GRIPS.relaxed.q)) {
-        const b = this.bones[`f_${key}${side}`];
-        if (b) this.fingers[side].push({ b, rest: this.rest[`f_${key}${side}`], key, cur: new THREE.Quaternion(), has: false });
-      }
-    }
-    this.life = { phase: (playerCount++ * 2.399) % (Math.PI * 2), base: new Map(), mine: new Map() };
-    this.setRole(role);
-    this.mixer = new THREE.AnimationMixer(this.obj);
-    this.clips = Object.fromEntries(tpl.animations.map((a) => [a.name, a]));
-    this.current = null;
-    this.grip = { R: null, L: null };
+  constructor(stage, { team = 'home', role = 'fielder', id = '' } = {}) {
+    this.stage = stage; this.id = id; this.role = role; this.team = team;
+    const n = made++, i = team === 'ump' ? 0 : typeof id === 'number' ? id - 1 : id === 'B' ? 3 : /^R[123]$/.test(id) ? +id[1] + 4 : 9;
+    this.a = stage.troupe.actor('C' + n, team, OUTFIT[role], i);
+    this.name = team === 'ump' ? '' : nameOf(team, i);
+    this.obj = new THREE.Group(); this.obj.userData.player = this;
+    const hit = new THREE.Mesh(PROXY, HIDDEN); hit.userData.player = this; this.obj.add(hit);      // 누르기 판정용(보이지 않음)
     stage.scene.add(this.obj);
+    this.b = { left: false, n: 0, act: null, base: 'Idle', outBlend: 0.3, x: 0, y: 0, h: 0, yaw: 0, vx: 0, vy: 0, up: null };
+    this.off = [0, 0]; this.fresh = true; this.now = null; this.hand = 'R'; this.current = null;
+    this.a.look(() => this.gaze());
   }
 
   setRole(role) {
-    this.role = role;
-    this.hands = HANDS[role] || HANDS.fielder;
-    const on = new Set((GEAR[role] || []).map(clean));
-    for (const k of ALL_GEAR) if (this.parts[k]) this.parts[k].visible = on.has(k);
+    if (this.role === 'batter' && role === 'runner' && this.obj.visible && !this.fresh) this.drop = true;
+    this.role = role; const o = this.id === 3 && role === 'fielder' ? 'first' : OUTFIT[role] || 'fielder';
+    if (this.a.a.outfit !== o && !(this.drop && o === 'runner')) this.a.a.setOutfit(o);
+    return this;
   }
-
-  // 왼손잡이: 홈–투수 선을 품은 세로 면에 비친 거울 공간에 둠(동작·그립은 오른손 그대로, 보이는 것은 왼손)
-  //   거울 공간 안의 좌표는 오른손 기준으로 적으면 됨(예: 오른손 타석 자리 → 왼손 타석에 보임)
-  //   keep = true면 보이는 위치·모습을 그대로 두고 옮김(장면 도중 바꿀 때), 아니면 다음 place()로 자리를 잡음
+  // 왼손잡이: 홈–투수 선에 비친 거울 공간에 자리를 적음(오른손 기준 좌표). keep이면 보이는 자리는 그대로
   setHand(h = 'R', keep = false) {
-    if ((this.hand || 'R') !== h) {
-      const target = h === 'L' ? mirrorRoot(this.stage) : this.stage.scene;
-      if (keep) target.attach(this.obj); else target.add(this.obj);
-      this.hand = h;
-    }
+    if (this.hand !== h) { const target = h === 'L' ? mirrorRoot(this.stage) : this.stage.scene; if (keep) target.attach(this.obj); else target.add(this.obj); this.hand = h; if (!keep) this.fresh = true; }
     if (!keep) this.obj.scale.set(1, 1, 1);
     return this;
   }
   place(x, y, h = 0) { this.obj.position.copy(v3(x, y, h)); return this; }
-  face(tx, ty) {
-    const p = this.obj.position, t = v3(tx, ty, 0);
-    this.obj.rotation.set(0, Math.atan2(t.x - p.x, t.z - p.z), 0);
-    return this;
-  }
-  show(v = true) { this.obj.visible = v; return this; }
+  face(tx, ty) { const p = this.obj.position, t = v3(tx, ty, 0); this.obj.rotation.set(0, Math.atan2(t.x - p.x, t.z - p.z), 0); return this; }
+  show(v = true) { if (v && !this.obj.visible) this.fresh = true; this.obj.visible = v; if (!v) this.a.show(false); return this; }
 
-  play(name, { loop = false, fade = 0.15, speed = 1, from = 0 } = {}) {
-    const clip = this.clips[name];
-    if (!clip) { console.warn('동작 없음', name); return; }
-    if (UMP_CALL[name]) sfx.call(UMP_CALL[name]);          // 심판 동작과 함께 콜
-    const a = this.mixer.clipAction(clip);
-    a.reset();
-    a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
-    a.clampWhenFinished = true;
-    a.timeScale = speed;
-    a.time = from;
-    if (this.current && this.current !== a && fade > 0) {
-      a.play();
-      this.current.crossFadeTo(a, fade, false);
-    } else {
-      this.mixer.stopAllAction();
-      a.play();
-    }
-    this.current = a;
-    return a;
+  // 있어야 할 자리(거울 공간이면 비친 자리)
+  target() {
+    this.obj.updateWorldMatrix(true, false); const m = this.obj.matrixWorld; V.setFromMatrixPosition(m); W.set(m.elements[8], 0, m.elements[10]);
+    return { x: V.x, y: -V.z, h: V.y, yaw: yawOf(W.x, -W.z) };
   }
-  pose(name, t = 0) {
-    this.mixer.stopAllAction();
-    const a = this.mixer.clipAction(this.clips[name]);
-    a.reset(); a.play(); a.paused = true; a.time = t;
-    this.current = a;
-    this.mixer.update(0);
-    this.afterPose(null);
-  }
-  // 손 그립: name = GRIPS 키, w = 0~1
-  setGrip(side, name, w = 1) { this.grip[side] = name ? { name, w } : null; }
+  at(p, yaw) { const s = this.a.a.scale, fx = Math.sin(yaw), fy = -Math.cos(yaw), l = p[0] * s * (this.b.left ? -1 : 1), f = p[1] * s; return [fx * f - fy * l, fy * f + fx * l]; }
+  shift(p, k = 1) { this.off[0] += p[0] * k; this.off[1] += p[1] * k; }
 
-  update(dt) {
-    this.mixer.update(dt);
-    this.afterPose(dt);
-  }
-  // dt = null이면 바로 그 모양으로(정지 자세), 숫자면 부드럽게 옮겨 감
-  afterPose(dt) {
-    for (const side of ['R', 'L']) {
-      const g = this.grip[side];
-      this.applyGrip(side, GRIPS[g ? g.name : this.hands[side]] || GRIPS.relaxed, g ? g.w : 1, dt);
+  play(name, { loop = false, fade = 0.15, speed = 1, lead } = {}) {
+    const b = this.b, T = this.target(); if (UMP_CALL[name]) sfx.call(UMP_CALL[name]); this.aim = null;
+    if (fade === 0) { this.fresh = true; this.off = [0, 0]; }
+    if (this.role === 'batter' && this.drop) this.drop = false;
+    b.left = this.hand === 'L';
+    if (name in STAND) {
+      const was = b.act?.name; if (STAND[name]) b.base = name === 'Ready' && this.id >= 7 ? 'ReadyOF' : name === 'Idle' && this.role === 'batter' ? 'Rest' : STAND[name];
+      if (was === 'Slide' && name !== 'Run') { this.start('SlideUp', 0, 'Idle', 0.25); return this.current; }
+      if (b.act) this.end(clamp(fade, 0.2, 0.35)); if (name === 'BatStance') this.stance(T, 'A'); this.current = this.grip_(null); return this.current;
     }
-    this.breathe();
-    this.driveMuscles();
-    this.aimBat();
-  }
-  // 스윙 때 방망이 끝이 실제 공 쪽을 지나가게: 맞는 순간(14프레임) 앞뒤로만 손목 각을 살짝 보정
-  //   batAim = 공이 홈을 지나는 점(월드). 동작 자체는 그대로 두고 방망이(손에 붙은 메시)만 돌림
-  aimBat() {
-    const bat = this.parts.Bat;
-    if (!bat) return;
-    if (!this.batBase) {
-      this.batBase = { q: bat.quaternion.clone(), p: bat.position.clone() };
-      bat.geometry.computeBoundingBox();
-      const bb = bat.geometry.boundingBox, sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
-      const ax = sz.x > sz.y && sz.x > sz.z ? 'x' : sz.y > sz.z ? 'y' : 'z';
-      this.batEnds = [c.clone(), c.clone()]; this.batEnds[0][ax] = bb.min[ax]; this.batEnds[1][ax] = bb.max[ax];
+    if (name === 'Swing' || name === 'Load') {
+      const c = this.batAim ? toField(this.batAim) : [...PLATE, 0.85], clip = c[2] < 0.66 ? 'Swing_Low' : 'Swing_A', m = MOVE[clip], from = m.contact - (name === 'Load' ? CONTACT_T : lead ?? LATE);
+      if (!(b.act?.name === clip && b.act.t >= from - 0.02)) this.start(clip, from, null, Math.max(fade, 0.12)); b.act.stop = name === 'Load' ? m.contact - LATE : 0; b.act.halt = name === 'Load';
+      if (this.batAim) { const q = this.at(m.bat, T.yaw), home = [T.x + this.off[0] + q[0], T.y + this.off[1] + q[1]], d = [c[0] - home[0], c[1] - home[1]], l = Math.hypot(...d), k = Math.min(1, 0.4 / (l || 1)); this.aim = { d: d.map((v) => v * k), t: 0, T: 0.3 }; }
+      return this.current;
     }
-    bat.quaternion.copy(this.batBase.q); bat.position.copy(this.batBase.p);
-    const a = this.current;
-    if (!this.batAim || !bat.visible || !a || a.getClip().name !== 'Swing') return;
-    const w = Math.exp(-(((a.time - SWING_CONTACT) / 0.09) ** 2));
-    if (w < 0.02) return;
-    this.obj.updateMatrixWorld(true);
-    const hand = this.worldOf('hand.R');
-    const e0 = bat.localToWorld(_v.copy(this.batEnds[0])), e1 = bat.localToWorld(_v2.copy(this.batEnds[1]));
-    const tip = e0.distanceTo(hand) > e1.distanceTo(hand) ? e0 : e1;
-    const cur = _v3.copy(tip).sub(hand).normalize();
-    const want = this.batAim.clone().sub(hand).normalize();
-    const ang = cur.angleTo(want), cap = 32 * DEG;                    // 너무 먼 공(땅에 박히는 공 등)은 30°쯤까지만 따라감
-    const dq = _q4.setFromUnitVectors(cur, want).slerp(_q5.identity(), 1 - w * Math.min(1, cap / Math.max(ang, 1e-3)));
-    // 손을 축으로 돌림: 새 월드 자세 = dq·지금, 새 위치 = 손 + dq·(지금 위치 − 손)
-    const q = bat.getWorldQuaternion(_q3), pos = bat.getWorldPosition(new THREE.Vector3());
-    const newPos = pos.sub(hand).applyQuaternion(dq).add(hand);
-    const newQ = dq.multiply(q);
-    bat.position.copy(bat.parent.worldToLocal(newPos));
-    bat.quaternion.copy(bat.parent.getWorldQuaternion(_q5).invert().multiply(newQ));
+    const A = ACT[name] || (MOVE[name] ? [name, 0, 'Idle'] : null); if (!A) { console.warn('동작 없음', name); return null; }
+    this.start(A[0], A[1], A[2], Math.max(fade, 0.1), speed); return this.current;
   }
+  start(clip, from, then, blend, rate = 1) {
+    const b = this.b; if (b.act) this.shift(this.at(anchor(b.act.name, b.act.t), this.yaw ?? b.yaw)); if (b.act) this.shift(this.at(anchor(clip, from), this.yaw ?? b.yaw), -1);
+    b.act = { name: clip, t: from, rate, blend, mirror: false, then }; b.n++; this.current = this.grip_(b.act);
+  }
+  end(blend = 0.3) { const b = this.b, A = b.act; if (!A) return; this.shift(this.at(anchor(A.name, A.t), b.yaw)); b.act = null; b.n++; b.outBlend = blend; }
+  grip_(act) { return act ? { get paused() { return !!act.halt_; }, set paused(v) { act.halt_ = v; } } : { paused: false }; }
+  // 타석에 서는 자리: 방망이 가운데가 홈플레이트 위에 오도록
+  stance(T, c) { const q = this.at(MOVE['Swing_' + c].bat, T.yaw); this.off = [PLATE[0] - q[0] - T.x, PLATE[1] - q[1] - T.y]; }
+  pose(name, t = 0) { this.play(name, { fade: 0 }); if (this.b.act) { this.b.act.t = t; this.b.act.halt_ = true; } this.fresh = true; this.update(0); }
+  setGrip() {}                                      // 손가락은 동작 자료에 들어 있음(그립은 구종 연구실의 '그립 가까이 보기'에서)
 
-  applyGrip(side, grip, w, dt) {
-    if (!grip) return;
-    const k = dt == null ? 1 : 1 - Math.exp(-dt / 0.045);     // 손가락이 새 모양으로 옮겨 가는 빠르기(약 0.05초)
-    for (const f of this.fingers[side]) {
-      const q = grip.q[f.key];
-      if (side === 'R') _q.set(q[0], q[1], q[2], q[3]); else _q.set(q[0], -q[1], -q[2], q[3]);   // 왼손은 거울상
-      if (w < 1) _q.slerp(_q2.identity(), 1 - w);
-      if (!f.has || k >= 1) { f.cur.copy(_q); f.has = true; } else f.cur.slerp(_q, k);
-      f.b.quaternion.copy(f.rest).multiply(f.cur);
+  update(dt = 0) {
+    const a = this.a, b = this.b, T = this.target(), was = this.was; if (!this.obj.visible) { a.show(false); this.was = null; this.fresh = true; return; }
+    if (!a.visible) a.show(true);
+    const dx = was ? T.x - was.x : 0, dy = was ? T.y - was.y : 0, d = Math.hypot(dx, dy); if (!was || d > Math.max(0.9, 16 * dt)) this.fresh = true;
+    if (this.fresh) { this.fresh = false; if (!(this.role === 'batter' && /^Stance|^Swing|^Bunt/.test(b.act?.name || b.base))) this.off = [0, 0]; else if (!b.act) this.stance(T, 'A'); b.vx = b.vy = 0; b.yaw = T.yaw; b.n++; a.first = true; a.place(T.x, T.y, T.yaw); }
+    else if (dt > 0) {
+      const k = 1 - Math.exp(-dt * 14); b.vx += (dx / dt - b.vx) * k; b.vy += (dy / dt - b.vy) * k; if (this.low) b.vx = b.vy = 0; const v = Math.hypot(b.vx, b.vy);
+      if (v > 0.8) { const e = Math.exp(-dt * 2.6); this.off = this.off.map((q) => q * e); }
+      const w = wrap(T.yaw - b.yaw); b.yaw = wrap(b.yaw + clamp(w * Math.min(1, dt * 14), -13 * dt, 13 * dt));
     }
+    this.was = T; this.yaw = b.yaw;
+    if (this.aim && dt > 0) { const A = this.aim, s = (t) => { t = clamp(t / A.T, 0, 1); return t * t * (3 - 2 * t); }, g = s(A.t + dt) - s(A.t); A.t += dt; this.shift(A.d, g); if (A.t >= A.T) this.aim = null; }
+    const A = b.act; if (A && !A.halt_) { A.t += dt * A.rate; if (A.halt && A.t > A.stop) A.t = A.stop; const dur = MOVE[A.name].dur; if (A.t >= dur) { if (A.then) { b.base = this.id >= 7 && A.then === 'Ready' ? 'ReadyOF' : A.then; this.end(0.35); } else A.t = dur; } }
+    if (this.drop && (!A || A.t >= MOVE[A.name].dur - 0.05 || !/^Swing/.test(A.name))) { this.drop = false; b.act && this.end(0.25); a.body = b; this.stage.troupe.dropBat(a); a.a.setOutfit('runner'); }
+    b.x = T.x + this.off[0]; b.y = T.y + this.off[1]; b.h = T.h; this.catching(); a.follow(b, dt); a.update(dt, this.stage.camera);
+    const bunt = A?.name === 'Bunt' && this.role === 'batter'; if (bunt || a.held?.visible) { if (bunt !== (a.a.outfit === 'runner') && this.role === 'batter') a.a.setOutfit(bunt ? 'runner' : 'batter'); this.stage.troupe.holdBat(a, bunt); }
   }
-  // 숨쉬기·무게 이동: 멈춰 있는 자세에서도 몸이 살아 있게(동작 위에 아주 작게 얹음)
-  breathe() {
-    const L = this.life, t = performance.now() / 1000;
-    const br = Math.sin(t * (2 * Math.PI / 3.7) + L.phase), sway = Math.sin(t * (2 * Math.PI / 6.9) + L.phase * 1.7);
-    L.breath = br * 0.5 + 0.5;
-    const add = (name, x, y, z) => {
-      const b = this.bones[name];
-      if (!b) return;
-      let base = L.base.get(name), mine = L.mine.get(name);
-      if (!base) { base = new THREE.Quaternion(); mine = new THREE.Quaternion(); L.base.set(name, base); L.mine.set(name, mine); mine.set(9, 9, 9, 9); }
-      if (!b.quaternion.equals(mine)) base.copy(b.quaternion);      // 동작이 새 값을 썼을 때만 기준을 바꿈(쌓이지 않게)
-      b.quaternion.copy(base).multiply(_q.setFromEuler(_e.set(x * DEG, y * DEG, z * DEG)));
-      mine.copy(b.quaternion);
-    };
-    add('spine', -0.5 * br, 0, 0.35 * sway);
-    add('chest', -0.9 * br, 0, 0.25 * sway);
-    add('neck', 1.1 * br, 0, -0.4 * sway);
-    add('clavicleL', 0.9 * br, 0, 0);
-    add('clavicleR', 0.9 * br, 0, 0);
+  // 공이 가까이 오면 글러브를 공 쪽으로 내밂
+  catching() {
+    const q = this.stage.ballAt?.(), a = this.a, b = this.b; if (!q || this.role === 'batter' || this.role === 'runner' || this.role === 'umpire' || a.reach) return;
+    const g = a.pocket(), d = Math.hypot(q[0] - g[0], q[1] - g[1], q[2] - g[2]), m = b.act && MOVE[b.act.name], near = b.act ? m.catch !== undefined && Math.abs(b.act.t - m.catch) < 0.14 && d > 0.04 && d < 1.6 : this.role === 'catcher' && d > 0.08 && d < 4.5 && this.stage.ballSpeed > 12;
+    if (near) a.glove(() => this.stage.ballAt() || q, { lead: 0.11, hold: 0.10, out: 0.3, max: 0.6 });
   }
-  // 근육 보정 모양: 관절 각도 → 모양 세기
-  driveMuscles() {
-    if (!this.morphMeshes.length) return;
-    // 쉬는 자세에서 얼마나 돌았는가(도)
-    const ang = (n) => {
-      const b = this.bones[n];
-      if (!b) return 0;
-      return 2 * Math.acos(Math.min(1, Math.abs(_q.copy(this.rest[n]).invert().multiply(b.quaternion).w))) / DEG;
-    };
-    const fold = (a, full) => Math.min(1.15, (1 - Math.cos(a * DEG / 2)) / (1 - Math.cos(full * DEG / 2)));   // 관절 보정은 접힌 만큼(135°에서 1)
-    const vals = {};
-    for (const s of ['L', 'R']) {
-      const elbow = ang(`forearm${s}`), raise = ang(`upperarm${s}`), knee = ang(`shin${s}`), hip = ang(`thigh${s}`);
-      const g = this.grip[s];
-      const squeeze = g ? g.w * (g.name === 'release' ? 0.35 : 1) : (this.hands[s] === 'bat' ? 0.8 : 0.15);
-      vals[`Biceps.${s}`] = smooth(elbow, 25, 115);
-      vals[`ElbowFix.${s}`] = fold(elbow, 135);
-      vals[`Triceps.${s}`] = smooth(raise, 50, 140) * (1 - smooth(elbow, 20, 90));
-      vals[`Delt.${s}`] = fold(raise, 110);
-      vals[`Forearm.${s}`] = squeeze;
-      vals[`KneeFix.${s}`] = fold(knee, 135);
-      vals[`Quads.${s}`] = smooth(knee, 10, 55) * (1 - smooth(knee, 100, 150));
-      vals[`Calf.${s}`] = smooth(knee, 5, 45) * 0.8 + smooth(hip, 20, 60) * 0.2;
-    }
-    vals.Glutes = Math.max(smooth(ang('thighL'), 25, 95), smooth(ang('thighR'), 25, 95));
-    vals.Pecs = Math.max(smooth(ang('upperarmL'), 40, 120), smooth(ang('upperarmR'), 40, 120)) * 0.6;
-    vals.Breath = this.life.breath ?? 0.5;
-    for (const m of this.morphMeshes) {
-      const dict = m.morphTargetDictionary;
-      for (const [k, v] of Object.entries(vals)) {
-        const i = dict[k];
-        if (i !== undefined) m.morphTargetInfluences[i] = v;
-      }
-    }
-  }
-  bone(name) { return this.bones[clean(name)] || null; }
-  worldOf(boneName) {
-    this.obj.updateMatrixWorld(true);
-    return this.bone(boneName).getWorldPosition(new THREE.Vector3());
-  }
-  // 그립으로 쥔 공의 위치·방향: 그립 표에 적힌 손뼈 기준 값(손가락이 공 표면에 닿도록 Blender에서 풀어 둔 것)
-  ballInHand(side = 'R') {
-    this.obj.updateMatrixWorld(true);
-    const hand = this.bone(`hand.${side}`);
-    const g = GRIPS[this.grip[side]?.name];
-    const ref = g?.ball ? g : GRIPS[this.lastBallGrip] || GRIPS.four;
-    if (g?.ball) this.lastBallGrip = this.grip[side].name;
-    const m = side === 'R' ? 1 : -1;
-    const pos = hand.localToWorld(new THREE.Vector3(ref.ball[0] * m, ref.ball[1], ref.ball[2]));
-    const q = hand.getWorldQuaternion(new THREE.Quaternion());
-    const b = ref.ballQ;
-    q.multiply(_q.set(b[0], b[1] * m, b[2] * m, b[3]));
-    return { pos, quat: q };
-  }
+  gaze() { const q = this.stage.ballAt?.(); return q && Math.hypot(q[0] - this.b.x, q[1] - this.b.y) > 0.7 ? q : this.role === 'umpire' || this.role === 'catcher' || this.role === 'batter' ? [13, 13, 1.6] : null; }
+
   setLabel(text, color) {
     if (this.label) { this.obj.remove(this.label); this.label.material.map?.dispose(); this.label.material.dispose(); }   // 글자 그림을 GPU에서 내림
     if (!text) { this.label = null; return; }
-    this.label = labelSprite(text, color);
-    this.label.position.set(0, 2.35, 0);
-    this.obj.add(this.label);
+    this.label = labelSprite(text, color); this.label.position.set(0, 2.35, 0); this.obj.add(this.label);
   }
+  // 몸의 한 곳(three 좌표)
+  worldOf(name) {
+    const a = this.a, p = name === 'hand.L' ? a.pocket() : name === 'hand.R' ? a.handBall() : null; if (p) return v3(...p);
+    return a.a.bone(name === 'chest' ? 'chest' : 'fore_r', new THREE.Vector3());
+  }
+  ballInHand() { return { pos: v3(...this.a.handBall()), quat: this.a.a.boneQuat('hand_r') }; }
 }
-
-// 야구공: 흰 공 + 빨간 실밥 — 회전이 눈에 보이게
-function seamCurve() {
-  const pts = [];
-  const a = 0.69, b = 0.31, c = Math.sqrt(4 * a * b);   // 좁은 실밥 간격 약 28mm(실제 공과 비슷, blender/solve_grips.py와 같은 식)
-  for (let i = 0; i <= 200; i++) {
-    const t = (i / 200) * Math.PI * 2;
-    const p = new THREE.Vector3(a * Math.cos(t) + b * Math.cos(3 * t), a * Math.sin(t) - b * Math.sin(3 * t), c * Math.sin(2 * t));
-    pts.push(p.normalize().multiplyScalar(0.0372));
-  }
-  return new THREE.CatmullRomCurve3(pts, true);
-}
-
-export class Ball {
-  constructor(stage) {
-    this.mesh = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.0366, 28, 20), new THREE.MeshStandardMaterial({ color: 0xf8f6ee, roughness: 0.55 }));
-    body.castShadow = true;
-    const curve = seamCurve();
-    const seam = new THREE.Mesh(new THREE.TubeGeometry(curve, 200, 0.0016, 6, true), new THREE.MeshStandardMaterial({ color: 0xc8202a, roughness: 0.6 }));
-    // 실밥 108땀(양쪽 216개 선)을 선분 하나로 합침: 그리기 216번 → 1번(웨일북 배려), 모양은 같음
-    const pts = [];
-    for (let i = 0; i < 108; i++) {
-      const t = i / 108, p = curve.getPointAt(t), tan = curve.getTangentAt(t);
-      const side = new THREE.Vector3().crossVectors(tan, p.clone().normalize()).normalize().multiplyScalar(0.0028);
-      for (const sgn of [1, -1]) {
-        pts.push(p.clone().add(side.clone().multiplyScalar(sgn * 0.4)), p.clone().add(side.clone().multiplyScalar(sgn * 1.4)).add(tan.clone().multiplyScalar(0.0012)));
-      }
-    }
-    const stitches = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xb01822 }));
-    this.mesh.add(body, seam, stitches);
-    stage.scene.add(this.mesh);
-    this.spin = null;
-    this.max = 90;
-    this.trailPts = [];
-    const tg = new THREE.BufferGeometry();
-    tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.max * 3), 3));
-    this.trailMat = new THREE.LineBasicMaterial({ color: 0xfff6a8, transparent: true, opacity: 0.85 });
-    this.trail = new THREE.Line(tg, this.trailMat);
-    this.trail.frustumCulled = false;
-    stage.scene.add(this.trail);
-    this.hide();
-  }
-  hide() { this.mesh.visible = false; this.trail.visible = false; this.trailPts = []; }
-  set(pos, { trail = true } = {}) {
-    this.mesh.visible = true;
-    this.mesh.position.copy(pos);
-    if (trail) {
-      this.trailPts.push(pos.clone());
-      if (this.trailPts.length > this.max) this.trailPts.shift();
-      let attr = this.trail.geometry.attributes.position;
-      if (attr.count < this.max) {                 // 연구실처럼 max를 늘리면 버퍼도 키움(전에는 90점에서 선이 멈춤)
-        attr = new THREE.BufferAttribute(new Float32Array(this.max * 3), 3);
-        this.trail.geometry.setAttribute('position', attr);
-      }
-      const arr = attr.array;
-      this.trailPts.forEach((p, i) => { arr[i * 3] = p.x; arr[i * 3 + 1] = p.y; arr[i * 3 + 2] = p.z; });
-      this.trail.geometry.setDrawRange(0, this.trailPts.length);
-      this.trail.geometry.attributes.position.needsUpdate = true;
-      this.trail.visible = this.trailPts.length > 1;
-    }
-  }
-  setQuat(q) { this.mesh.quaternion.copy(q); }
-  rotate(dtSim) {
-    if (!this.spin || !dtSim) return;
-    const w = new THREE.Vector3(this.spin[0], this.spin[2], -this.spin[1]);   // 엔진 → three
-    const mag = w.length();
-    if (mag < 1e-6) return;
-    this.mesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(w.normalize(), mag * dtSim));
-  }
-  clearTrail() { this.trailPts = []; this.trail.visible = false; }
-}
+const toField = (p) => [p.x, -p.z, p.y];

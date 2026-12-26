@@ -70,11 +70,11 @@ export const SHORT = { four: 'FF', two: 'SI', cutter: 'FC', slider: 'SL', sweepe
 export const BREAKING = new Set(['slider', 'sweeper', 'slurve', 'curve', 'kcurve', 'split', 'fork', 'change', 'kick', 'palm', 'screw', 'knuckle', 'eephus']);
 
 export const FORMS = {
-  three: { name: '스리쿼터', clip: 'Pitch', release: 27 / 30, kmh: 0 },
-  over: { name: '오버핸드', clip: 'PitchOver', release: 27 / 30, kmh: 1 },
-  side: { name: '사이드암', clip: 'PitchSide', release: 27 / 30, kmh: -3 },
-  sub: { name: '언더핸드(잠수함)', clip: 'PitchSub', release: 27 / 30, kmh: -8 },
-  windup: { name: '와인드업(스리쿼터)', clip: 'PitchWindup', release: 43 / 30, kmh: 1 },
+  three: { name: '스리쿼터', clip: 'Pitch', release: 1.4083, kmh: 0 },
+  over: { name: '오버핸드', clip: 'PitchOver', release: 2.1167, kmh: 1 },
+  side: { name: '사이드암', clip: 'PitchSide', release: 1.3833, kmh: -3 },
+  sub: { name: '언더핸드(잠수함)', clip: 'PitchSub', release: 1.3833, kmh: -8 },
+  windup: { name: '와인드업(스리쿼터)', clip: 'PitchWindup', release: 1.6694, kmh: 1 },
 };
 
 const RPM = (2 * Math.PI) / 60;

@@ -2,256 +2,11 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<link rel="icon" href="data:,">
-<title>야구 규칙 3D · 심판이 되어 보자</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="./assets/pro/icon.svg">
+<title>내가 뛴다 · 규칙 교실</title>
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
-<style>
-  :root { --ink: #10221a; --panel: rgba(255, 253, 247, 0.94); --line: #d8d0bf; --grass: #2f6b45; --clay: #b5652f;
-          --ok: #2f7a4b; --bad: #b3261e; --muted: #5d6b62; }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  html, body { word-break: keep-all; overflow-wrap: anywhere; margin: 0; height: 100%; overflow: hidden; background: #0d1a14; color: var(--ink);
-    font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
-  #view { position: fixed; inset: 0; }
-  #view canvas { display: block; touch-action: none; }
-  button { font: inherit; cursor: pointer; }
-  #loading { position: fixed; inset: 0; display: grid; place-items: center; color: #fff; font-size: 1.1rem; background: #0d1a14; z-index: 30; text-align: center; }
-  #loadBar { width: min(320px, 70vw); height: 8px; border-radius: 4px; background: #24382d; overflow: hidden; margin: 10px auto 0; }
-  #loadBar i { display: block; height: 100%; width: 0; background: #3ddc84; transition: width .2s; }
-  /* 터치(웨일북)에서도 누르기 쉬운 크기 */
-  button { min-height: 38px; touch-action: manipulation; }
-  .tool { background: var(--panel); border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 700; }
-  kbd { font: 11px ui-monospace, monospace; border: 1px solid #c9c1ae; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: #fff; color: #5d6b62; }
-  .keys { font-size: .78rem; color: var(--muted); margin-top: 8px; }
-  .ch .watch { display: inline-block; margin-top: 6px; font-size: .78rem; font-weight: 700; color: #2f6b45; background: #e7f2ea; border-radius: 8px; padding: 2px 8px; }
-  .ch .watch:hover { background: #cfe8d7; }
-  #menu .opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: .85rem; color: var(--muted); }
-  #menu .opts .chips button { min-height: 32px; padding: 4px 10px; }
-
-  /* 메뉴 */
-  #menu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, 94vw); max-height: 92vh; overflow: auto;
-          background: var(--panel); border-radius: 18px; padding: 22px 22px 16px; box-shadow: 0 18px 60px rgba(0,0,0,.35); z-index: 10; }
-  #menu h1 { margin: 0 0 4px; font-size: 1.55rem; color: var(--grass); letter-spacing: -0.02em; }
-  #menu p.sub { margin: 0 0 16px; color: var(--muted); }
-  #menu h2 { font-size: 1rem; margin: 14px 0 8px; }
-  #chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
-  .ch { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; text-align: left;
-        border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); position: relative; }
-  .ch:hover:not(.locked) { border-color: var(--clay); box-shadow: 0 2px 10px rgba(181,101,47,.2); }
-  .ch .thumb { width: calc(100% + 28px); margin: -12px -14px 6px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 11px 11px 0 0; display: block; background: #eef3ea; }
-  .ch .thumb.blank { background: linear-gradient(135deg, #e7efe1, #f4ead9); }
-  .ch .num { font-size: .8rem; color: var(--clay); font-weight: 700; }
-  .ch .t { font-weight: 600; }
-  .ch.locked { opacity: .55; cursor: default; }
-  .ch .soon, .ch .badge { position: absolute; right: 10px; top: 10px; font-size: .72rem; border-radius: 6px; padding: 1px 7px; }
-  .ch .soon { background: #eee; color: #777; }
-  .ch .badge { background: var(--grass); color: #fff; }
-  #menu footer { margin-top: 14px; font-size: .82rem; color: var(--muted); }
-  #menu footer a { color: var(--grass); }
-
-  .go-on { width: 100%; border: 0; border-radius: 12px; background: var(--clay); color: #fff; padding: 11px 14px; text-align: left; font-weight: 700; margin: 12px 0 4px; display: flex; justify-content: space-between; gap: 10px; }
-  .go-on:hover { filter: brightness(1.07); }
-  .ch.nextup { border-color: var(--clay); box-shadow: 0 0 0 1px var(--clay); }
-  /* 문제 화면 */
-  #quiz { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
-  #quiz > * { pointer-events: auto; }
-  #top { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; gap: 10px; align-items: center; }
-  #home { border: 0; background: var(--panel); border-radius: 10px; padding: 8px 12px; }
-  #chTitle { background: var(--panel); border-radius: 10px; padding: 8px 12px; font-weight: 700; }
-  #progress { display: flex; gap: 5px; background: var(--panel); border-radius: 10px; padding: 11px 12px; }
-  #progress i { width: 10px; height: 10px; border-radius: 50%; background: #d6d0c3; }
-  #progress i.done { background: var(--grass); }
-  #progress i.now { background: var(--clay); }
-  #card { position: absolute; left: 12px; bottom: 12px; width: min(440px, calc(100vw - 24px)); background: var(--panel);
-          border-radius: 16px; padding: 14px 16px; box-shadow: 0 10px 40px rgba(0,0,0,.3); max-height: calc(100vh - 80px); overflow: auto; }
-  #card .min { position: absolute; right: 8px; top: 6px; min-height: 28px; border: 0; background: none; color: var(--muted); font-size: .8rem; }
-  #card.folded > :not(.min):not(#ask):not(#answers) { display: none; }
-  #wait { height: 4px; border-radius: 2px; background: #e4ddcc; overflow: hidden; margin: 0 0 10px; }
-  #wait i { display: block; height: 100%; width: 0; background: var(--clay); }
-  #endBtns { display: flex; gap: 8px; margin-top: 10px; }
-  #endBtns button { flex: 1; padding: 12px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font-weight: 700; }
-  #endBtns button.big { background: var(--grass); border-color: var(--grass); color: #fff; }
-  #endBtns { flex-wrap: wrap; }
-  #feedback .recap { color: #555; font-size: .92em; }
-  #intro { margin: 0 0 6px; padding-right: 50px; font-size: .85rem; color: var(--muted); }
-  #ask { margin: 0 0 4px; font-size: 1.12rem; font-weight: 700; line-height: 1.45; }
-  #hint { margin: 0 0 10px; font-size: .85rem; color: var(--muted); min-height: 1em; }
-  #answers { display: flex; flex-wrap: wrap; gap: 8px; }
-  .ans { flex: 1 1 140px; padding: 12px 10px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font-weight: 700; font-size: 1rem; }
-  .ans:not(:disabled):hover { border-color: var(--clay); }
-  .ans:disabled { cursor: default; opacity: .45; color: var(--ink); }
-  #feedback ~ * .ans, .ans.right:disabled, .ans.wrong:disabled { opacity: 1; }
-  .ans.right { border-color: var(--ok); background: #e7f4ec; opacity: 1; }
-  .ans.wrong { border-color: var(--bad); background: #fbe9e7; opacity: 1; }
-  #feedback { margin-top: 10px; padding: 10px 12px; border-radius: 12px; }
-  #feedback.ok { background: #e7f4ec; } #feedback.no { background: #fbe9e7; }
-  #feedback p { margin: 4px 0; } #feedback small { color: var(--muted); }
-  #next { margin-top: 10px; width: 100%; padding: 12px; border: 0; border-radius: 12px; background: var(--grass); color: #fff; font-weight: 700; font-size: 1rem; }
-  #ctrl.pickmode { display: none; }
-  #ctrl { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
-  #ctrl .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; background: var(--panel); padding: 6px; border-radius: 12px; }
-  #ctrl button { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 7px 11px; font-size: .88rem; }
-  @media (max-width: 1150px) { #ctrl .row { max-width: calc(100vw - 480px); } }
-  #ctrl button.on { background: var(--clay); color: #fff; border-color: var(--clay); }
-  #count { position: absolute; right: 12px; top: 62px; background: #12261c; color: #fff; border-radius: 10px; padding: 8px 12px; font-family: ui-monospace, monospace; }
-  #count div { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
-  #count b { width: 14px; font-family: "Pretendard", "Noto Sans KR", sans-serif; }
-  #count i { width: 13px; height: 13px; border-radius: 50%; background: #34483d; display: inline-block; }
-  #count .dia { position: relative; width: 54px; height: 40px; margin: 0 auto 4px; }
-  #count .dia span { position: absolute; width: 14px; height: 14px; transform: rotate(45deg); border: 2px solid #8fa79a; background: transparent; }
-  #count .dia span.on { background: #ffd23f; border-color: #ffd23f; }
-  #count .dia .b2 { left: 20px; top: 2px; } #count .dia .b3 { left: 3px; top: 19px; } #count .dia .b1 { left: 37px; top: 19px; }
-  #count i.g { background: #3ddc84; } #count i.y { background: #ffd23f; } #count i.r { background: #ff5a4f; }
-  #chapters h3.course { grid-column: 1 / -1; margin: 10px 2px 2px; font-size: .95rem; } #chapters h3.course small { font-weight: 500; color: var(--muted); font-size: .78rem; }
-  .ch.adv .num { color: #b3202a; }
-  .lab-entry { width: 100%; display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 14px 16px; margin-bottom: 4px;
-    border: 0; border-radius: 14px; background: linear-gradient(120deg, #1f4f34, #2f6b45); color: #fff; }
-  .lab-entry b { font-size: 1.1rem; } .lab-entry span { font-size: .85rem; opacity: .9; }
-  #lab { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
-  /* 선수 되어 보기(더쇼식 화면) */
-  .role-entry { background: linear-gradient(135deg, #18324a, #1f4a6b); color: #fff; border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
-  .role-entry b { font-size: 1.05rem; } .role-entry span { display: block; font-size: .85rem; opacity: .85; margin: 2px 0 8px; }
-  #roleBtns { display: flex; gap: 6px; flex-wrap: wrap; }
-  #roleBtns button { flex: 1 1 90px; border: 0; border-radius: 10px; padding: 8px 6px; background: rgba(255,255,255,.14); color: #fff; font-weight: 700;
-                     display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  #roleBtns button .ico { font-style: normal; font-size: 1.6rem; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.12); }
-  #roleBtns button img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: rgba(255,255,255,.2); }
-  #roleBtns button:hover { background: rgba(255,255,255,.26); }
-  #role { position: fixed; inset: 0; pointer-events: none; z-index: 6; font-family: inherit; }
-  #role > * { pointer-events: auto; }
-  #rlTop { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; gap: 8px; pointer-events: none; }
-  #rlTop > * { pointer-events: auto; } #rlTop button, #rlTitle { background: var(--panel); border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 700; }
-  #rlBoard { position: absolute; top: 58px; left: 12px; display: flex; gap: 12px; align-items: center; background: linear-gradient(180deg,#0e1d2b,#0a1520); color: #fff; border-radius: 10px; padding: 8px 12px;
-             border-bottom: 3px solid #d83b2f; box-shadow: 0 6px 20px rgba(0,0,0,.35); font-variant-numeric: tabular-nums; }
-  #rlBoard .sb-l { display: flex; flex-direction: column; font-size: .85rem; } #rlBoard .sb-l b { font-size: 1.1rem; }
-  #rlBoard .dia { position: relative; width: 46px; height: 34px; }
-  #rlBoard .dia span { position: absolute; width: 12px; height: 12px; transform: rotate(45deg); border: 2px solid #7f95a8; }
-  #rlBoard .dia span.on { background: #ffd23f; border-color: #ffd23f; }
-  #rlBoard .dia .b2 { left: 17px; top: 1px; } #rlBoard .dia .b3 { left: 2px; top: 16px; } #rlBoard .dia .b1 { left: 32px; top: 16px; }
-  #rlBoard .cnt div { display: flex; gap: 4px; align-items: center; font-size: .8rem; } #rlBoard .cnt b { width: 12px; }
-  #rlBoard i { width: 10px; height: 10px; border-radius: 50%; background: #2c3e4f; display: inline-block; }
-  #rlBoard i.g { background: #3ddc84; } #rlBoard i.y { background: #ffd23f; } #rlBoard i.r { background: #ff5a4f; }
-  #rlZone { position: absolute; left: 12px; bottom: 12px; background: rgba(8,16,24,.78); border-radius: 12px; padding: 6px; }
-  #rlZone .cell { cursor: pointer; } #rlZone .cell:hover { stroke: #ffd23f; }
-  .rl-guess { display: flex; align-items: center; gap: 6px; font-size: .82rem; margin: 4px 0; } .rl-guess .chips button { min-height: 30px; padding: 3px 9px; }
-  .rl-guess .chips button.on { background: var(--grass); color: #fff; }
-  .rl-row { display: flex; gap: 6px; } .rl-row .big { flex: 1; }
-  .rl-change { background: #ffd23f; color: #3a2a00; font-weight: 800; border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; text-align: center; }
-  .rl-change small { display: block; font-weight: 600; font-size: .8rem; }
-  #rlSummary { position: fixed; inset: 0; background: rgba(5,12,20,.55); display: grid; place-items: center; z-index: 50; }
-  #rlSummary .box { background: #fff; color: var(--ink); border-radius: 16px; padding: 18px 20px; width: min(420px, 92vw); max-height: 86vh; overflow: auto; }
-  #rlSummary h3 { margin: 0 0 6px; } #rlSummary .big { font-size: 1.8rem; font-weight: 800; margin: 4px 0 10px; } #rlSummary .big small { font-size: .9rem; color: var(--muted); }
-  #rlSummary table { width: 100%; border-collapse: collapse; font-size: .88rem; } #rlSummary td { padding: 4px 2px; border-bottom: 1px solid var(--line); }
-  #rlSummary td:last-child { width: 40%; } #rlSummary td i { display: block; height: 8px; border-radius: 4px; background: var(--grass); }
-  #rlSummary button { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; background: #eef1f4; color: var(--ink); }
-  #rlSummary button.big { background: var(--grass); color: #fff; font-size: 1rem; }
-  #rlSummary .tip { background: #f3f7ef; border-radius: 8px; padding: 8px; font-size: .88rem; } #rlSummary .pa { font-size: .8rem; color: var(--muted); }
-  #rlSide { position: absolute; right: 12px; bottom: 12px; width: min(380px, 42vw); display: flex; flex-direction: column; gap: 8px; }
-  #rlPanel { background: rgba(8,16,24,.86); color: #fff; border-radius: 12px; padding: 12px; }
-  #rlPanel .rl-help { font-size: .92rem; line-height: 1.45; margin-bottom: 8px; word-break: keep-all; }
-  #rlPanel button.big { width: 100%; padding: 14px; border: 0; border-radius: 12px; background: #d83b2f; color: #fff; font-size: 1.15rem; font-weight: 800; margin-top: 4px; }
-  #rlPanel .chips { margin-top: 8px; } #rlPanel .chips button { background: #22384a; color: #fff; border: 0; border-radius: 8px; padding: 5px 9px; margin: 2px; min-height: 30px; }
-  #rlPanel .chips button.on { background: #ffd23f; color: #111; }
-  #rlPanel .pitchlist { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  #rlPanel .pitchlist button { text-align: left; border: 2px solid transparent; border-radius: 10px; background: #1a2d3d; color: #fff; padding: 7px 8px; }
-  #rlPanel .pitchlist button.on { border-color: #ffd23f; background: #22405a; }
-  #rlPanel .pitchlist b { margin: 0 4px; color: #ffd23f; } #rlPanel .pitchlist small { display: block; opacity: .7; font-size: .75rem; }
-  #rlPanel .opts { display: grid; gap: 6px; } #rlPanel .opts button { text-align: left; border: 0; border-radius: 10px; background: #1f3a52; color: #fff; padding: 10px; font-weight: 700; }
-  #rlPanel .opts button:hover { background: #2b5373; }
-  #rlPanel .rl-result { font-size: 1.3rem; font-weight: 800; margin-bottom: 6px; }
-  #rlPanel kbd, #rlPanel .pitchlist kbd { background: #fff2; color: #fff; border-color: #fff4; }
-  #rlLog { display: flex; flex-direction: column; gap: 4px; max-height: 30vh; overflow: auto; }
-  .rl-item { background: rgba(255,255,255,.93); border-radius: 10px; padding: 7px 10px; font-size: .82rem; line-height: 1.4; border-left: 5px solid #8aa; }
-  .rl-item.ok { border-left-color: #2fa35a; } .rl-item.no { border-left-color: #d6453a; } .rl-item.pa { border-left-color: #2b6cb0; background: #eaf2fb; }
-  .rl-item .g { color: #1f8a4c; font-weight: 700; } .rl-item .b { color: #c0392b; font-weight: 700; }
-  #rlToast { position: absolute; left: 50%; top: 22%; transform: translate(-50%, -10px); background: rgba(10,20,30,.85); color: #fff; font-size: 1.6rem; font-weight: 900;
-             padding: 8px 22px; border-radius: 12px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; letter-spacing: .02em; }
-  #rlToast.show { opacity: 1; transform: translate(-50%, 0); } #rlToast.good { color: #7cfc9a; }
-  @media (max-width: 900px) { #rlZone { transform: scale(.8); transform-origin: left bottom; } }
-  /* 규칙 영상 */
-  #lesson { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
-  #lesson > * { pointer-events: auto; }
-  #lsTop { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; gap: 8px; align-items: center; pointer-events: none; }
-  #lsTop > * { pointer-events: auto; }
-  #lsTop button, #lsTitle { background: var(--panel); border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 700; }
-  #lsCap { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(880px, calc(100vw - 24px));
-           background: rgba(12, 24, 18, .86); color: #fff; border-radius: 16px; padding: 12px 16px 12px; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
-  #lsText { margin: 6px 0 10px; font-size: clamp(1.05rem, 2.1vw, 1.45rem); line-height: 1.5; font-weight: 600; word-break: keep-all; }
-  #lsBar { height: 5px; border-radius: 3px; background: #2a3d33; overflow: hidden; }
-  #lsBar i { display: block; height: 100%; width: 0; background: #3ddc84; transition: width .3s; }
-  #lsCtrl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  #lsCtrl button { border: 0; border-radius: 10px; padding: 8px 12px; background: #24382d; color: #fff; font-weight: 700; }
-  #lsCtrl button.go { background: var(--grass, #2f6b45); }
-  #lsCtrl button.end { background: #3ddc84; color: #0d1a14; font-size: 1.05rem; padding: 10px 16px; }
-  #lsCtrl button[disabled] { opacity: .4; }
-  #lab > * { pointer-events: auto; }
-  #labTop { position: absolute; left: 12px; top: 10px; display: flex; gap: 10px; }
-  #lab.folded #labPanel, #lab.folded #labInfo { display: none; }
-  #labTop button, #labTop .ttl { background: var(--panel); border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 700; }
-  #labPanel { position: absolute; left: 12px; top: 58px; width: 300px; max-height: calc(100vh - 70px); overflow: auto; background: var(--panel); border-radius: 16px; padding: 10px 14px 14px; }
-  #labTypes .pgroup { margin-bottom: 6px; } #labTypes .pgroup small { display: block; font-size: .72rem; color: var(--muted); margin: 2px 0 3px; }
-  #labPanel h3 { margin: 10px 0 6px; font-size: .85rem; color: var(--muted); }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chips button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 10px; font-size: .85rem; }
-  .chips button.on { background: var(--clay); border-color: var(--clay); color: #fff; }
-  .row2 { display: flex; gap: 6px; margin-top: 12px; }
-  .row2 button { flex: 1; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 10px; font-weight: 700; }
-  .row2 .big { background: var(--grass); color: #fff; border-color: var(--grass); }
-  .chk { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: .9rem; }
-  #labInfo { position: absolute; right: 12px; bottom: 12px; width: min(400px, calc(100vw - 24px)); background: var(--panel); border-radius: 16px; padding: 12px 16px; }
-  #labInfo h2 { margin: 0 0 6px; font-size: 1.15rem; }
-  #labInfo .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 8px; }
-  #labInfo .stats div { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; font-size: .78rem; color: var(--muted); }
-  #labInfo .stats b { display: block; font-size: 1rem; color: var(--ink); }
-  #labInfo p { margin: 6px 0; font-size: .9rem; line-height: 1.5; }
-  #labInfo .legend { font-size: .78rem; color: var(--muted); }
-  @media (max-width: 760px) {
-    #labPanel { width: calc(100vw - 24px); max-height: 38vh; }
-    #labInfo { max-height: 34vh; overflow: auto; }
-    #top { gap: 6px; } #top > * { white-space: nowrap; flex: none; font-size: .85rem; }
-    #top > span[style], #top .fs { display: none; }
-    #chTitle { flex: 1 1 0 !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    #progress { position: absolute; top: 46px; left: 0; padding: 8px 10px; }
-    #progress i { width: 8px; height: 8px; }
-    #card { bottom: auto; top: 90px; width: calc(100vw - 128px); }   /* 오른쪽 볼카운트·주자판(#count)을 가리지 않게 */
-    .keys, #rlPanel kbd, .rl-help kbd { display: none !important; }
-    #rlSide { width: min(250px, 54vw); } #rlPanel { padding: 9px; } #rlPanel .rl-help { font-size: .85rem; }
-    #rlPanel .pitchlist { grid-template-columns: 1fr; gap: 4px; } #rlPanel .pitchlist button { padding: 5px 8px; min-height: 34px; font-size: .88rem; } #rlPanel .pitchlist small { display: inline; margin-left: 4px; }
-    #ctrl { bottom: 10px; right: 10px; left: 10px; align-items: stretch; }
-    #ctrl .row { justify-content: center; max-width: none; } #ctrl button { padding: 6px 9px; font-size: .82rem; }
-  }
-  /* 넓은 화면(웨일북): 왼쪽은 놀이와 설정, 오른쪽은 장 목록을 한눈에 */
-  @media (min-width: 1000px) {
-    #menu:not([hidden]) { display: grid; grid-template-columns: 350px minmax(0, 1fr); gap: 22px; width: min(1240px, 96vw); height: min(720px, 94vh); max-height: none; overflow: hidden; padding: 20px 8px 14px 22px; }
-    .m-side, .m-main { min-height: 0; overflow: auto; }
-    .m-main { padding-right: 12px; }
-    .m-side { display: flex; flex-direction: column; }
-    .m-side > * { flex: none; }
-    #menu p.sub { margin-bottom: 6px; font-size: .92rem; }
-    #roleBtns { display: grid; grid-template-columns: repeat(5, 1fr); }
-    #roleBtns button { padding: 8px 2px; font-size: .86rem; }
-    #roleBtns button img, #roleBtns button .ico { width: 46px; height: 46px; }
-    .m-side footer { margin-top: auto; padding-top: 10px; }
-    .go-on { margin-top: 0; }
-    #chapters { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-    #chapters h3.course { margin: 6px 2px 0; }
-    .ch { padding: 9px 11px; }
-    .ch .thumb { width: calc(100% + 22px); margin: -9px -11px 4px; aspect-ratio: 16 / 9; }
-    .ch .t { font-size: .88rem; line-height: 1.3; }
-    .ch .watch { margin-top: auto; }
-  }
-
-  /* 좁은 화면: 설정과 안내는 장 목록 아래로 */
-  @media (max-width: 999px) {
-    #menu:not([hidden]) { display: flex; flex-direction: column; }
-    #menu > div { display: contents; } #menu > div > * { flex: none; }
-    .m-side .opts { order: 2; } .m-side footer { order: 3; }
-    .go-on { order: 0; }
-    .m-main > * { order: 1; }
-    #chapters { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-  }
-</style>
+<link rel="stylesheet" href="./src/app/classroom.css">
 </head>
 <body>
 <div id="view"></div>
@@ -259,38 +14,38 @@
 
 <section id="menu" hidden>
   <div class="m-side">
-  <h1>야구 규칙 3D · 심판이 되어 보자</h1>
-  <p class="sub">3D 야구장에서 실제 장면을 보고, 심판처럼 판정하면서 규칙을 익혀요. (기준: 공식야구규칙 + KBO 리그 규정)</p>
-  <div class="role-entry"><b>선수 되어 보기</b><span>내가 직접 타자·투수·포수·수비·주자가 되어 결정해요.</span>
-    <div id="roleBtns"></div></div>
-  <button id="openLab" class="lab-entry"><b>구종 연구실</b><span>포심·커브·슬라이더… 그립과 투구폼을 고르고, 공이 어떻게 휘는지 1/40 배속으로 봐요.</span></button>
-  <div class="opts"><span>투수</span><div id="pHand" class="chips"></div><span>타자</span><div id="bHand" class="chips"></div></div>
-  <div class="opts"><span>화질</span><div id="quality" class="chips"></div><button class="tool fs" style="background:#fff;border:1px solid var(--line)">전체 화면</button><button class="tool" id="sfxBtn" style="background:#fff;border:1px solid var(--line)">효과음</button></div>
-  <footer>기본 10장 + 심화 6장 · 디테일 과정은 준비 중이에요. · <a href="./check.html">판정 엔진 점검표</a></footer>
+    <h1>규칙 교실</h1>
+    <p class="sub">야구장에서 벌어진 장면을 보고 심판처럼 판정해요. 공식야구규칙과 KBO 리그 규정을 따라요.</p>
+    <button id="openLab" class="entry"><b>구종 연구실</b><span>포심, 커브, 슬라이더를 어떻게 쥐고 어떻게 휘는지 아주 느리게 봐요.</span></button>
+    <a class="entry" href="./"><b>직접 뛰러 가기</b><span>투수, 타자, 수비수, 심판이 되어 경기해요.</span></a>
+    <div class="opts"><span>투수</span><div id="pHand" class="chips"></div><span>타자</span><div id="bHand" class="chips"></div></div>
+    <div class="opts"><span>화질</span><div id="quality" class="chips"></div></div>
+    <div class="opts chips"><button id="sfxBtn">효과음</button><button class="fs">전체 화면</button></div>
+    <footer>기본 10장, 심화 6장 · <a href="./check.html">판정 점검표</a></footer>
   </div>
   <div class="m-main">
-    <button id="goOn" class="go-on" hidden></button>
+    <button id="goOn" class="go-on big" hidden></button>
     <div id="chapters"></div>
   </div>
 </section>
 
 <section id="quiz" hidden>
-  <div id="top"><button id="home">← 장 고르기</button><span id="chTitle"></span><span id="progress"></span><span style="flex:1"></span><button class="tool" id="rewatch" title="규칙 영상 다시 보기">규칙 영상</button><button class="tool fs" title="전체 화면 (F)">전체 화면</button></div>
+  <div id="top" class="top"><button id="home">장 고르기</button><span id="chTitle" class="ttl"></span><span id="progress"></span><span class="sp"></span><button id="rewatch" title="규칙 영상 다시 보기">규칙 영상</button><button class="fs" title="전체 화면 (F)">전체 화면</button></div>
   <div id="count" hidden></div>
   <div id="card">
     <p id="intro"></p>
     <p id="ask"></p>
-    <button class="min" id="fold" title="설명 접기/펴기">접기 ▾</button>
+    <button class="min" id="fold" title="설명 접기/펴기">접기</button>
     <p id="hint"></p>
     <div id="wait" hidden><i></i></div>
     <div id="answers"></div>
     <div id="feedback" hidden></div>
-    <button id="next" hidden>다음 문제</button>
-    <div id="endBtns" hidden><button id="retryWrong" class="big" hidden>틀린 문제 다시 풀기</button><button id="retry">↺ 다시 풀기</button><button id="nextCh" class="big">다음 장 ▶</button><button id="toMenu">장 고르기</button></div>
+    <button id="next" class="big" hidden>다음 문제</button>
+    <div id="endBtns" hidden><button id="retryWrong" class="big" hidden>틀린 문제 다시 풀기</button><button id="retry">다시 풀기</button><button id="nextCh" class="big">다음 장</button><button id="toMenu">장 고르기</button></div>
     <p class="keys"><kbd>1</kbd>~<kbd>4</kbd> 답 고르기 · <kbd>Enter</kbd> 다음 · <kbd>R</kbd> 다시 보기 · <kbd>S</kbd> 느리게 · <kbd>Esc</kbd> 나가기</p>
   </div>
   <div id="ctrl">
-    <div class="row"><button id="replay">↺ 다시 보기</button><button id="slow">느리게 ×¼</button><button id="zoneToggle" hidden>존 보이기/숨기기</button></div>
+    <div class="row"><button id="replay">다시 보기</button><button id="slow">느리게</button><button id="zoneToggle" hidden>존 보이기/숨기기</button></div>
     <div class="row" id="cams">
       <button data-cam="umpire">주심 시점</button><button data-cam="broadcast">중계 화면</button><button data-cam="catcher">포수 뒤</button>
       <button data-cam="high">홈 뒤 높이</button><button data-cam="first">1루 쪽</button><button data-cam="top">위에서</button><button data-cam="free">자유 회전</button>
@@ -299,25 +54,18 @@
 </section>
 
 <section id="lesson" hidden>
-  <div id="lsTop"><button id="lsHome">← 장 고르기</button><span id="lsTitle"></span><span style="flex:1"></span><button class="tool fs" title="전체 화면 (F)">전체 화면</button></div>
+  <div id="lsTop" class="top"><button id="lsHome">장 고르기</button><span id="lsTitle" class="ttl"></span><span class="sp"></span><button class="fs" title="전체 화면 (F)">전체 화면</button></div>
   <div id="lsCap"><div id="lsBar"><i></i></div><p id="lsText"></p>
-    <div id="lsCtrl"><button id="lsPrev" title="이전 장면">⏮ 이전</button><button id="lsPause" title="멈춤/계속 (Space)">⏸ 멈춤</button><button id="lsNext" title="다음 장면 (→)">다음 ⏭</button>
-      <button id="lsSound" title="목소리로 읽어 주기">목소리</button><span style="flex:1"></span><button id="lsQuiz" class="go">문제 풀러 가기 ▶</button></div></div>
-</section>
-<section id="role" hidden>
-  <div id="rlTop"><button id="rlHome">← 메뉴</button><span id="rlTitle"></span><span style="flex:1"></span><button class="tool fs" title="전체 화면 (F)">전체 화면</button></div>
-  <div id="rlBoard"></div>
-  <div id="rlToast"></div>
-  <div id="rlZone"></div>
-  <div id="rlSide"><div id="rlPanel"></div><div id="rlLog"></div></div>
+    <div id="lsCtrl"><button id="lsPrev" title="이전 장면">이전</button><button id="lsPause" title="멈춤/계속 (Space)">멈춤</button><button id="lsNext" title="다음 장면 (→)">다음</button>
+      <button id="lsSound" title="목소리로 읽어 주기">목소리</button><span class="sp"></span><button id="lsQuiz" class="go">문제 풀러 가기</button></div></div>
 </section>
 <section id="lab" hidden>
-  <div id="labTop"><button id="labHome">← 메뉴</button><span class="ttl">구종 연구실</span><button id="labFold" title="조작판 접기/펴기 (H)">조작판 접기</button><button class="fs" title="전체 화면 (F)">전체 화면</button></div>
+  <div id="labTop" class="top"><button id="labHome">나가기</button><span class="ttl">구종 연구실</span><button id="labFold" title="조작판 접기/펴기 (H)">조작판 접기</button><button class="fs" title="전체 화면 (F)">전체 화면</button></div>
   <div id="labPanel">
     <h3>구종</h3><div id="labTypes"></div>
     <h3>투구폼</h3><div id="labForms" class="chips"></div>
     <h3>던지는 손</h3><div id="labHand" class="chips"></div>
-    <div class="row2"><button id="labThrow" class="big">던지기 ▶</button><button id="labGrip">그립 가까이 보기</button></div>
+    <div class="row2"><button id="labThrow" class="big">던지기</button><button id="labGrip">그립 보기</button></div>
     <h3>속도</h3><div id="labSpeeds" class="chips"></div>
     <h3>카메라</h3><div id="labCams" class="chips"></div>
     <label class="chk"><input type="checkbox" id="labAxis"> 회전축 화살표 보기</label>

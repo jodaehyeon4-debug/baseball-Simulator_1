@@ -20,15 +20,16 @@
 import * as THREE from 'three';
 import { v3 } from './stage.js';
 import { BASE_POS, FIELD_POS, BATTER_SPOT, uv } from '../play/plan.js';
-import { placeRunners, callSprite } from './plays.js';
-import { Player } from './actors.js';
+import { placeRunners } from './plays.js';
+import { callSprite } from './tags.js';
+import { Player, RELEASE, CONTACT_T } from './actors.js';
 import { answerAdvanced } from './judge.js';
 import { sfx } from './sfx.js';
 import * as RULES from '../rules.js';
 import { awardMoves } from '../play/award.js';
 
 const TROT = 7;                     // 안전진루권으로 가는 주자 속도(m/s)
-const POINTS = { mound: uv(18.4, 0), dugout1: [16, -16.6], dugout3: [-16.6, 16], stands1: [34, -16.4], backstop: [-11.5, -11.5] };
+const POINTS = { mound: uv(18.4, 0), dugout1: [24.5, -13.2], dugout3: [-13.2, 24.5], stands1: [33, -17.4], backstop: [-11.5, -11.5] };
 
 // ── 시간 늘이기: 대본 시각 ↔ 실제 시각 ─────────────────────────
 function warp(slow = []) {
@@ -101,6 +102,16 @@ export function clearCues(cast) {
   if (cast.cueTexts) cast.cueTexts.length = 0;
 }
 
+// 대본의 시각은 "던지기 시작하고 0.9초 뒤에 공을 놓는다"로 적혀 있음. 실제 투수의 투구 동작은 그보다 길어서,
+// 투구가 시작된 뒤의 걸음을 모두 그만큼 늦추고, 스윙은 다리를 들어 내딛는 것부터 보이게 앞당겨 시작함(맞는 순간은 그대로)
+const LATER = RELEASE - 27 / 30, EARLY = CONTACT_T - 14 / 30;
+export function stretch(c) {
+  const at = Math.min(...(c.steps || []).filter((s) => s.anim === 'Pitch').map((s) => s.t)); if (!isFinite(at)) return c;
+  const move = (t) => (t > at ? t + LATER : t);
+  const steps = c.steps.map((s) => { const t = move(s.t); return s.anim === 'Swing' ? { ...s, t: t - EARLY, lead: CONTACT_T, fade: 0.2 } : { ...s, t }; });
+  return { ...c, steps, slow: (c.slow || []).map(([a, b, k]) => [move(a), move(b), k]) };
+}
+
 // ── 대본 → 실행 가능한 걸음 목록 ─────────────────────────────
 function runner(cast, steps, base = 0) {
   const live = steps.map((s) => ({ ...s, t: s.t + base }));
@@ -114,7 +125,7 @@ function runner(cast, steps, base = 0) {
     const A = s.who !== undefined ? actorOf(cast, s.who) : null;
     if (s.anim && A) {
       if (A === cast.batter && s.anim === 'Run') { A.setHand('R', true); A.obj.scale.set(1, 1, 1); A.setRole('runner'); }
-      A.play(s.anim, { loop: !!s.loop, fade: s.fade ?? 0.12, speed: s.speed ?? 1 });
+      A.play(s.anim, { loop: !!s.loop, fade: s.fade ?? 0.12, speed: s.speed ?? 1, lead: s.lead });
     }
     if (s.freeze && A?.current) A.current.paused = true;
     if (s.show !== undefined && A) A.show(s.show);
@@ -127,7 +138,8 @@ function runner(cast, steps, base = 0) {
       const lens = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]));
       const total = lens.reduce((a, b) => a + b, 0) || 0.01;
       const dur = s.move.dur ?? total / (s.move.speed ?? 7);
-      if (!s.anim) A.play(s.move.anim || 'Run', { loop: true, fade: 0.1, speed: s.move.animSpeed ?? 1 });
+      const squat = A === cast.f[2] && total < 1.2 && !s.move.anim;      // 포수가 한 걸음 안에서 자리를 옮길 때는 일어서지 않음
+      A.low = squat; if (!s.anim && !squat) A.play(s.move.anim || 'Run', { loop: true, fade: 0.1, speed: s.move.animSpeed ?? 1 });
       for (const o of moves) if (o.A === A) o.done = true;          // 같은 사람의 앞 이동은 끝냄
       moves.push({ A, pts, lens, total, t0: s.t, t1: s.t + dur, face: s.move.face, end: 'end' in s.move ? s.move.end : 'Idle', done: false });
     }
@@ -147,7 +159,7 @@ function runner(cast, steps, base = 0) {
       r.visible = true;
       rings.push(r);
       if (s.text) {
-        const sp = callSprite(s.text, s.ok ?? true);
+        const sp = callSprite(s.text, s.ok ?? null);
         const [x, y] = spot(cast, s.ring);
         sp.position.copy(v3(x, y, s.textH ?? 2.9));
         cast.stage.scene.add(sp);
@@ -222,7 +234,7 @@ const DEFAULT_CALL = {
 
 /** q.choreo가 있는 문항 → 장면. full = 판정 뒤 장면까지 이어서(규칙 영상) */
 export function choreoScene(cast, q, { full = false } = {}) {
-  const c = q.choreo;
+  const c = stretch(q.choreo);
   cast.resetLineup();                          // 고리·글자·관중도 여기서 치움(chapters.js)
   cast.setZone(1.05, 0.5, false);
   if (c.hideFielders) for (const n of c.hideFielders) cast.f[n].show(false);

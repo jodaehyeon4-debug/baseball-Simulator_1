@@ -1,7 +1,7 @@
 // 기본 1~4장 장면 연출. 판정은 judge.js(엔진), 공은 physics.js(물리엔진).
 import * as THREE from 'three';
 import { v3, fromUV } from './stage.js';
-import { Player, Ball } from './actors.js';
+import { Player, Ball, RELEASE, CONTACT_T } from './actors.js';
 import { simulate, sampleAt, launch, aimPitch, R as BALL_R } from '../play/physics.js';
 import { MOUND_CENTER, MOUND_R } from '../play/field.js';
 import { defensePlay } from './defense.js';
@@ -14,9 +14,6 @@ import { choreoScene, clearCues } from './choreo.js';
 const S2 = Math.SQRT1_2;
 const uv = (u, v) => [(u + v) * S2, (u - v) * S2];          // → 엔진 (x, y)
 export const toEngine = (p) => [p.x, -p.z, p.y];          // three → 엔진
-const FPS = 30;
-const RELEASE = 27 / FPS;     // Pitch 동작에서 공을 놓는 순간
-const CONTACT_T = 14 / FPS;   // Swing 동작에서 맞는 순간
 
 export const POSITIONS = {   // 수비 위치(엔진 좌표)
   1: uv(18.5, 0), 2: uv(-0.85, 0), 3: [25.5, 3.6], 4: [33.5, 17.5], 5: [3.6, 25.5], 6: [17.5, 33.5],
@@ -43,6 +40,7 @@ export class Cast {
     this.callMarks = [];                            // 판정 표지(답을 고른 뒤 띄움)
     this.ump = new Player(stage, { team: 'ump', role: 'umpire', id: 'U' });
     this.ball = new Ball(stage);
+    stage.ballAt = () => { const m = this.ball.mesh; return m.visible ? [m.position.x, -m.position.z, m.position.y] : null; };
     this.all = [...Object.values(this.f), this.batter, this.ump, ...this.runners];
     this.hands = { pitcher: 'R', batter: 'R' };     // 투수 우완/좌완, 타자 우타/좌타
     // 스트라이크 존 상자
@@ -85,6 +83,7 @@ export class Cast {
     this.batter.show(true).place(...uv(...BATTER_SPOT)).face(...uv(BATTER_SPOT[0], 0.05));
     this.batter.batAim = null;
     this.batter.play('BatStance', { loop: true, fade: 0 });
+    this.f[2].low = false;
     this.ump.show(true).place(...uv(-1.75, -0.32)).face(...uv(18, 0));
     this.ump.play('UmpReady', { loop: true, fade: 0 });
     this.ball.hide();
@@ -132,7 +131,12 @@ export class Cast {
   labelAll(color) {
     for (let n = 1; n <= 9; n++) this.f[n].setLabel(`${n} ${NAMES[n]}`, color);
   }
-  update(dt) { const d = dt * (this.slowK ?? 1); for (const p of this.all) p.update(d); }   // slowK: 연출 대본의 느린 구간
+  update(dt) {
+    const d = dt * (this.slowK ?? 1), m = this.ball.mesh; if (d > 0) { this.stage.ballSpeed = this.ballWas ? this.ballWas.distanceTo(m.position) / d : 0; (this.ballWas ||= m.position.clone()).copy(m.position); }
+    this.stage.troupe.bat(d);
+    if (this.stage.cameraName === 'catcher') this.ump.obj.visible = !!this.ump.b.act;      // 포수 뒤에서 볼 때 심판이 홈플레이트를 가리지 않게, 판정할 때만 보임
+    for (const p of this.all) p.update(d);     // slowK: 연출 대본의 느린 구간
+  }
   // 투수 손이 공을 놓는 위치(엔진 좌표)
   releasePoint() {
     const p = this.f[1];
@@ -166,7 +170,7 @@ function pitchScene(cast, { x, z, bounced = false, speed = 36, swing = false, af
     { t: RELEASE, fn: () => { cast.f[1].setGrip('R', 'release', 1); cast.ball.spin = aimSpin; } },
   ];
   if (bunt) events.push({ t: 0.25, fn: () => cast.batter.play('Bunt', { fade: 0.25 }) });
-  if (swing) events.push({ t: Math.max(0.05, tCross - CONTACT_T), fn: () => { cast.batter.batAim = v3(cross.x, cross.y, cross.h); cast.batter.play('Swing', { fade: 0.08 }); } });
+  if (swing) events.push({ t: tCross - CONTACT_T, fn: () => { cast.batter.batAim = v3(cross.x, cross.y, cross.h); cast.batter.play('Swing', { fade: 0.2, lead: CONTACT_T }); } });
   // 소리: 맞으면 '딱', 아니면 포수 미트 '퍽'(땅에 튄 공은 소리 없이)
   if (afterContact) events.push({ t: tCross, fn: () => sfx.crack(bunt ? 0.4 : 1) });
   else if (!bounced) events.push({ t: tCross + 0.03, fn: () => sfx.pop(1) });
@@ -383,8 +387,8 @@ export const CHAPTER_SCENES = {
     const opts = { spin: L.spin };
     if (sim.touchX) opts.stopWhen = (s) => s.landed && s.p[0] >= sim.touchX;
     const tr = simulate(L.p0, L.v0, opts);
-    const tHit = 0.55;
-    const events = [{ t: tHit - CONTACT_T, fn: () => cast.batter.play('Swing', { fade: 0.08 }) },
+    const tHit = CONTACT_T + 0.15;
+    const events = [{ t: tHit - CONTACT_T, fn: () => cast.batter.play('Swing', { fade: 0.2, lead: CONTACT_T }) },
       { t: tHit + 0.3, fn: () => { cast.batter.setRole('runner'); cast.batter.play('Run', { loop: true }); } }];
     // 1루수가 공을 건드리는 장면
     if (sim.touchX && tr.events.stopped) {

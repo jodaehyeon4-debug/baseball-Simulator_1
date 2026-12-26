@@ -4,6 +4,7 @@ import { v3, fromUV } from './stage.js';
 import { simulate, sampleAt, aimWithSpin } from '../play/physics.js';
 import { PITCHES, FORMS, spinVector, SLOT_TILT } from '../play/pitches.js';
 import { toEngine } from './chapters.js';
+import { Player as Hand } from './oldhand.js';
 
 const S2 = Math.SQRT1_2;
 const uv = (u, v) => [(u + v) * S2, (u - v) * S2];
@@ -33,12 +34,13 @@ export class Lab {
     this.axis.visible = false;
     stage.scene.add(this.axis);
     this.hold = null;
-    stage.updaters.add(() => { if (this.hold) this.followHand(); });
+    stage.updaters.add((dt) => { if (this.hold) { this.hold.update(dt); this.followHand(); } });
   }
   clear() {
     while (this.group.children.length) this.group.remove(this.group.children[0]);
     this.axis.visible = false;
     this.hold = null;
+    this.model?.show(false); this.stage.closeUp = false;
   }
 
   // 한 번 던지는 장면
@@ -137,9 +139,12 @@ export class Lab {
   }
 
   // 그립만 가까이 보기: 투수가 손을 앞으로 내밀어 공 쥔 손을 보여 줌(그립 사진처럼 손끝 쪽에서 봄)
-  gripView(type) {
-    const P = this.cast.f[1];
+  async gripView(type) {
+    await this.stage.loadHand();
+    const P = (this.model ||= new Hand(this.stage, { team: 'home', role: 'pitcher', id: 'hand' })), p = this.cast.f[1].obj.position;
     this.clear();
+    this.cast.f[1].show(false); P.show(true); P.obj.position.copy(p); P.obj.rotation.copy(this.cast.f[1].obj.rotation);
+    this.stage.closeUp = true;
     this.cast.ball.clearTrail();
     P.setGrip('R', PITCHES[type].grip, 1);
     P.pose('GripShow', 0);

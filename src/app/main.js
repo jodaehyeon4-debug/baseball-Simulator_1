@@ -7,22 +7,21 @@ import { Lab } from './lab.js';
 import { PITCHES, PITCH_GROUPS, FORMS } from '../play/pitches.js';
 import { LEVELS, remember } from './quality.js';
 import { LessonPlayer, LESSONS } from './lessons.js';
-import { RoleMode, ROLES } from './rolemode.js';
 import { sfx } from './sfx.js';
-import { MEDIA, mediaReady } from './media.js';
+import { tagFonts } from './tags.js';
 
 const $ = (s) => document.querySelector(s);
 const CHAPTERS = [
-  { n: 1, title: '경기 구조와 포지션', ready: true },
-  { n: 2, title: '스트라이크 존·볼·스트라이크', ready: true },
-  { n: 3, title: '볼카운트와 파울', ready: true },
-  { n: 4, title: '페어와 파울', ready: true },
-  { n: 5, title: '삼진·뜬공·땅볼 아웃', ready: true }, { n: 6, title: '안타·진루·득점', ready: true }, { n: 7, title: '볼넷·몸에 맞는 공', ready: true },
-  { n: 8, title: '포스 아웃과 태그 아웃', ready: true }, { n: 9, title: '태그업', ready: true }, { n: 10, title: '병살과 공수 교대', ready: true },
+  { n: 1, title: '경기 구조와 포지션' },
+  { n: 2, title: '스트라이크 존·볼·스트라이크' },
+  { n: 3, title: '볼카운트와 파울' },
+  { n: 4, title: '페어와 파울' },
+  { n: 5, title: '삼진·뜬공·땅볼 아웃' }, { n: 6, title: '안타·진루·득점' }, { n: 7, title: '볼넷·몸에 맞는 공' },
+  { n: 8, title: '포스 아웃과 태그 아웃' }, { n: 9, title: '태그업' }, { n: 10, title: '병살과 공수 교대' },
   // 심화 과정(기본을 다 본 학생용)
-  { n: 11, title: '인필드 플라이', ready: true, adv: true }, { n: 12, title: '낫아웃·폭투·포일', ready: true, adv: true },
-  { n: 13, title: '도루·견제·보크', ready: true, adv: true }, { n: 14, title: '방해(타격·수비·주루)', ready: true, adv: true },
-  { n: 15, title: '베이스 밟기·어필·오버런', ready: true, adv: true }, { n: 16, title: '볼데드와 안전진루권', ready: true, adv: true },
+  { n: 11, title: '인필드 플라이', adv: true }, { n: 12, title: '낫아웃·폭투·포일', adv: true },
+  { n: 13, title: '도루·견제·보크', adv: true }, { n: 14, title: '방해(타격·수비·주루)', adv: true },
+  { n: 15, title: '베이스 밟기·어필·오버런', adv: true }, { n: 16, title: '볼데드와 안전진루권', adv: true },
 ];
 const courseOf = (n) => (CHAPTERS.find((c) => c.n === n)?.adv ? 'advanced' : 'basic');
 const chLabel = (n) => (courseOf(n) === 'advanced' ? `심화 ${n - 10}장` : `${n}장`);
@@ -42,6 +41,18 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
 const stage = new Stage($('#view'));
 let cast;
 const play = { scene: null, t: 0, speed: 1, fired: 0, running: false, onEnd: null };
+
+// 아래쪽 판(자막, 휴대폰의 문제 카드와 조작판)이 화면을 넓게 덮으면 장면을 남은 자리로 옮겨 보여 줌
+const PANELS = ['#lsCap', '#card', '#labPanel'].map((q) => $(q));
+stage.updaters.add(() => {
+  if (stage.frameNo % 6) return; let low = 0, left = 0;
+  for (const e of PANELS) {
+    if (!e.offsetWidth) continue; const r = e.getBoundingClientRect();
+    if (r.width > innerWidth * 0.68) low = Math.max(low, innerHeight - r.top);
+    else if (r.height > innerHeight * 0.25 && (r.right > innerWidth * 0.3 || innerHeight < 480)) left = Math.max(left, r.right);      // 왼쪽 카드가 넓게 덮으면 그만큼 옆으로
+  }
+  stage.cover(low, left);
+});
 
 stage.updaters.add((dt) => {
   if (!cast) return;
@@ -72,8 +83,6 @@ function showMenu() {
   clearTimeout(quiz.replayTimer);
   restoreSpeed();
   lesson?.stop();
-  roleMode?.stop();
-  $('#role').hidden = true;
   $('#lesson').hidden = true;
   $('#menu').hidden = false;
   $('#quiz').hidden = true;
@@ -85,14 +94,13 @@ function showMenu() {
   lab?.clear();
   const prog = store.get();
   $('#chapters').innerHTML = CHAPTERS.map((c) => {
-    const head = c.n === 1 ? '<h3 class="course">기본 과정</h3>' : c.n === 11 ? '<h3 class="course">심화 과정 <small>기본을 다 본 뒤에 도전해요</small></h3>' : '';
+    const head = c.n === 1 ? '<h3>기본 과정</h3>' : c.n === 11 ? '<h3>심화 과정 <small>기본을 다 본 뒤에 도전해요</small></h3>' : '';
     const p = prog['ch' + c.n];
     const badge = p ? `<span class="badge">${p.best}/${p.total || 10}</span>` : '';
-    return `${head}<button class="ch ${c.ready ? '' : 'locked'} ${c.adv ? 'adv' : ''}" data-n="${c.n}" ${c.ready ? '' : 'disabled'}>
-      ${MEDIA.art.has('ch' + c.n) ? `<img class="thumb" src="./assets/art/ch${c.n}.webp" alt="" loading="lazy">` : '<span class="thumb blank"></span>'}<span class="num">${chLabel(c.n)}</span><span class="t">${c.title}</span>${c.ready ? badge : '<span class="soon">준비 중</span>'}<span class="watch" data-w="${c.n}" title="규칙 영상 보기">영상</span></button>`;
+    return `${head}<div class="ch" data-n="${c.n}"><button class="open"><img src="./assets/art/ch${c.n}.webp" alt="" loading="lazy"><span class="num">${chLabel(c.n)}</span><span class="t">${c.title}</span></button>${badge}<button class="watch">규칙 영상 보기</button></div>`;
   }).join('');
   // 아직 풀지 않은 첫 장을 '이어서 하기'로 바로 열 수 있게 한다
-  const ready = CHAPTERS.filter((c) => c.ready);
+  const ready = CHAPTERS;
   const nextCh = ready.find((c) => !prog['ch' + c.n]);
   const doneN = ready.filter((c) => prog['ch' + c.n]).length;
   $('#goOn').hidden = !nextCh;
@@ -101,8 +109,7 @@ function showMenu() {
     $('#goOn').onclick = () => openChapter(nextCh.n);
     $(`#chapters .ch[data-n="${nextCh.n}"]`)?.classList.add('nextup');
   }
-  $('#chapters').querySelectorAll('.watch').forEach((w) => (w.onclick = (e) => { e.stopPropagation(); if (cast) openLesson(+w.dataset.w); }));
-  $('#chapters').querySelectorAll('button.ch:not(.locked)').forEach((b) => (b.onclick = () => openChapter(+b.dataset.n)));
+  $('#chapters').querySelectorAll('.ch').forEach((b) => { b.querySelector('.watch').onclick = () => cast && openLesson(+b.dataset.n); b.querySelector('.open').onclick = () => openChapter(+b.dataset.n); });
   if (cast) { cast.resetLineup(); cast.setZone(1, 0.5, false); }
   stage.setCamera('tour');
   chips($('#pHand'), [['R', '우완'], ['L', '좌완']], hands.pitcher, (k) => { hands.pitcher = k; saveHands(); });
@@ -132,7 +139,7 @@ function openLesson(n) {
       $('#lsText').textContent = text;
       $('#lsBar i').style.width = `${((i + 1) / total) * 100}%`;
       $('#lsPrev').disabled = i === 0;
-      $('#lsPause').textContent = '⏸ 멈춤';
+      $('#lsPause').textContent = '멈춤';
       $('#lsQuiz').className = i === total - 1 ? 'end' : 'go';
     },
     onEnd: () => { const prog = store.get(); prog['seen' + lesson.n] = true; store.set(prog);   // 끝까지 본 뒤에만 '본 영상'으로 기록
@@ -143,7 +150,7 @@ function openLesson(n) {
   $('#lsSound').onclick = () => { lesson.setSound(!lesson.sound); voiceLabel(); };
   $('#lsPrev').onclick = () => lesson.go(lesson.i - 1);
   $('#lsNext').onclick = () => lesson.go(lesson.i + 1);
-  $('#lsPause').onclick = () => { lesson.pause(!lesson.paused); $('#lsPause').textContent = lesson.paused ? '▶ 계속' : '⏸ 멈춤'; };
+  $('#lsPause').onclick = () => { lesson.pause(!lesson.paused); $('#lsPause').textContent = lesson.paused ? '계속' : '멈춤'; };
   $('#lsHome').onclick = () => { lesson.stop(); $('#lesson').hidden = true; showMenu(); };
   $('#lsQuiz').onclick = () => { lesson.stop(); $('#lesson').hidden = true; openChapter(n, { skipLesson: true }); };
   lesson.start(n);
@@ -194,7 +201,7 @@ function showQuestion() {
   $('#ctrl').classList.toggle('pickmode', !!sc.pick);
   if (sc.pick) {
     setButtons([], false);
-    $('#hint').textContent = '노란 ? 표시가 있는 선수(또는 발밑 동그라미)를 눌러 보세요. 끌면 화면이 돌고, 휠·두 손가락으로 확대돼요.';
+    $('#hint').textContent = '물음표 표시가 있는 선수(또는 발밑 동그라미)를 눌러 보세요. 끌면 화면이 돌고, 휠·두 손가락으로 확대돼요.';
     quiz.picking = true;
     startScene(sc, null);
     return;
@@ -274,7 +281,7 @@ function next() {
     : quiz.round === 1 ? '모두 맞혔어요! 다음 장에 도전해 볼까요?' : '다음 장에 도전해 볼까요?';
   $('#next').hidden = true;
   $('#endBtns').hidden = false;
-  const nxt = CHAPTERS.find((c) => c.n === quiz.n + 1 && c.ready);
+  const nxt = CHAPTERS.find((c) => c.n === quiz.n + 1);
   $('#nextCh').hidden = !nxt;
   $('#nextCh').classList.toggle('big', !left);
   $('#nextCh').onclick = () => nxt && openChapter(nxt.n);
@@ -322,9 +329,9 @@ stage.renderer.domElement.addEventListener('pointerup', (e) => {
   answer(ok ? quiz.ans.label : '__wrong__');
   // 결과: 누른 선수와 정답 선수에 이름표, 나머지도 번호·이름을 보여 줌
   cast.labelAll('#ffffff');
-  cast.f[n].setLabel(`${n} ${NAMES_KO[n]}`, ok ? '#7CFC9A' : '#ff8a80');
+  cast.f[n].setLabel(`${n} ${NAMES_KO[n]}`, ok ? '#5fe39f' : '#ff9a92');
   cast.pickMark(n, ok ? 0x5be38a : 0xff6b6b);
-  if (!ok) { cast.pickMark(q.pos, 0x5be38a); cast.f[q.pos].setLabel(`${q.pos} ${NAMES_KO[q.pos]}`, '#7CFC9A'); }
+  if (!ok) { cast.pickMark(q.pos, 0x5be38a); cast.f[q.pos].setLabel(`${q.pos} ${NAMES_KO[q.pos]}`, '#5fe39f'); }
 });
 const NAMES_KO = { 1: '투수', 2: '포수', 3: '1루수', 4: '2루수', 5: '3루수', 6: '유격수', 7: '좌익수', 8: '중견수', 9: '우익수' };
 // 고르기 표식 위에 손을 올리면 밝게
@@ -362,7 +369,7 @@ $('#slow').onclick = () => {
   play.restore = null;                             // 직접 누른 속도가 자동 느린 재생보다 우선
   play.speed = play.speed === 1 ? 0.25 : 1;
   $('#slow').classList.toggle('on', play.speed !== 1);
-  $('#slow').textContent = play.speed === 1 ? '느리게 ×¼' : '보통 속도';
+  $('#slow').textContent = play.speed === 1 ? '느리게' : '보통 속도';
 };
 $('#zoneToggle').onclick = () => { cast.zone.visible = !cast.zone.visible; };
 $('#next').onclick = next;
@@ -398,13 +405,14 @@ function labInfo(info) {
   const K = PITCHES[labState.type];
   const v = info ? `${info.vBreak >= 0 ? '위로' : '아래로'} ${Math.abs(info.vBreak).toFixed(0)}cm` : '-';
   const h = info ? `${info.hBreak >= 0 ? '글러브 쪽' : '팔 쪽'} ${Math.abs(info.hBreak).toFixed(0)}cm` : '-';
-  $('#labInfo').innerHTML = `<h2>${K.name} <small style="font-weight:500;color:#5d6b62">· ${FORMS[labState.form].name}</small></h2>
+  $('#labInfo').innerHTML = `<h2>${K.name} <small>· ${FORMS[labState.form].name}</small></h2>
     <div class="stats"><div>구속<b>${info ? info.speed : K.kmh} km/h</b></div><div>회전수<b>${K.rpm} rpm</b></div><div>회전 방향<b>${clock(info ? (info.hand === 'L' ? (24 - info.tilt) % 12 || 12 : info.tilt) : K.tilt)}</b></div>
     <div>휘는 데 쓰는 회전<b>${Math.round(K.eff * 100)}%</b></div><div>무회전 대비 위아래<b>${v}</b></div><div>무회전 대비 좌우<b>${h}</b></div></div>
     <p><b>어떻게 날아가나요?</b> ${K.how}</p><p><b>그립</b> ${K.gripTip}</p>
     <p class="legend">노란 선 = 실제 궤적 · 회색 점선 = 같은 힘으로 회전 없이 던졌을 때 · 회전 방향은 투수 쪽에서 본 시계(12시 = 위로 뜨는 힘)</p>`;
 }
 function labThrow() {
+  $('#lab').classList.remove('grip');
   labState.sc = lab.scene({ type: labState.type, form: labState.form, camera: labState.cam, hand: hands.pitcher });
   play.speed = labState.speed;
   labCamera();
@@ -430,9 +438,10 @@ function openLab() {
   chips($('#labSpeeds'), SPEEDS, labState.speed, (k) => { labState.speed = +k; play.speed = +k; });
   chips($('#labCams'), LAB_CAMS, labState.cam, (k) => { labState.cam = k; labCamera(); });
   $('#labThrow').onclick = labThrow;
-  $('#labGrip').onclick = () => {
+  $('#labGrip').onclick = async () => {
     play.running = false;
-    const g = lab.gripView(labState.type);
+    const g = await lab.gripView(labState.type); if ($('#lab').hidden) return lab.clear();
+    $('#lab').classList.add('grip');
     stage.follow = null;
     stage.camera.position.copy(g.cam);
     stage.camera.fov = 35; stage.camera.updateProjectionMatrix();
@@ -450,26 +459,10 @@ function openLab() {
   labThrow();
 }
 $('#openLab').onclick = () => cast && openLab();
-// ── 선수 되어 보기 ─────────────────────────────────────
-let roleMode = null;
 // 효과음(방망이·미트·심판 콜) 켜고 끄기
 const sfxLabel = () => { $('#sfxBtn').textContent = sfx.on ? '효과음 켬' : '효과음 끔'; };
 $('#sfxBtn').onclick = () => { sfx.setOn(!sfx.on); sfxLabel(); if (sfx.on) setTimeout(() => sfx.pop(1), 50); };
 sfxLabel();
-function renderRoles() {
-  $('#roleBtns').innerHTML = Object.entries(ROLES).map(([k, r]) => `<button data-role="${k}" title="${r.desc}">${MEDIA.art.has('role_' + k) ? `<img src="./assets/art/role_${k}.webp" alt="">` : `<i class="ico">${r.icon}</i>`}<span>${r.name}</span></button>`).join('');
-  $('#roleBtns').querySelectorAll('button').forEach((b) => (b.onclick = () => cast && openRole(b.dataset.role)));
-}
-renderRoles();
-mediaReady.then(() => { renderRoles(); if (!$('#menu').hidden) showMenu(); });
-function openRole(role) {
-  $('#menu').hidden = true; $('#quiz').hidden = true; $('#lab').hidden = true; $('#role').hidden = false;
-  play.speed = 1;
-  roleMode = roleMode || new RoleMode({ stage, cast, play, startScene });
-  if (window.__bb) window.__bb.role = roleMode;
-  $('#rlHome').onclick = showMenu;
-  roleMode.start(role);
-}
 function foldLab() {
   const f = $('#lab').classList.toggle('folded');
   $('#labFold').textContent = f ? '조작판 펴기' : '조작판 접기';
@@ -482,7 +475,7 @@ function fullscreen() {
 }
 document.querySelectorAll('.fs').forEach((b) => (b.onclick = fullscreen));
 document.addEventListener('fullscreenchange', () => document.querySelectorAll('.fs').forEach((b) => (b.textContent = document.fullscreenElement ? '창으로' : '전체 화면')));
-$('#fold').onclick = () => { const f = $('#card').classList.toggle('folded'); $('#fold').textContent = f ? '펴기 ▴' : '접기 ▾'; };
+$('#fold').onclick = () => { const f = $('#card').classList.toggle('folded'); $('#fold').textContent = f ? '펴기' : '접기'; };
 document.addEventListener('keydown', (e) => {
   if (e.target.closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
@@ -497,12 +490,6 @@ document.addEventListener('keydown', (e) => {
     }
     if (k === 'r') $('#replay').click();
     else if (k === 's') $('#slow').click();
-    else if (k === 'escape') showMenu();
-    return;
-  }
-  if (!$('#role').hidden && roleMode) {
-    if (k === ' ') { e.preventDefault(); roleMode.keySwing?.(); }
-    else if (/^[1-9]$/.test(k)) roleMode.keyPitch?.(k);
     else if (k === 'escape') showMenu();
     return;
   }
@@ -525,15 +512,13 @@ document.addEventListener('keydown', (e) => {
 // ── 시작 ─────────────────────────────────────────────
 (async () => {
   try {
-    const wantMannequin = new URLSearchParams(location.search).get('model') === 'mannequin';
-    // 쓰는 모델 하나만 받음(웨일북에서 처음 여는 시간을 줄이려고)
-    await stage.load('./assets/field.glb', wantMannequin ? { mannequin: './assets/player.glb' } : { human: './assets/player_human.glb' },
-      (f) => { $('#loadBar i').style.width = `${Math.round(f * 100)}%`; $('#loadMsg').textContent = `야구장을 짓는 중이에요… ${Math.round(f * 100)}%`; });
+    tagFonts();
+    await stage.load((f) => { $('#loadBar i').style.width = `${Math.round(f * 100)}%`; $('#loadMsg').textContent = `야구장을 짓는 중이에요… ${Math.round(f * 100)}%`; });
     cast = new Cast(stage);
     Object.assign(cast.hands, hands);
     window.__bb = { stage, cast, play, startScene };   // 점검용(개발자 도구·자동 스크린숏에서 자세·카메라·장면을 직접 잡을 때)
     stage.onCamera = (name) => {
-      if ($('#lab').hidden) cast.ump.obj.visible = name !== 'umpire' && name !== 'bat';   // 타석 카메라에서는 심판이 존을 가리지 않게   // 연구실에서는 심판을 계속 숨김
+      if ($('#lab').hidden) cast.ump.obj.visible = name !== 'umpire';   // 주심 시점에서는 내가 심판. 연구실에서는 심판을 계속 숨김
       if (name === 'free') {                        // 화면을 끌거나 확대하면 '자유 회전' 버튼이 켜짐
         markCamButton('free');
         document.querySelectorAll('#labCams button').forEach((b) => b.classList.toggle('on', b.dataset.k === 'free'));

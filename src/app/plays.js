@@ -6,29 +6,12 @@ import { sampleAt } from '../play/physics.js';
 import { planPlay, runnerAt, BASE_POS, FIELD_POS, CONTACT, uv, BATTER_SPOT } from '../play/plan.js';
 import * as R from '../rules.js';
 import { sfx } from './sfx.js';
+import { callSprite } from './tags.js';
 
 const THROW_REL = 14 / 30;                // Throw 동작에서 공을 놓는 순간
 const CATCH_LEAD = 0.28;                  // 잡는 동작을 이만큼 먼저 시작
 const FV = { 1: 6.6, 2: 5.8, 3: 6.8, 4: 7.2, 5: 6.8, 6: 7.3, 7: 7.6, 8: 7.9, 9: 7.6 };
 const lead = (k) => { const a = BASE_POS[k], b = BASE_POS[k + 1]; const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [a[0] + (b[0] - a[0]) * 3.5 / d, a[1] + (b[1] - a[1]) * 3.5 / d]; };
-
-// 판정 표지(아웃/세이프): 답을 고른 뒤 베이스 위에 띄움
-export function callSprite(text, ok) {
-  const font = 'bold 46px "Pretendard","Noto Sans KR",sans-serif';
-  const c = document.createElement('canvas');
-  const g0 = c.getContext('2d'); g0.font = font;
-  const w = Math.max(256, Math.ceil(g0.measureText(text).width) + 56);   // 긴 글(연출 대본의 짚어 주기)도 잘리지 않게
-  c.width = w; c.height = 96;
-  const g = c.getContext('2d');
-  g.fillStyle = ok ? 'rgba(25,120,60,.92)' : 'rgba(180,40,40,.92)';
-  g.beginPath(); g.roundRect(4, 8, w - 8, 80, 24); g.fill();
-  g.fillStyle = '#fff'; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, w / 2, 50);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
-  s.scale.set(0.12 * w / 256, 0.045, 1); s.renderOrder = 20;
-  return s;
-}
 
 // 주자 배치: 베이스에서 리드한 자리
 export function placeRunners(cast, bases) {
@@ -66,9 +49,9 @@ export function playAfterContact(cast, plan, tc, marks) {
     const bp = BASE_POS[th.to];
     if (!moves[th.rec]) mv(th.rec, [bp[0] + off[0], bp[1] + off[1]], 0.3, FV[th.rec] * 1.05);
     at(th.tRel - THROW_REL, () => { const p = F[th.from]; p.face(...th.toPos); p.play('Throw', { fade: 0.06 }); });
-    at(th.tArr - CATCH_LEAD, () => { const p = F[th.rec]; p.face(...th.fromPos); p.play('CatchHigh', { fade: 0.08 }); });
+    at(th.tArr - CATCH_LEAD, () => { const p = F[th.rec]; p.face(...th.fromPos); p.play('Receive', { fade: 0.1 }); });
     at(th.tArr, () => sfx.pop(0.7));
-    if (th.kind === 'tag' && th.who !== null) at(th.tArr + 0.02, () => F[th.rec].play('Field', { fade: 0.06 }));
+    if (th.kind === 'tag' && th.who !== null) at(th.tArr + 0.02, () => F[th.rec].play('TagLow', { fade: 0.1 }));
   }
   // ── 주자 ───────────────────────────────────────────
   const players = { B: cast.batter, 1: cast.runners[0], 2: cast.runners[1], 3: cast.runners[2] };

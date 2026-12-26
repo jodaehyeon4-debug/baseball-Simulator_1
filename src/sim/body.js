@@ -9,7 +9,7 @@ export const yawOf = (dx, dy) => Math.atan2(dx, -dy);
 export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export { MOVE };
 
-const anchor = (name, t, mir) => { const A = MOVE[name]?.anc; if (!A) return [0, 0]; const f = clamp(t / 0.1, 0, A.length - 1), i = Math.min(A.length - 2, Math.floor(f)), k = f - i; if (A.length < 2) return A[0]; return [(A[i][0] + (A[i + 1][0] - A[i][0]) * k) * (mir ? -1 : 1), A[i][1] + (A[i + 1][1] - A[i][1]) * k]; };
+export const anchor = (name, t, mir) => { const A = MOVE[name]?.anc; if (!A) return [0, 0]; const f = clamp(t / 0.1, 0, A.length - 1), i = Math.min(A.length - 2, Math.floor(f)), k = f - i; if (A.length < 2) return A[0]; return [(A[i][0] + (A[i + 1][0] - A[i][0]) * k) * (mir ? -1 : 1), A[i][1] + (A[i + 1][1] - A[i][1]) * k]; };
 
 export class Body {
   constructor(o = {}) {
