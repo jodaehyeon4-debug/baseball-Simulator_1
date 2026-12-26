@@ -66,7 +66,7 @@ node --test                     # 전체 검사 385개, 1분쯤 걸림(Node 18 �
 | `src/gfx/` | 선수 모델, 동작 섞기, 발 붙이기, 야구장, 효과 |
 | `node_modules/three/` | 검사할 때 three.js를 `vendor/`에서 찾게 하는 두 줄짜리 파일. 지우지 마세요 |
 | `src/ui/` | 메뉴, 경기 화면의 글과 단추, 기록 저장 |
-| `src/app/`, `data/courses/` | 규칙 교실(예전 화면) |
+| `src/app/`, `data/courses/` | 규칙 교실 |
 | `assets/pro/` | 게임이 쓰는 그림, 모델, 동작, 소리, 글꼴 |
 | `blender/pro/`, `tools/` | 위의 것을 만드는 프로그램 |
 
