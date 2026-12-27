@@ -1,6 +1,6 @@
 // 효과음과 심판 콜
 // - 방망이 소리·미트 소리는 파일 없이 Web Audio로 그때그때 합성(가볍고, 웨일북에서도 바로 됨)
-// - 심판 콜("스트라이크!" 등)은 힉스필드로 만든 짧은 음성 파일(assets/voice/call_*.mp3)
+// - 심판 콜("스트라이크!" 등)은 따로 더빙한 짧은 음성 파일(assets/voice/call_*.mp3)
 import { MEDIA, mediaReady } from './media.js';
 const KEY = 'bbsim.sfx';
 let ctx = null, master = null, noiseBuf = null, callBus = null, reverb = null;

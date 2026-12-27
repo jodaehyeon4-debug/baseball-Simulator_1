@@ -1,4 +1,4 @@
-// 중계석이 읽을 토막을 뽑음: node tools/sound/voice.mjs [far] > 토막.json(far: 바다 건너 리그의 것, talk2.bin)   → python3 tools/sound/voice.py 토막.json 모델폴더 나올파일.bin
+// 중계석이 읽을 토막을 뽑음: node tools/sound/voice.mjs [far] > 토막.json(far: 바다 건너 리그의 것, talk2.bin)   → 녹음을 묶으려면 dub.py, 합성으로 읽히려면 voice.py
 import { pieces } from '../../src/game/lines.js';
 import { CLUBS, IDS, rosterOf } from '../../src/game/league.js';
 import { FARS } from '../../src/game/world.js';
