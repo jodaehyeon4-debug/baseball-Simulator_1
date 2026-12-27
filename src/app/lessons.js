@@ -8,7 +8,7 @@ import { BASE_POS } from '../play/plan.js';
 import { sfx } from './sfx.js';
 import { MEDIA } from './media.js';
 
-const VOICE_DIR = './assets/voice/';   // 힉스필드로 녹음한 내레이션(L장_번호.mp3). 없으면 브라우저 음성으로
+const VOICE_DIR = './assets/voice/';   // 따로 더빙한 해설(L장_번호.mp3). 없으면 브라우저 음성으로
 
 const ZONE = { top: 1.05, bottom: 0.5 };
 const q2 = (x, z, o = {}) => (c) => CHAPTER_SCENES[2](c, { pitch: { x, z, swung: false, ...o } }, { zone: ZONE });
